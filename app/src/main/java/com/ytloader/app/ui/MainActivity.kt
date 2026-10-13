@@ -139,7 +139,6 @@ class MainActivity : AppCompatActivity() {
                     DownloadRepo.tasks.collect { list ->
                         renderTasks(list)
                         renderPanel(list)
-                        announceFinished(list)
                     }
                 }
                 launch { vm.screen.collect(::render) }
@@ -422,9 +421,6 @@ class MainActivity : AppCompatActivity() {
         DownloadRepo.add(tasks)
         DownloadService.start(this)
         b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        snackbar(if (tasks.size == 1) "Загрузка началась" else "В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
-            .setAction("Смотреть") { openTab(R.id.nav_downloads) }
-            .show()
     }
 
     private fun onTaskSecondary(t: DownloadTask, anchor: View) {
@@ -775,22 +771,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideError() {
         b.errorCard.visibility = View.GONE
-    }
-
-    private var knownDone: Set<String>? = null
-
-    /** «Скачано: … — Открыть», когда загрузка завершилась, пока приложение открыто. */
-    private fun announceFinished(list: List<DownloadTask>) {
-        val done = list.filter { it.status == Status.DONE }.map { it.id }.toSet()
-        val prev = knownDone
-        knownDone = done
-        if (prev == null) return
-        val fresh = list.filter { it.id in done && it.id !in prev }
-        fresh.lastOrNull()?.let { t ->
-            snackbar("Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
-                .setAction("Открыть") { TaskActions.open(this, t) }
-                .show()
-        }
     }
 
     private fun showOnboarding() {
