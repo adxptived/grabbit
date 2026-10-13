@@ -547,7 +547,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderPanel(list: List<DownloadTask>) {
         renderMiniBar(list)
         val activeNow = list.count { it.isActive }
-        b.navDownloads.text = if (activeNow > 0) "Загрузки · $activeNow" else "Загрузки"
+        b.navDownloadsLabel.text = if (activeNow > 0) "Загрузки · $activeNow" else "Загрузки"
         val running = list.filter { it.status == Status.RUNNING }
         val queued = list.count { it.status == Status.QUEUED }
         val paused = list.count { it.status == Status.PAUSED }
@@ -737,16 +737,19 @@ class MainActivity : AppCompatActivity() {
         b.errLogs.setOnClickListener { startActivity(Intent(this, LogsActivity::class.java)) }
 
         // быстрый выбор качества
-        b.quickGroup.addOnButtonCheckedListener { _, id, checked ->
-            if (!checked || syncingQuick) return@addOnButtonCheckedListener
-            val idx = when (id) {
-                R.id.quickBest -> options.indexOfFirst { !it.audioOnly }
-                R.id.quickEco -> options.indexOfFirst { !it.audioOnly && it.height in 1..480 }
-                    .takeIf { it >= 0 } ?: options.indexOfLast { !it.audioOnly }
-                R.id.quickAudio -> options.indexOfFirst { it.audioOnly }
-                else -> -1
+        listOf(b.quickBest, b.quickEco, b.quickAudio).forEach { v ->
+            v.setOnClickListener {
+                pressBounce(v)
+                val idx = when (v.id) {
+                    R.id.quickBest -> options.indexOfFirst { !it.audioOnly }
+                    R.id.quickEco -> options.indexOfFirst { !it.audioOnly && it.height in 1..480 }
+                        .takeIf { it >= 0 } ?: options.indexOfLast { !it.audioOnly }
+                    R.id.quickAudio -> options.indexOfFirst { it.audioOnly }
+                    else -> -1
+                }
+                if (idx >= 0) (b.qualityGroup.getChildAt(idx) as? Chip)?.isChecked = true
+                markQuick(v.id)
             }
-            if (idx >= 0) (b.qualityGroup.getChildAt(idx) as? Chip)?.isChecked = true
         }
 
         if (!Prefs.onboarded) showOnboarding()
@@ -773,21 +776,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private var syncingQuick = false
+    /** Подсветить выбранный вариант в капсуле. */
+    private fun markQuick(id: Int) {
+        b.quickBest.isSelected = id == R.id.quickBest
+        b.quickEco.isSelected = id == R.id.quickEco
+        b.quickAudio.isSelected = id == R.id.quickAudio
+    }
 
     /** Подсветить быстрый вариант, если выбранный чип ему соответствует. */
     private fun syncQuickGroup() {
         val o = selectedOption() ?: return
         val best = options.firstOrNull { !it.audioOnly }
         val eco = options.firstOrNull { !it.audioOnly && it.height in 1..480 } ?: options.lastOrNull { !it.audioOnly }
-        syncingQuick = true
-        when {
-            o.audioOnly -> b.quickGroup.check(R.id.quickAudio)
-            o == best -> b.quickGroup.check(R.id.quickBest)
-            o == eco -> b.quickGroup.check(R.id.quickEco)
-            else -> b.quickGroup.clearChecked()
-        }
-        syncingQuick = false
+        markQuick(when {
+            o.audioOnly -> R.id.quickAudio
+            o == best -> R.id.quickBest
+            o == eco -> R.id.quickEco
+            else -> 0
+        })
     }
 
     private fun refreshWelcome() {
@@ -906,8 +912,8 @@ class MainActivity : AppCompatActivity() {
         if (currentTab == id) {
             // повторное нажатие — наверх
             if (id == R.id.nav_home) b.scroll.smoothScrollTo(0, 0) else b.tasksList.smoothScrollToPosition(0)
-            b.navHome.isChecked = id == R.id.nav_home
-            b.navDownloads.isChecked = id != R.id.nav_home
+            b.navHome.isSelected = id == R.id.nav_home
+            b.navDownloads.isSelected = id != R.id.nav_home
             return
         }
         showTab(id)
@@ -918,8 +924,8 @@ class MainActivity : AppCompatActivity() {
     private fun showTab(id: Int) {
         val home = id == R.id.nav_home
         currentTab = id
-        b.navHome.isChecked = home
-        b.navDownloads.isChecked = !home
+        b.navHome.isSelected = home
+        b.navDownloads.isSelected = !home
         val show = if (home) b.scroll else b.downloadsPane
         val hide = if (home) b.downloadsPane else b.scroll
         if (show.visibility != View.VISIBLE) {

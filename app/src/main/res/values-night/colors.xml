@@ -33,5 +33,7 @@
     <color name="card_white">#FFFFFF</color>
     <color name="btn_dark">#16151B</color>
 
-    <color name="nav_bar">#E61A1921</color>
+    <color name="nav_idle">#2C2A35</color>
+    <color name="nav_idle_text">#D6D2E3</color>
+    <color name="nav_bar">#F2141319</color>
 </resources>

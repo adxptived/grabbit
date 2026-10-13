@@ -380,7 +380,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Карточка видео -->
+            <!-- Карточка видео: тёмное стекло, название на превью -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/infoCard"
                 style="@style/App.Card"
@@ -388,9 +388,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:visibility="gone"
-                android:theme="@style/ThemeOverlay.App.WhiteCard"
-                app:cardBackgroundColor="@color/card_white"
-                app:strokeWidth="0dp"
                 app:cardCornerRadius="28dp">
 
                 <LinearLayout
@@ -400,15 +397,21 @@
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
+                        android:layout_height="230dp">
 
                         <ImageView
                             android:id="@+id/thumb"
                             android:layout_width="match_parent"
-                            android:layout_height="200dp"
+                            android:layout_height="match_parent"
                             android:background="@drawable/thumb_placeholder"
                             android:contentDescription="Превью"
                             android:scaleType="centerCrop" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="150dp"
+                            android:layout_gravity="bottom"
+                            android:background="@drawable/scrim_bottom" />
 
                         <TextView
                             android:id="@+id/platformBadge"
@@ -416,45 +419,59 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="top|start"
-                            android:layout_margin="10dp" />
+                            android:layout_margin="14dp" />
 
                         <TextView
                             android:id="@+id/durationBadge"
                             style="@style/Badge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="bottom|end"
-                            android:layout_margin="10dp" />
+                            android:layout_gravity="top|end"
+                            android:layout_margin="14dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="bottom"
+                            android:orientation="vertical"
+                            android:paddingStart="18dp"
+                            android:paddingEnd="18dp"
+                            android:paddingBottom="14dp">
+
+                            <TextView
+                                android:id="@+id/titleText"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:shadowColor="#99000000"
+                                android:shadowRadius="6"
+                                android:textColor="#FFFFFF"
+                                android:textSize="19sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/metaText"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="#CCFFFFFF"
+                                android:textSize="13sp" />
+                        </LinearLayout>
                     </FrameLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="16dp">
 
-                        <TextView
-                            android:id="@+id/titleText"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="3"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/metaText"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:textColor="?android:attr/textColorSecondary" />
-
-                        <!-- Три одинаковые плитки действий -->
+                        <!-- Действия: три одинаковые стеклянные кнопки -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
@@ -465,19 +482,17 @@
                                 android:layout_weight="1"
                                 android:text="Обложка"
                                 app:icon="@drawable/ic_image" />
-
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/clipChip"
                                 style="@style/App.ActionTile"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
+                                android:layout_weight="1"
                                 android:layout_marginStart="8dp"
                                 android:layout_marginEnd="8dp"
-                                android:layout_weight="1"
                                 android:checkable="true"
                                 android:text="Фрагмент"
                                 app:icon="@drawable/ic_cut" />
-
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/openChip"
                                 style="@style/App.ActionTile"
@@ -531,50 +546,72 @@
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButtonToggleGroup
-                            android:id="@+id/quickGroup"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            app:singleSelection="true">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/quickBest"
-                                style="@style/App.ToggleButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="Лучшее" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/quickEco"
-                                style="@style/App.ToggleButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="Экономно" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/quickAudio"
-                                style="@style/App.ToggleButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="Звук" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
-
                         <TextView
                             style="@style/SectionTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
-                            android:text="Качество" />
+                            android:layout_marginTop="18dp"
+                            android:text="Качество"
+                            android:textSize="18sp" />
+
+                        <!-- Быстрый выбор: капсула с тремя вариантами -->
+                        <LinearLayout
+                            android:id="@+id/quickGroup"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_segment"
+                            android:orientation="horizontal"
+                            android:padding="4dp">
+
+                            <TextView
+                                android:id="@+id/quickBest"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_segment_item"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="Лучшее"
+                                android:textColor="@color/nav_fg"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+                            <TextView
+                                android:id="@+id/quickEco"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="4dp"
+                                android:layout_marginEnd="4dp"
+                                android:background="@drawable/bg_segment_item"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="Экономно"
+                                android:textColor="@color/nav_fg"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+                            <TextView
+                                android:id="@+id/quickAudio"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_segment_item"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="Звук"
+                                android:textColor="@color/nav_fg"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <com.google.android.material.progressindicator.LinearProgressIndicator
                             android:id="@+id/formatsProgress"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="10dp"
                             android:indeterminate="true"
                             android:visibility="gone"
                             app:trackCornerRadius="4dp" />
@@ -583,7 +620,8 @@
                             android:id="@+id/qualityGroup"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="10dp"
+                            app:chipSpacingHorizontal="8dp"
                             app:selectionRequired="true"
                             app:singleSelection="true" />
 
@@ -591,7 +629,7 @@
                             android:id="@+id/qualityHint"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="6dp"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?android:attr/textColorSecondary" />
 
@@ -633,15 +671,15 @@
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
-                            style="@style/App.Button.Dark"
                             android:id="@+id/downloadBtn"
                             android:layout_width="match_parent"
-                            android:layout_height="64dp"
+                            android:layout_height="60dp"
                             android:layout_marginTop="16dp"
                             android:text="Скачать"
                             android:textSize="17sp"
                             app:icon="@drawable/ic_download"
-                            app:iconGravity="textStart" />
+                            app:iconGravity="textStart"
+                            app:shapeAppearance="@style/Shape.App.18" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -667,10 +705,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:theme="@style/ThemeOverlay.App.WhiteCard"
-                    app:cardBackgroundColor="@color/card_white"
-                    app:cardCornerRadius="28dp"
-                    app:strokeWidth="0dp">
+                    app:cardCornerRadius="28dp">
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/searchList"
@@ -1018,35 +1053,87 @@
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="14dp"
         app:cardBackgroundColor="@color/nav_bar"
-        app:cardCornerRadius="26dp"
+        app:strokeColor="@color/glass_stroke"
+        app:strokeWidth="1dp"
+        app:cardCornerRadius="25dp"
         app:cardElevation="0dp">
 
-        <!-- Две крупные кнопки: активная залита сиреневым -->
+        <!-- Два пункта меню: иконка строго по центру над подписью -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="8dp">
+            android:padding="7dp">
 
-            <com.google.android.material.button.MaterialButton
+            <LinearLayout
                 android:id="@+id/navHome"
-                style="@style/App.NavButton"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
+                android:layout_height="58dp"
                 android:layout_weight="1"
-                android:checked="true"
-                android:text="Скачать"
-                app:icon="@drawable/ic_home" />
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/bg_nav_item"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:selected="true">
 
-            <com.google.android.material.button.MaterialButton
+                <ImageView
+                    android:id="@+id/navHomeIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="Скачать"
+                    android:duplicateParentState="true"
+                    android:src="@drawable/ic_home"
+                    app:tint="@color/nav_fg" />
+
+                <TextView
+                    android:id="@+id/navHomeLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:duplicateParentState="true"
+                    android:maxLines="1"
+                    android:text="Скачать"
+                    android:textColor="@color/nav_fg"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/navDownloads"
-                style="@style/App.NavButton"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
+                android:layout_height="58dp"
                 android:layout_weight="1"
-                android:text="Загрузки"
-                app:icon="@drawable/ic_download" />
+                android:background="@drawable/bg_nav_item"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:selected="false">
+
+                <ImageView
+                    android:id="@+id/navDownloadsIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="Загрузки"
+                    android:duplicateParentState="true"
+                    android:src="@drawable/ic_download"
+                    app:tint="@color/nav_fg" />
+
+                <TextView
+                    android:id="@+id/navDownloadsLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:duplicateParentState="true"
+                    android:maxLines="1"
+                    android:text="Загрузки"
+                    android:textColor="@color/nav_fg"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
