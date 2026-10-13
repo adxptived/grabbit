@@ -32,15 +32,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee test.log || {
+            # ошибки — в аннотации, чтобы их было видно без скачивания логов
+            grep -E "^e: |error:|What went wrong|FAILED|Exception|expected:" -A3 test.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
 
       - name: Build APK
         shell: bash
         run: |
           set -o pipefail
           ./gradlew :app:assembleRelease --no-daemon 2>&1 | tee build.log || {
-            # ошибки компиляции — в аннотации, чтобы их было видно без логов
-            grep -E "^e: |error:|What went wrong|Missing class" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E "^e: |error:|What went wrong|Missing class|ERROR:" -A3 build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
 
