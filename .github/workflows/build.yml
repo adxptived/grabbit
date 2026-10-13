@@ -2,6 +2,9 @@ name: Build APK
 
 on:
   push:
+    paths-ignore:
+      - '**.md'
+      - .github/workflows/release-notes.yml
   workflow_dispatch:
 
 permissions:

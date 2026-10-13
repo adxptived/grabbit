@@ -1,0 +1,68 @@
+name: Sync release notes
+
+# Обновляет описания всех релизов из CHANGELOG.md.
+# Запускается при изменении CHANGELOG.md или вручную.
+on:
+  push:
+    paths:
+      - CHANGELOG.md
+      - .github/workflows/release-notes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync notes
+        run: |
+          notes() {
+            awk -v v="$1" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md
+            echo ""
+            echo "### Какой файл скачать"
+            echo "- **YTLoader-arm64-v8a-release.apk** — почти все современные телефоны"
+            echo "- YTLoader-armeabi-v7a-release.apk — старые 32-битные телефоны"
+            echo "- YTLoader-universal-release.apk — подходит всем, но большой"
+            echo ""
+            echo "Полный список изменений: [CHANGELOG.md](https://github.com/$REPO/blob/main/CHANGELOG.md)"
+          }
+
+          # Старые сборки, выпущенные до появления версий в тегах: тег → версия → коммит
+          legacy="build-2 1.0 ab3b5c3
+          build-3 2.0 de620d0
+          build-4 2.1 1b72136"
+          echo "$legacy" | while read -r tag ver sha; do
+            [ -z "$tag" ] && continue
+            if gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
+              full=$(git rev-parse "$sha")
+              notes "$ver" > notes.md
+              gh release edit "$tag" -R "$REPO" --tag "v$ver" --target "$full" \
+                --title "YT Loader $ver" --notes-file notes.md --latest=false
+              git push origin --delete "$tag" || true
+              echo "Переименован $tag → v$ver"
+            fi
+          done
+
+          # Все релизы вида vX.Y — обновить описание из CHANGELOG
+          for tag in $(gh release list -R "$REPO" --limit 100 --json tagName -q '.[].tagName'); do
+            ver="${tag#v}"
+            [ "$ver" = "$tag" ] && continue
+            if grep -q "^## $ver" CHANGELOG.md; then
+              notes "$ver" > notes.md
+              gh release edit "$tag" -R "$REPO" --title "YT Loader $ver" --notes-file notes.md
+              echo "Обновлён $tag"
+            fi
+          done
+
+          # Последней должна быть самая новая версия
+          newest=$(grep -oP '^## \K[0-9.]+' CHANGELOG.md | head -1)
+          gh release edit "v$newest" -R "$REPO" --latest || true
