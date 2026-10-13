@@ -105,7 +105,7 @@ class DownloadService : Service() {
 
     // ---------- Одна загрузка ----------
 
-    private fun runTask(task: DownloadTask) {
+    private fun runTask(task: DownloadTask, forceNative: Boolean = false) {
         val id = task.id
         val dir = DownloadRepo.tempDir(id).apply { mkdirs() }
         val resumed = dir.listFiles()?.isNotEmpty() == true
@@ -119,8 +119,15 @@ class DownloadService : Service() {
             return
         }
 
+        val useAria = !forceNative && Engine.aria2Ready && when (Prefs.downloader) {
+            "aria2c" -> true
+            "native" -> false
+            else -> task.platform != "YouTube"   // YouTube режет многопоточные запросы (403 / код 22)
+        }
+        AppLog.i(TAG, "Загрузчик: " + if (useAria) "aria2c ×${Prefs.connections}" else "стандартный")
+
         try {
-            val resp = YoutubeDL.getInstance().execute(buildRequest(task, dir), processId = id, callback = { p: Float, eta: Long, line: String ->
+            val resp = YoutubeDL.getInstance().execute(buildRequest(task, dir, useAria), processId = id, callback = { p: Float, eta: Long, line: String ->
                 onLine(id, p, eta, line)
             })
             if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.takeLast(4000)}")
@@ -151,6 +158,14 @@ class DownloadService : Service() {
             DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
         } catch (e: Throwable) {
             if (stoppedByUser(id)) return
+            if (useAria && (e.message ?: "").contains("aria2c", true)) {
+                // aria2c не справился — повторяем тем же заданием через стандартный загрузчик
+                AppLog.w(TAG, "aria2c ошибся (${e.message?.lineSequence()?.lastOrNull { it.isNotBlank() }}), повторяю стандартным загрузчиком")
+                DownloadRepo.update(id) { it.copy(message = "Повтор стандартным загрузчиком…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                tracks.remove(id)
+                dir.deleteRecursively()
+                return runTask(task, forceNative = true)
+            }
             AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
             fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
         } finally {
@@ -174,7 +189,7 @@ class DownloadService : Service() {
         DownloadRepo.get(task.id)?.let { Notifications.done(this, it, false) }
     }
 
-    private fun buildRequest(task: DownloadTask, dir: File) = YoutubeDLRequest(task.url).apply {
+    private fun buildRequest(task: DownloadTask, dir: File, useAria: Boolean) = YoutubeDLRequest(task.url).apply {
         addOption("-f", task.selector)
         addOption("-o", dir.absolutePath + "/%(title).120B [%(id)s].%(ext)s")
         addOption("--no-playlist")
@@ -184,7 +199,7 @@ class DownloadService : Service() {
         // --- скорость ---
         addOption("-N", Prefs.fragments.toString())          // параллельные фрагменты (HLS/DASH: Twitch и др.)
         addOption("--buffer-size", "1M")
-        if (Prefs.downloader == "aria2c" && Engine.aria2Ready) {
+        if (useAria) {
             // обычные файлы (YouTube и т.п.) — aria2c в N соединений; потоки HLS/DASH — встроенный загрузчик с -N
             addOption("--downloader", "libaria2c.so")
             addOption("--downloader", "dash,m3u8:native")
@@ -378,7 +393,7 @@ class DownloadService : Service() {
         private const val UI_INTERVAL = 350L
         private const val MIN_FREE = 200L * 1024 * 1024
 
-        private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp", "lrc")
+        private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp", "lrc", "aria2")
 
         private val FORMATS_RE = Regex("Downloading \\d+ format\\(s\\):\\s*(\\S+)")
         private val PROGRESS_RE = Regex(
@@ -468,6 +483,7 @@ class DownloadService : Service() {
                 "subscriber" in r && "only" in r -> "Только для подписчиков — нужны cookies аккаунта"
                 "members-only" in r || "join this channel" in r -> "Только для спонсоров канала"
                 "age" in r && ("restricted" in r || "confirm your age" in r) -> "Ограничение по возрасту — нужны cookies"
+                "aria2c exited" in r -> "Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»"
                 "drm" in r -> "Видео защищено DRM, скачать нельзя"
                 "unsupported url" in r -> "Сайт не поддерживается"
                 "http error 403" in r -> "Доступ запрещён (403). Обновите движок yt-dlp"

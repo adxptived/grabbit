@@ -30,8 +30,8 @@
     <string-array name="theme_values"><item>system</item><item>light</item><item>dark</item></string-array>
     <string-array name="parallel_names"><item>1 (по очереди)</item><item>2 одновременно</item><item>3 одновременно</item></string-array>
     <string-array name="parallel_values"><item>1</item><item>2</item><item>3</item></string-array>
-    <string-array name="downloader_names"><item>Быстрый (aria2c, многопоточный)</item><item>Стандартный (yt-dlp)</item></string-array>
-    <string-array name="downloader_values"><item>aria2c</item><item>native</item></string-array>
+    <string-array name="downloader_names"><item>Авто (рекомендуется)</item><item>Всегда aria2c (многопоточный)</item><item>Всегда стандартный (yt-dlp)</item></string-array>
+    <string-array name="downloader_values"><item>auto</item><item>aria2c</item><item>native</item></string-array>
     <string-array name="conn_names"><item>4</item><item>8</item><item>16 (максимум)</item></string-array>
     <string-array name="conn_values"><item>4</item><item>8</item><item>16</item></string-array>
 </resources>

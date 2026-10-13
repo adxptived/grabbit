@@ -29,7 +29,7 @@ object Prefs {
     val rateLimit get() = str("rate_limit", "0")
     val noPlaylist get() = bool("no_playlist", true)
     val retries get() = str("retries", "10")
-    val downloader get() = str("downloader", "aria2c")
+    val downloader get() = str("downloader", "auto")
     val connections get() = str("connections", "16").toIntOrNull()?.coerceIn(1, 16) ?: 16
     val parallel get() = str("parallel", "1").toIntOrNull()?.coerceIn(1, 3) ?: 1
 
