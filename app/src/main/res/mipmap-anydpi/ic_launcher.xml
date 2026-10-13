@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Grabbit: кролик со стрелкой загрузки -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- фон -->
+    <path android:fillColor="#6D4AFF"
+        android:pathData="M28,8h52a20,20 0,0 1,20 20v52a20,20 0,0 1,-20 20h-52a20,20 0,0 1,-20 -20v-52a20,20 0,0 1,20 -20z" />
+    <!-- уши -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M34,36a8,19 0,1 0,16 0a8,19 0,1 0,-16 0z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M58,36a8,19 0,1 0,16 0a8,19 0,1 0,-16 0z" />
+    <path android:fillColor="#D9CCFF"
+        android:pathData="M38.5,37a3.5,12 0,1 0,7 0a3.5,12 0,1 0,-7 0z" />
+    <path android:fillColor="#D9CCFF"
+        android:pathData="M62.5,37a3.5,12 0,1 0,7 0a3.5,12 0,1 0,-7 0z" />
+    <!-- голова -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,68a24,22 0,1 0,48 0a24,22 0,1 0,-48 0z" />
+    <!-- стрелка загрузки -->
+    <path android:fillColor="#6D4AFF"
+        android:pathData="M49,56h10v10h7l-12,12l-12,-12h7z" />
+</vector>

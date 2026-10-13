@@ -40,4 +40,10 @@
     <color name="nav_bar_solid">#FFFFFF</color>
 
     <color name="dialog_bg">#FFFFFF</color>
+
+    <!-- плашки-уведомления: одинаковые в светлой и тёмной теме -->
+    <color name="toast_bg">#EB58595D</color>
+    <color name="toast_stroke">#40FFFFFF</color>
+    <color name="toast_text">#FFFFFF</color>
+    <color name="toast_action">#CDBEFF</color>
 </resources>
