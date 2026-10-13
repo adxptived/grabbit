@@ -125,7 +125,7 @@ class DownloadService : Service() {
             return
         }
 
-        val useAria = !forceNative && Engine.aria2Ready && when (Prefs.downloader) {
+        val useAria = !forceNative && task.section == null && Engine.aria2Ready && when (Prefs.downloader) {
             "aria2c" -> true
             "native" -> false
             else -> true   // YouTube — с меньшим числом соединений, при отказе — стандартный
@@ -250,12 +250,19 @@ class DownloadService : Service() {
         addOption("--no-mtime")
         addOption("--continue")
         addOption("--socket-timeout", "20")
-        task.section?.let { addOption("--download-sections", it) }
+        task.section?.let {
+            // фрагмент вырезает только ffmpeg — никаких других загрузчиков, иначе скачается всё видео
+            addOption("--download-sections", it)
+            addOption("--downloader", "ffmpeg")
+            addOption("--force-keyframes-at-cuts")
+        }
         addOption("--newline")
         // --- скорость ---
         addOption("-N", Prefs.fragments.toString())          // параллельные фрагменты (HLS/DASH: Twitch и др.)
         addOption("--buffer-size", "1M")
-        if (useAria) {
+        if (task.section != null) {
+            // для фрагмента скорость задаёт ffmpeg
+        } else if (useAria) {
             // обычные файлы (YouTube и т.п.) — aria2c в N соединений; потоки HLS/DASH — встроенный загрузчик с -N
             addOption("--downloader", "libaria2c.so")
             addOption("--downloader", "dash,m3u8:native")
@@ -333,6 +340,21 @@ class DownloadService : Service() {
             val stage = if (l.startsWith("[Merger]")) Stage.MERGING else Stage.POSTPROCESS
             DownloadRepo.update(id) {
                 it.copy(stage = stage, message = text, progress = 100f, partProgress = 100f, speed = "", speedBps = 0, eta = 0)
+            }
+            return
+        }
+
+        // прогресс ffmpeg при загрузке фрагмента: time=00:01:23.45
+        if (task.section != null) FFMPEG_TIME_RE.find(l)?.let { m ->
+            val (a, b) = sectionBounds(task.section)
+            val len = (b - a).coerceAtLeast(1)
+            val t = m.groupValues[1].toLong() * 3600 + m.groupValues[2].toLong() * 60 + m.groupValues[3].toDouble().toLong()
+            val pct = (t * 100f / len).coerceIn(0f, 99f)
+            val bps = SIZE_RE.find(l)?.let { parseSize(it.groupValues[1], it.groupValues[2]) } ?: 0L
+            if (tr.part == 0) tr.part = 1
+            DownloadRepo.update(id) {
+                it.copy(stage = stageFor(task, tr), progress = pct, partProgress = pct, downloaded = bps,
+                    message = "Фрагмент: ${DownloadService.durationText(t)} из ${DownloadService.durationText(len)}")
             }
             return
         }
@@ -463,6 +485,15 @@ class DownloadService : Service() {
             "\\[#\\w+\\s+([\\d.]+)([KMGT]?i?B)/([\\d.]+)([KMGT]?i?B)\\((\\d+)%\\)\\s+CN:(\\d+)" +
                 "(?:\\s+DL:([\\d.]+)([KMGT]?i?B))?(?:\\s+ETA:(\\w+))?"
         )
+
+        private val FFMPEG_TIME_RE = Regex("time=(\\d+):(\\d+):([\\d.]+)")
+        private val SIZE_RE = Regex("size=\\s*([\\d.]+)\\s*([kKMG]i?B)")
+
+        /** «*60-120» → (60, 120) */
+        fun sectionBounds(s: String): Pair<Long, Long> {
+            val p = s.removePrefix("*").split('-')
+            return (p.getOrNull(0)?.toDoubleOrNull()?.toLong() ?: 0L) to (p.getOrNull(1)?.toDoubleOrNull()?.toLong() ?: 0L)
+        }
 
         private fun parseAriaEta(s: String): Long {
             if (s.isEmpty()) return 0

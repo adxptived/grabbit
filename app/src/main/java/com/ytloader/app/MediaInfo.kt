@@ -98,13 +98,15 @@ object InfoFetcher {
 
     const val INFO_TTL = 3 * 60 * 60 * 1000L
 
-    private fun saveInfoJson(url: String, json: String): String? = try {
+    private fun saveInfoJson(url: String, json: String): String? {
         val dir = infoDir ?: return null
-        val f = java.io.File(dir, "${url.hashCode().toUInt()}-${System.currentTimeMillis()}.json")
-        f.writeText(json)
-        f.absolutePath
-    } catch (e: Exception) {
-        null
+        return try {
+            val f = java.io.File(dir, "${url.hashCode().toUInt()}-${System.currentTimeMillis()}.json")
+            f.writeText(json)
+            f.absolutePath
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** Поиск по YouTube: ytsearchN:запрос */
