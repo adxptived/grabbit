@@ -81,6 +81,9 @@
             app:key="clipboard_suggest" app:title="Предлагать ссылку из буфера"
             app:summary="При открытии приложения" app:defaultValue="true" app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            app:key="quick_share" app:title="Быстрая загрузка из «Поделиться»"
+            app:summary="Сразу качать в качестве по умолчанию, без выбора" app:defaultValue="false" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             app:key="notify_done" app:title="Уведомлять о завершении" app:defaultValue="true" app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -105,5 +108,9 @@
 
     <PreferenceCategory app:title="О приложении" app:iconSpaceReserved="false">
         <Preference app:key="about" app:title="YT Loader" app:iconSpaceReserved="false" />
+        <Preference app:key="check_app_now" app:title="Проверить обновления приложения" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="check_app_updates" app:title="Сообщать о новых версиях" app:defaultValue="true" app:iconSpaceReserved="false" />
+        <Preference app:key="open_github" app:title="Страница проекта на GitHub" app:summary="Список изменений и все версии" app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>

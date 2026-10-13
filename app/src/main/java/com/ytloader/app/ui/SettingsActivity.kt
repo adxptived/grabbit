@@ -83,6 +83,24 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("about")?.summary =
             "Версия ${BuildConfig.VERSION_NAME}\nДвижок: yt-dlp + ffmpeg (youtubedl-android)"
 
+        findPreference<Preference>("check_app_now")?.setOnPreferenceClickListener { p ->
+            p.summary = "Проверяю…"
+            lifecycleScope.launch {
+                val r = withContext(Dispatchers.IO) { runCatching { com.ytloader.app.AppUpdater.check() } }
+                r.onSuccess { rel ->
+                    if (rel == null) p.summary = "У вас последняя версия (${BuildConfig.VERSION_NAME})"
+                    else {
+                        p.summary = "Доступна версия ${rel.version}"
+                        (activity as? AppCompatActivity)?.let { UpdateDialog.show(it, rel) }
+                    }
+                }.onFailure { p.summary = "Не удалось проверить: ${it.message?.take(80)}" }
+            }
+            true
+        }
+        findPreference<Preference>("open_github")?.setOnPreferenceClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${com.ytloader.app.AppUpdater.REPO}/releases")))
+            true
+        }
         refreshVersion()
         refreshCookies()
     }
@@ -90,7 +108,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
     private fun refreshVersion() {
         val v = Prefs.ytdlpVersion
         findPreference<Preference>("update_now")?.summary =
-            if (v.isNotEmpty()) "Текущая версия yt-dlp: $v" else "Версия ещё не определена"
+            if (v.isNotEmpty()) "Текущая версия yt-dlp: $v" + (if (Engine.isOutdated()) " — устарела, обновите!" else "")
+            else "Версия ещё не определена"
     }
 
     private fun refreshCookies() {

@@ -191,3 +191,38 @@ fun LinearProgressIndicator.setMode(indeterminate: Boolean) {
     isIndeterminate = indeterminate
     visibility = v
 }
+
+/** Результаты поиска по YouTube. */
+class SearchAdapter(
+    private val items: List<Entry>,
+    private val onClick: (Entry) -> Unit,
+) : RecyclerView.Adapter<SearchAdapter.VH>() {
+
+    class VH(val b: com.ytloader.app.databinding.ItemSearchBinding) : RecyclerView.ViewHolder(b.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(com.ytloader.app.databinding.ItemSearchBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val e = items[position]
+        h.b.title.text = e.title
+        h.b.meta.text = listOfNotNull(
+            e.uploader,
+            e.views.takeIf { it > 0 }?.let { shortViews(it) },
+        ).joinToString(" · ")
+        val d = formatDuration(e.duration)
+        h.b.duration.text = d
+        h.b.duration.visibility = if (d.isEmpty()) View.GONE else View.VISIBLE
+        h.b.thumb.load(e.thumbnail) { crossfade(true) }
+        h.b.root.setOnClickListener { onClick(e) }
+    }
+}
+
+fun shortViews(v: Long): String = when {
+    v >= 1_000_000_000 -> "%.1f млрд просм.".format(v / 1e9)
+    v >= 1_000_000 -> "%.1f млн просм.".format(v / 1e6)
+    v >= 1_000 -> "%.0f тыс. просм.".format(v / 1e3)
+    else -> "$v просм."
+}
