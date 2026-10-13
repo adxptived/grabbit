@@ -410,6 +410,7 @@ class MainActivity : AppCompatActivity() {
                 url = i.url, title = i.title, thumbnail = i.thumbnail,
                 platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly,
                 section = section,
+                infoJson = i.infoJson,
             )
         )
         if (tasks.isEmpty()) return

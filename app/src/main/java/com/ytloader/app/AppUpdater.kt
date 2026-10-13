@@ -41,7 +41,7 @@ object AppUpdater {
             val a = assets.getJSONObject(i)
             val name = a.optString("name")
             val url = a.optString("browser_download_url")
-            if (abi.isNotEmpty() && name.contains(abi)) apk = url
+            if (abi.isNotEmpty() && (name.endsWith("-$abi.apk") || name.contains("-$abi-"))) apk = url
             if (name.contains("universal")) universal = url
         }
         val notes = j.optString("body").substringBefore("### Какой файл скачать").trim()

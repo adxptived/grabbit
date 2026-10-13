@@ -76,8 +76,12 @@ object Engine {
         return (System.currentTimeMillis() - cal.timeInMillis) / (24 * 60 * 60 * 1000L)
     }
 
-    /** yt-dlp старше 45 дней — YouTube часто начинает отвечать 403. */
-    fun isOutdated() = (versionAgeDays() ?: 0) > 45
+    /** yt-dlp старше 90 дней — сам yt-dlp считает такую версию устаревшей. */
+    fun isOutdated(): Boolean {
+        // успешная проверка за последние сутки = это и есть последняя версия
+        if (System.currentTimeMillis() - Prefs.lastUpdate < 24 * 60 * 60 * 1000L) return false
+        return (versionAgeDays() ?: 0) > 90
+    }
 
     private val updateLock = Any()
 
@@ -123,6 +127,18 @@ object Engine {
         val s = state.first { it is State.Ready || it is State.Failed }
         if (s is State.Failed) throw IllegalStateException("Движок не запустился: ${s.error}")
     }
+
+    /** Клиенты YouTube, которые пробуем по очереди при ошибке 403. "" — выбор yt-dlp по умолчанию. */
+    private val YT_CLIENTS = listOf("", "tv", "android_vr", "web_safari", "mweb", "tv_simply", "web_embedded", "ios")
+
+    /** Сначала — клиент, который сработал в прошлый раз. */
+    fun ytClientOrder(): List<String> {
+        val saved = Prefs.ytClient
+        return listOf(saved) + YT_CLIENTS.filter { it != saved }
+    }
+
+    fun ytExtractorArgs(client: String): String =
+        "youtube:skip=translated_subs" + if (client.isNotEmpty()) ";player_client=$client" else ""
 
     /** Параметры, общие для получения информации и загрузки. */
     fun applyCommon(req: YoutubeDLRequest) {
