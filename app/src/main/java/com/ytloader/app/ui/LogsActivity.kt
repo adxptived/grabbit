@@ -1,0 +1,108 @@
+package com.ytloader.app.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.view.View
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.ytloader.app.AppLog
+import com.ytloader.app.R
+import com.ytloader.app.databinding.ActivityLogsBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class LogsActivity : AppCompatActivity() {
+
+    private lateinit var b: ActivityLogsBinding
+    private var raw = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityLogsBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        b.toolbar.setNavigationOnClickListener { finish() }
+        b.toolbar.setOnMenuItemClickListener {
+            when (it.itemId) {
+                R.id.action_refresh -> load()
+                R.id.action_copy -> copy()
+                R.id.action_share -> share()
+                R.id.action_clear -> confirmClear()
+            }
+            true
+        }
+        b.filterGroup.setOnCheckedStateChangeListener { _, _ -> render() }
+        load()
+    }
+
+    private fun load() {
+        lifecycleScope.launch {
+            raw = withContext(Dispatchers.IO) { AppLog.read() }
+            render()
+        }
+    }
+
+    private fun render() {
+        val errorsOnly = b.filterErrors.isChecked
+        val errColor = MaterialColors.getColor(b.logText, com.google.android.material.R.attr.colorError)
+        val warnColor = 0xFFE0A000.toInt()
+        val sb = SpannableStringBuilder()
+        var inError = false
+        for (line in raw.lineSequence()) {
+            val isHeader = LINE_RE.containsMatchIn(line)
+            if (isHeader) inError = line.contains(" E/") || line.contains(" W/")
+            if (errorsOnly && !inError) continue
+            val start = sb.length
+            sb.append(line).append('\n')
+            val color = when {
+                isHeader && line.contains(" E/") -> errColor
+                isHeader && line.contains(" W/") -> warnColor
+                !isHeader && inError -> errColor
+                else -> null
+            }
+            if (color != null) sb.setSpan(ForegroundColorSpan(color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        b.logText.text = if (sb.isBlank()) {
+            if (errorsOnly) "Ошибок нет 🎉" else "Лог пуст"
+        } else sb
+        b.scroll.post { b.scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun copy() {
+        val text = raw.takeLast(60_000)
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("logs", text))
+        Toast.makeText(this, "Логи скопированы", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun share() {
+        val f = AppLog.logFile() ?: return
+        if (!f.exists()) { Toast.makeText(this, "Лог пуст", Toast.LENGTH_SHORT).show(); return }
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, "YT Loader — логи")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, "Отправить логи"))
+    }
+
+    private fun confirmClear() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Очистить логи?")
+            .setPositiveButton("Очистить") { _, _ -> AppLog.clear(); load() }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    companion object {
+        private val LINE_RE = Regex("^\\d\\d\\.\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} [DIWE]/")
+    }
+}
