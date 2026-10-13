@@ -38,15 +38,29 @@ jobs:
           name: YTLoader-apk
           path: app/build/outputs/apk/release/*.apk
 
+      - name: Release notes
+        id: ver
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          awk -v v="$V" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          {
+            echo ""
+            echo "### Какой файл скачать"
+            echo "- **YTLoader-arm64-v8a-release.apk** — почти все современные телефоны"
+            echo "- YTLoader-armeabi-v7a-release.apk — старые 32-битные телефоны"
+            echo "- YTLoader-universal-release.apk — подходит всем, но большой"
+            echo ""
+            echo "Полный список изменений: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)"
+          } >> notes.md
+          cat notes.md
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: YT Loader (сборка ${{ github.run_number }})
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: YT Loader ${{ steps.ver.outputs.version }}
+          body_path: notes.md
           make_latest: true
-          body: |
-            Какой файл скачать:
-            - **YTLoader-arm64-v8a-release.apk** — почти все современные телефоны
-            - YTLoader-armeabi-v7a-release.apk — старые 32-битные телефоны
-            - YTLoader-universal-release.apk — подходит всем, но большой
+          overwrite_files: true
           files: app/build/outputs/apk/release/*.apk

@@ -21,11 +21,19 @@
             app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="YTLoader"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <ListPreference
+            app:key="downloader" app:title="Загрузчик"
+            app:entries="@array/downloader_names" app:entryValues="@array/downloader_values"
+            app:defaultValue="aria2c" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="connections" app:title="Соединений на файл (aria2c)"
+            app:entries="@array/conn_names" app:entryValues="@array/conn_values"
+            app:defaultValue="16" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference
             app:key="parallel" app:title="Одновременных загрузок"
             app:entries="@array/parallel_names" app:entryValues="@array/parallel_values"
             app:defaultValue="1" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference
-            app:key="fragments" app:title="Потоков на загрузку (1–16)" app:defaultValue="4"
+            app:key="fragments" app:title="Фрагментов параллельно (Twitch, 1–32)" app:defaultValue="8"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <ListPreference
             app:key="rate_limit" app:title="Ограничение скорости"

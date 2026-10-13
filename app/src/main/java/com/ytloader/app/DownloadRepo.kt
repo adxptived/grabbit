@@ -53,6 +53,8 @@ data class DownloadTask(
     val speedBps: Long = 0,
     val eta: Long = 0,
     val fragment: String = "",
+    /** Сколько соединений сейчас использует aria2c */
+    val connections: Int = 0,
     val message: String = "В очереди",
     val createdAt: Long = System.currentTimeMillis(),
     val startedAt: Long = 0,

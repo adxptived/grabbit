@@ -25,10 +25,12 @@ object Prefs {
     val container get() = str("container", "mp4")
     val audioFormat get() = str("audio_format", "m4a")
     val folder get() = str("folder", "YTLoader").replace(Regex("[\\\\:*?\"<>|]"), "_")
-    val fragments get() = str("fragments", "4").toIntOrNull()?.coerceIn(1, 16) ?: 4
+    val fragments get() = str("fragments", "8").toIntOrNull()?.coerceIn(1, 32) ?: 8
     val rateLimit get() = str("rate_limit", "0")
     val noPlaylist get() = bool("no_playlist", true)
     val retries get() = str("retries", "10")
+    val downloader get() = str("downloader", "aria2c")
+    val connections get() = str("connections", "16").toIntOrNull()?.coerceIn(1, 16) ?: 16
     val parallel get() = str("parallel", "1").toIntOrNull()?.coerceIn(1, 3) ?: 1
 
     // Файл
