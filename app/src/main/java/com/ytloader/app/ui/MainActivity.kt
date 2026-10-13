@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private var entriesAdapter: EntriesAdapter? = null
     private lateinit var tasksAdapter: TasksAdapter
     private val vm: MainViewModel by viewModels()
+    private lateinit var hero: HeroController
 
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -100,6 +101,18 @@ class MainActivity : AppCompatActivity() {
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
         setupFriendlyUi()
         setupTabs()
+        hero = HeroController(
+            scroll = b.scroll,
+            content = b.homeContent,
+            spacer = b.heroSpacer,
+            collapsible = listOf(b.heroTitle, b.heroMode, b.heroFooter),
+            anchor = b.urlLayout,
+            blockEnd = listOf(b.fetchBtn, b.heroFooter),
+            bottomReserve = {
+                if (b.navCard.visibility == View.VISIBLE) b.navCard.height + (16 * resources.displayMetrics.density).toInt() else 0
+            },
+        )
+        renderRecents()
         b.clipChip.addOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
         b.coverChip.setOnClickListener { saveCover() }
         b.openChip.setOnClickListener {
@@ -125,6 +138,11 @@ class MainActivity : AppCompatActivity() {
         askNotificationPermission()
         handleIntent(intent)
         checkAppUpdate()
+    }
+
+    override fun onDestroy() {
+        if (::hero.isInitialized) hero.release()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -213,11 +231,19 @@ class MainActivity : AppCompatActivity() {
     private fun search(query: String) {
         b.urlLayout.error = null
         hideKeyboard()
+        com.ytloader.app.Recents.addSearch(query)
         vm.search(query)
     }
 
     /** Экран по состоянию ViewModel. */
     private fun render(s: MainViewModel.Screen) {
+        // возвращаемся на стартовый экран — «Недавние» могли пополниться
+        if (s is MainViewModel.Screen.Idle && ::hero.isInitialized && !hero.isCentered) renderRecents()
+        // пустой экран — блок ввода по центру; есть что показать — блок уезжает наверх
+        val wasCentered = hero.isCentered
+        hero.setCentered(s is MainViewModel.Screen.Idle || s is MainViewModel.Screen.NothingFound)
+        // содержимое появляется чуть позже, когда блок уже поехал вверх
+        revealDelay = if (wasCentered && !hero.isCentered) 160L else 0L
         val busy = s is MainViewModel.Screen.Loading || s is MainViewModel.Screen.Searching
         b.fetchBtn.isEnabled = !busy
         if (s !is MainViewModel.Screen.Failed) hideError()
@@ -243,6 +269,7 @@ class MainActivity : AppCompatActivity() {
                 showStatus(if (Engine.state.value is Engine.State.Ready) null else "Жду запуска движка…")
             }
             is MainViewModel.Screen.Loaded -> {
+                com.ytloader.app.Recents.addLink(s.info.url, s.info.title)
                 b.fetchProgress.visibility = View.GONE
                 showStatus(null)
                 if (info !== s.info) showInfo(s.info)
@@ -283,7 +310,7 @@ class MainActivity : AppCompatActivity() {
     /** Превью сразу после вставки ссылки, до ответа yt-dlp. */
     private fun showPreview(thumb: String, title: String, meta: String?, platform: String) {
         info = null
-        b.infoCard.visibility = View.VISIBLE
+        b.infoCard.reveal()
         b.thumb.load(thumb) { crossfade(true) }
         b.titleText.text = title
         b.metaText.text = meta.orEmpty()
@@ -344,7 +371,9 @@ class MainActivity : AppCompatActivity() {
             }
             b.qualityGroup.addView(chip)
         }
-        (b.qualityGroup.getChildAt(Formats.defaultIndex(options)) as? Chip)?.isChecked = true
+        // на стартовом экране выбран «Только звук» — сразу предлагаем звук
+        val startIdx = if (Prefs.startMode == "audio") options.indexOfFirst { it.audioOnly }.takeIf { it >= 0 } else null
+        (b.qualityGroup.getChildAt(startIdx ?: Formats.defaultIndex(options)) as? Chip)?.isChecked = true
         updateQualityHint()
         syncQuickGroup()
 
@@ -663,23 +692,14 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Дружелюбный интерфейс (2.7) ----------
 
-    private val SITES = listOf(
-        "YouTube" to "https://m.youtube.com",
-        "Twitch" to "https://m.twitch.tv",
-        "VK Видео" to "https://vkvideo.ru",
-        "Rutube" to "https://rutube.ru",
-        "TikTok" to "https://www.tiktok.com",
-        "Dailymotion" to "https://www.dailymotion.com",
-    )
-
     private fun setupFriendlyUi() {
-        // сайты: открыть, скопировать ссылку и вернуться
-        SITES.forEach { (name, url) ->
-            b.siteChips.addView((android.view.LayoutInflater.from(b.siteChips.context).inflate(R.layout.chip_site, b.siteChips, false) as Chip).apply {
-                text = name
-                setEnsureMinTouchTargetSize(false)
-                setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-            })
+        // стартовый экран: режим «видео / звук» и недавние
+        b.modeVideo.setOnClickListener { setStartMode("video", it) }
+        b.modeAudio.setOnClickListener { setStartMode("audio", it) }
+        renderStartMode()
+        b.recentClear.setOnClickListener {
+            com.ytloader.app.Recents.clear()
+            renderRecents()
         }
 
         // поле ввода: пусто — кнопка «Вставить», есть текст — «Очистить»
@@ -756,6 +776,63 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshWelcome() {
         b.welcomeCard.visibility = View.GONE
+    }
+
+    // ---------- Стартовый экран ----------
+
+    private fun setStartMode(mode: String, v: View) {
+        if (Prefs.startMode == mode) return
+        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        Prefs.startMode = mode
+        renderStartMode()
+    }
+
+    private fun renderStartMode() {
+        val audio = Prefs.startMode == "audio"
+        b.modeVideo.isSelected = !audio
+        b.modeAudio.isSelected = audio
+    }
+
+    /** Список «Недавние»: нажали — снова открыли, крестик — убрали. */
+    private fun renderRecents() {
+        val items = com.ytloader.app.Recents.list()
+        val list = b.recentList
+        list.removeAllViews()
+        val inflater = android.view.LayoutInflater.from(list.context)
+        items.forEachIndexed { i, item ->
+            val row = inflater.inflate(R.layout.item_recent, list, false)
+            row.findViewById<android.widget.ImageView>(R.id.recentIcon)
+                .setImageResource(if (item.isLink) R.drawable.ic_link else R.drawable.ic_history)
+            val title = row.findViewById<android.widget.TextView>(R.id.recentTitle)
+            val sub = row.findViewById<android.widget.TextView>(R.id.recentSub)
+            if (item.isLink && item.title != null) {
+                title.text = item.title
+                sub.text = Uri.parse(item.query).host?.removePrefix("www.")?.removePrefix("m.") ?: item.query
+                sub.visibility = View.VISIBLE
+            } else {
+                title.text = item.query
+            }
+            row.setOnClickListener {
+                b.urlInput.setText(item.query)
+                b.urlInput.setSelection(b.urlInput.text?.length ?: 0)
+                fetch()
+            }
+            row.findViewById<View>(R.id.recentRemove).setOnClickListener {
+                row.animate().alpha(0f).translationX(24 * resources.displayMetrics.density).setDuration(160).withEndAction {
+                    com.ytloader.app.Recents.remove(item.query)
+                    renderRecents()
+                }.start()
+            }
+            list.addView(row)
+            if (i < items.lastIndex) list.addView(View(list.context).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                    marginStart = (48 * resources.displayMetrics.density).toInt()
+                }
+                setBackgroundColor(ContextCompat.getColor(context, R.color.glass_stroke))
+            })
+        }
+        if (::hero.isInitialized) hero.setHidden(b.heroFooter, items.isEmpty())
+        else b.heroFooter.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun showError(raw: String) {
@@ -949,13 +1026,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Плавное появление блока снизу. */
+    /** Задержка появления содержимого, пока стартовый блок уезжает наверх. */
+    private var revealDelay = 0L
+
     private fun View.reveal() {
         if (visibility == View.VISIBLE && alpha == 1f) return
         alpha = 0f
-        translationY = 16 * resources.displayMetrics.density
+        translationY = 24 * resources.displayMetrics.density
         visibility = View.VISIBLE
-        animate().alpha(1f).translationY(0f).setDuration(260)
-            .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+        animate().alpha(1f).translationY(0f).setStartDelay(revealDelay).setDuration(380)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
     }
 
     // ---------- Помощники ----------

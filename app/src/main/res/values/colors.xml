@@ -46,4 +46,8 @@
     <color name="toast_stroke">#40FFFFFF</color>
     <color name="toast_text">#FFFFFF</color>
     <color name="toast_action">#CDBEFF</color>
+    <!-- кнопки-«таблетки» -->
+    <color name="pill_bg">#E6595A5E</color>
+    <color name="pill_text">#FFFFFF</color>
+    <color name="pill_ripple">#33FFFFFF</color>
 </resources>
