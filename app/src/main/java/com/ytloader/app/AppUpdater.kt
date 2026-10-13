@@ -25,7 +25,7 @@ object AppUpdater {
         val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
         c.setRequestProperty("Accept", "application/vnd.github+json")
-        c.setRequestProperty("User-Agent", "YTLoader/${BuildConfig.VERSION_NAME}")
+        c.setRequestProperty("User-Agent", "Grabbit/${BuildConfig.VERSION_NAME}")
         if (c.responseCode != 200) error("GitHub ответил ${c.responseCode}")
         val j = JSONObject(c.inputStream.bufferedReader().readText())
         Prefs.lastAppUpdateCheck = System.currentTimeMillis()
@@ -64,9 +64,9 @@ object AppUpdater {
         val url = rel.apkUrl ?: run { openPage(ctx, rel); return }
         val app = ctx.applicationContext
         val dm = app.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val name = "YTLoader-${rel.version}.apk"
+        val name = "Grabbit-${rel.version}.apk"
         val req = DownloadManager.Request(Uri.parse(url))
-            .setTitle("YT Loader ${rel.version}")
+            .setTitle("Grabbit ${rel.version}")
             .setDescription("Обновление приложения")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)

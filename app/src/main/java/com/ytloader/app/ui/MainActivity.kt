@@ -511,7 +511,7 @@ class MainActivity : AppCompatActivity() {
         tasksAdapter.submitList(filtered.sortedWith(compareBy<DownloadTask> { order(it.status) }.thenByDescending { it.createdAt }))
         b.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         b.emptyText.text = if (list.isEmpty())
-            "Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → YT Loader"
+            "Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → Grabbit"
         else "В этой категории пусто"
     }
 

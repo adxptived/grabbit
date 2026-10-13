@@ -17,7 +17,7 @@
             android:layout_height="?attr/actionBarSize"
             app:menu="@menu/main_menu"
             app:subtitleTextAppearance="?attr/textAppearanceLabelSmall"
-            app:title="YT Loader" />
+            app:title="Grabbit" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -542,7 +542,7 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:padding="24dp"
-                android:text="Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → YT Loader"
+                android:text="Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → Grabbit"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?android:attr/textColorSecondary" />
 

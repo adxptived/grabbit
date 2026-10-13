@@ -45,7 +45,7 @@ jobs:
             [ "$ver" = "$tag" ] && continue
             if grep -q "^## $ver" CHANGELOG.md; then
               notes "$ver" > notes.md
-              run gh release edit "$tag" -R "$REPO" --title "YT Loader $ver" --notes-file notes.md \
+              run gh release edit "$tag" -R "$REPO" --title "Grabbit $ver" --notes-file notes.md \
                 && note "updated $tag"
             fi
           done

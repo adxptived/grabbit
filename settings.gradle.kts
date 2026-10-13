@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "YTLoader"
+rootProject.name = "Grabbit"
 include(":app")

@@ -89,7 +89,7 @@ class LogsActivity : AppCompatActivity() {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, "YT Loader — логи")
+            .putExtra(Intent.EXTRA_SUBJECT, "Grabbit — логи")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, "Отправить логи"))
     }

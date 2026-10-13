@@ -53,7 +53,7 @@ object Notifications {
             running.size == 1 -> running[0].title
             running.size > 1 -> "Загружается: ${running.size}"
             queued > 0 -> "Подготовка…"
-            else -> "YT Loader"
+            else -> "Grabbit"
         }
         val text = when {
             running.size == 1 -> taskLine(running[0])

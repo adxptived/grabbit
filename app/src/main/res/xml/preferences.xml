@@ -18,7 +18,7 @@
             app:entries="@array/audio_names" app:entryValues="@array/audio_values"
             app:defaultValue="m4a" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference
-            app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="YTLoader"
+            app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="Grabbit"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <ListPreference
             app:key="downloader" app:title="Загрузчик"
@@ -107,7 +107,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="О приложении" app:iconSpaceReserved="false">
-        <Preference app:key="about" app:title="YT Loader" app:iconSpaceReserved="false" />
+        <Preference app:key="about" app:title="Grabbit" app:iconSpaceReserved="false" />
         <Preference app:key="check_app_now" app:title="Проверить обновления приложения" app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="check_app_updates" app:title="Сообщать о новых версиях" app:defaultValue="true" app:iconSpaceReserved="false" />
