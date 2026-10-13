@@ -547,7 +547,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderPanel(list: List<DownloadTask>) {
         renderMiniBar(list)
         val activeNow = list.count { it.isActive }
-        b.navDownloadsLabel.text = if (activeNow > 0) "Загрузки · $activeNow" else "Загрузки"
+        b.navBadge.text = if (activeNow > 9) "9+" else activeNow.toString()
+        b.navBadge.visibility = if (activeNow > 0) View.VISIBLE else View.GONE
         val running = list.filter { it.status == Status.RUNNING }
         val queued = list.count { it.status == Status.QUEUED }
         val paused = list.count { it.status == Status.PAUSED }
@@ -799,7 +800,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshWelcome() {
         val nothing = b.infoCard.visibility != View.VISIBLE && b.searchSection.visibility != View.VISIBLE &&
             b.errorCard.visibility != View.VISIBLE && b.fetchProgress.visibility != View.VISIBLE
-        b.welcomeCard.visibility = if (nothing) View.VISIBLE else View.GONE
+        b.welcomeCard.visibility = View.GONE
     }
 
     private fun showError(raw: String) {

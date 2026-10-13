@@ -56,22 +56,45 @@
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
+            <FrameLayout
                 android:id="@+id/logsBtn"
-                style="@style/App.IconSquare"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginEnd="8dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_icon_square"
+                android:clickable="true"
                 android:contentDescription="Логи"
-                app:icon="@drawable/ic_logs" />
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
 
-            <com.google.android.material.button.MaterialButton
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_logs"
+                    app:tint="?attr/colorOnSurface" />
+            </FrameLayout>
+
+            <FrameLayout
                 android:id="@+id/settingsBtn"
-                style="@style/App.IconSquare"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:background="@drawable/bg_icon_square"
+                android:clickable="true"
                 android:contentDescription="Настройки"
-                app:icon="@drawable/ic_settings" />
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_settings"
+                    app:tint="?attr/colorOnSurface" />
+            </FrameLayout>
+
         </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -198,8 +221,7 @@
                 android:hint="Ссылка или поиск по YouTube"
                 app:endIconContentDescription="Вставить"
                 app:endIconDrawable="@drawable/ic_paste"
-                app:endIconMode="custom"
-                app:helperText="YouTube, Twitch, VK, Rutube и 1000+ сайтов — или просто название">
+                app:endIconMode="custom">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/urlInput"
@@ -307,6 +329,7 @@
             <!-- Приветствие: как пользоваться -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/welcomeCard"
+                android:visibility="gone"
                 style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1047,90 +1070,119 @@
     <!-- Плавающее меню-«пилюля» -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/navCard"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
+        android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="14dp"
         app:cardBackgroundColor="@color/nav_bar"
+        app:cardCornerRadius="34dp"
+        app:cardElevation="0dp"
         app:strokeColor="@color/glass_stroke"
-        app:strokeWidth="1dp"
-        app:cardCornerRadius="25dp"
-        app:cardElevation="0dp">
+        app:strokeWidth="1dp">
 
-        <!-- Два пункта меню: иконка строго по центру над подписью -->
+        <!-- Капсула с двумя пунктами, как в Telegram -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:orientation="horizontal"
-            android:padding="7dp">
+            android:padding="5dp">
 
             <LinearLayout
                 android:id="@+id/navHome"
-                android:layout_width="0dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:layout_width="108dp"
                 android:layout_height="58dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="7dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_nav_item"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:orientation="vertical">
 
-                <ImageView
-                    android:id="@+id/navHomeIcon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="Скачать"
-                    android:duplicateParentState="true"
-                    android:src="@drawable/ic_home"
-                    app:tint="@color/nav_fg" />
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <ImageView
+                        android:id="@+id/navHomeIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:duplicateParentState="true"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_home"
+                        app:tint="@color/nav_fg" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/navHomeLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:duplicateParentState="true"
                     android:maxLines="1"
                     android:text="Скачать"
                     android:textColor="@color/nav_fg"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
             <LinearLayout
                 android:id="@+id/navDownloads"
-                android:layout_width="0dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:layout_width="108dp"
                 android:layout_height="58dp"
-                android:layout_weight="1"
                 android:background="@drawable/bg_nav_item"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:orientation="vertical">
 
-                <ImageView
-                    android:id="@+id/navDownloadsIcon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="Загрузки"
-                    android:duplicateParentState="true"
-                    android:src="@drawable/ic_download"
-                    app:tint="@color/nav_fg" />
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <ImageView
+                        android:id="@+id/navDownloadsIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:duplicateParentState="true"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_download"
+                        app:tint="@color/nav_fg" />
+                    <TextView
+                        android:id="@+id/navBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="18dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-6dp"
+                        android:layout_marginEnd="-12dp"
+                        android:background="@drawable/bg_badge_dot"
+                        android:gravity="center"
+                        android:minWidth="18dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:textColor="@color/c_on_primary"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/navDownloadsLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:duplicateParentState="true"
                     android:maxLines="1"
                     android:text="Загрузки"
                     android:textColor="@color/nav_fg"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>

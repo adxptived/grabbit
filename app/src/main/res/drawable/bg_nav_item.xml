@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Пункт нижнего меню: выбранный — сиреневый со светлым контуром, остальные — заметная серая плашка -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android" android:exitFadeDuration="180" android:enterFadeDuration="180">
+<!-- Пункт меню-капсулы: выбранный подсвечен светлой «таблеткой» -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:enterFadeDuration="180" android:exitFadeDuration="180">
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <solid android:color="@color/c_primary" />
-            <stroke android:width="1dp" android:color="#59FFFFFF" />
-            <corners android:radius="18dp" />
+            <solid android:color="@color/nav_pill" />
+            <corners android:radius="28dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/nav_idle" />
-            <corners android:radius="18dp" />
+            <solid android:color="@android:color/transparent" />
+            <corners android:radius="28dp" />
         </shape>
     </item>
 </selector>

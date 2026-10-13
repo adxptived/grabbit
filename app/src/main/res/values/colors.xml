@@ -33,6 +33,9 @@
     <color name="btn_dark">#16151B</color>
 
     <color name="nav_idle">#EDEAF5</color>
-    <color name="nav_idle_text">#4A4658</color>
-    <color name="nav_bar">#F2FFFFFF</color>
+
+    <color name="nav_pill">#1F6D4AFF</color>
+    <color name="nav_idle_text">#3A3648</color>
+    <color name="nav_bar">#EBFFFFFF</color>
+    <color name="nav_bar_solid">#FFFFFF</color>
 </resources>
