@@ -61,6 +61,11 @@ object Prefs {
     val extraArgs get() = str("extra_args", "")
     val verboseLogs get() = if (::sp.isInitialized) bool("verbose_logs", false) else false
 
+    /** Клиент YouTube, с которым загрузка сработала последней ("" — по умолчанию). */
+    var ytClient: String
+        get() = sp.getString("yt_client", "") ?: ""
+        set(v) = sp.edit().putString("yt_client", v).apply()
+
     var lastUpdate: Long
         get() = sp.getLong("last_update", 0L)
         set(v) = sp.edit().putLong("last_update", v).apply()

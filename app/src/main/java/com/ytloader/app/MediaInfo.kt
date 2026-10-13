@@ -38,6 +38,8 @@ data class MediaInfo(
     val entries: List<Entry>,
     val formats: List<VideoFormat>,
     val audioSize: Long,
+    /** Файл с полным JSON от yt-dlp (для быстрого старта загрузки) */
+    val infoJson: String? = null,
 )
 
 object InfoFetcher {
@@ -64,14 +66,17 @@ object InfoFetcher {
             if (Prefs.noPlaylist) addOption("--no-playlist")
             addOption("--socket-timeout", "15")
             // меньше лишних запросов к YouTube — быстрее ответ
-            addOption("--extractor-args", "youtube:skip=translated_subs")
+            addOption("--extractor-args", Engine.ytExtractorArgs(Prefs.ytClient))
             Engine.applyCommon(this)
         }
         val t = System.currentTimeMillis()
         val resp = YoutubeDL.getInstance().execute(req)
         if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
         val json = JSONObject(resp.out)
-        val info = parse(json, url)
+        val info = parse(json, url).let { i ->
+            // сохраняем полный ответ: загрузка возьмёт его и не будет второй раз разбирать страницу
+            if (i.isPlaylist) i else i.copy(infoJson = saveInfoJson(url, resp.out))
+        }
         synchronized(this) { cache[url] = System.currentTimeMillis() to info }
         AppLog.i(
             TAG,
@@ -79,6 +84,27 @@ object InfoFetcher {
                 if (info.isPlaylist) "плейлист, ${info.entries.size} шт." else "${info.formats.size} видеоформатов"
         )
         return info
+    }
+
+    private var infoDir: java.io.File? = null
+
+    fun init(ctx: android.content.Context) {
+        infoDir = java.io.File(ctx.cacheDir, "info").apply {
+            mkdirs()
+            // старые файлы (ссылки на видео живут несколько часов) удаляем
+            listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > INFO_TTL }?.forEach { it.delete() }
+        }
+    }
+
+    const val INFO_TTL = 3 * 60 * 60 * 1000L
+
+    private fun saveInfoJson(url: String, json: String): String? = try {
+        val dir = infoDir ?: return null
+        val f = java.io.File(dir, "${url.hashCode().toUInt()}-${System.currentTimeMillis()}.json")
+        f.writeText(json)
+        f.absolutePath
+    } catch (e: Exception) {
+        null
     }
 
     /** Поиск по YouTube: ytsearchN:запрос */

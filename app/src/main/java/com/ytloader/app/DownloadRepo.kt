@@ -41,6 +41,8 @@ data class DownloadTask(
     val audioOnly: Boolean,
     /** Фрагмент видео для --download-sections, например «*1:00-2:30» */
     val section: String? = null,
+    /** Готовый JSON от yt-dlp — чтобы не разбирать страницу второй раз */
+    val infoJson: String? = null,
     val status: Status = Status.QUEUED,
     val stage: Stage = Stage.WAITING,
     /** Общий прогресс 0..100 */

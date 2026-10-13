@@ -105,7 +105,13 @@ class DownloadService : Service() {
 
     // ---------- Одна загрузка ----------
 
-    private fun runTask(task: DownloadTask, forceNative: Boolean = false, afterUpdate: Boolean = false) {
+    private fun runTask(
+        task: DownloadTask, forceNative: Boolean = false, afterUpdate: Boolean = false,
+        noInfoJson: Boolean = false, clientIdx: Int = 0,
+    ) {
+        val isYt = task.platform == "YouTube"
+        val clients = Engine.ytClientOrder()
+        val client = if (isYt) clients.getOrElse(clientIdx) { "" } else ""
         val id = task.id
         val dir = DownloadRepo.tempDir(id).apply { mkdirs() }
         val resumed = dir.listFiles()?.isNotEmpty() == true
@@ -122,12 +128,20 @@ class DownloadService : Service() {
         val useAria = !forceNative && Engine.aria2Ready && when (Prefs.downloader) {
             "aria2c" -> true
             "native" -> false
-            else -> task.platform != "YouTube"   // YouTube режет многопоточные запросы (403 / код 22)
+            else -> true   // YouTube — с меньшим числом соединений, при отказе — стандартный
         }
-        AppLog.i(TAG, "Загрузчик: " + if (useAria) "aria2c ×${Prefs.connections}" else "стандартный")
+        val conns = if (task.platform == "YouTube" && Prefs.downloader == "auto") minOf(Prefs.connections, 8) else Prefs.connections
+        // готовый JSON из карточки видео: загрузка стартует без повторного анализа страницы
+        val infoFile = task.infoJson?.let { File(it) }?.takeIf {
+            !noInfoJson && clientIdx == 0 && task.section == null && it.exists() &&
+                System.currentTimeMillis() - it.lastModified() < InfoFetcher.INFO_TTL
+        }
+        AppLog.i(TAG, "Загрузчик: " + (if (useAria) "aria2c ×$conns" else "стандартный") +
+            (if (isYt) ", клиент YouTube: ${client.ifEmpty { "по умолчанию" }}" else "") +
+            (if (infoFile != null) ", быстрый старт (без повторного анализа)" else ""))
 
         try {
-            val resp = YoutubeDL.getInstance().execute(buildRequest(task, dir, useAria), processId = id, callback = { p: Float, eta: Long, line: String ->
+            val resp = YoutubeDL.getInstance().execute(buildRequest(task, dir, useAria, conns, infoFile, client), processId = id, callback = { p: Float, eta: Long, line: String ->
                 onLine(id, p, eta, line)
             })
             if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.takeLast(4000)}")
@@ -155,6 +169,10 @@ class DownloadService : Service() {
                 )
             }
             dir.deleteRecursively()
+            if (isYt && client != Prefs.ytClient) {
+                AppLog.i(TAG, "Запоминаю рабочий клиент YouTube: ${client.ifEmpty { "по умолчанию" }}")
+                Prefs.ytClient = client
+            }
             DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
         } catch (e: Throwable) {
             if (stoppedByUser(id)) return
@@ -164,18 +182,39 @@ class DownloadService : Service() {
                 DownloadRepo.update(id) { it.copy(message = "Повтор стандартным загрузчиком…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
                 tracks.remove(id)
                 dir.deleteRecursively()
-                return runTask(task, forceNative = true, afterUpdate = afterUpdate)
+                return runTask(task, forceNative = true, afterUpdate = afterUpdate, noInfoJson = noInfoJson, clientIdx = clientIdx)
+            }
+            if (infoFile != null) {
+                // ссылки в сохранённом JSON могли устареть — пробуем с полным анализом
+                AppLog.w(TAG, "Быстрый старт не удался, повторяю с полным анализом: ${e.message?.lineSequence()?.lastOrNull { it.isNotBlank() }}")
+                DownloadRepo.update(id) { it.copy(message = "Повтор…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                tracks.remove(id)
+                return runTask(task, forceNative = forceNative, afterUpdate = afterUpdate, noInfoJson = true, clientIdx = clientIdx)
             }
             val raw = e.message ?: ""
-            if (!afterUpdate && ("HTTP Error 403" in raw || "older than 90 days" in raw || "Sign in to confirm" in raw)) {
-                // самая частая причина 403 на YouTube — старый yt-dlp: обновляем и пробуем ещё раз
-                AppLog.w(TAG, "Похоже на устаревший yt-dlp (${Prefs.ytdlpVersion}) — обновляю и повторяю")
-                DownloadRepo.update(id) { it.copy(message = "Обновляю yt-dlp и пробую снова…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
-                val updated = runCatching { Engine.update(applicationContext) }
-                    .onFailure { AppLog.e(TAG, "Обновление перед повтором не удалось", it) }.isSuccess
-                if (updated) {
+            val is403 = "HTTP Error 403" in raw || "Sign in to confirm" in raw || "Requested format is not available" in raw
+            if (is403 && isYt) {
+                // 1) yt-dlp давно не обновлялся — обновляем и повторяем тем же клиентом
+                val stale = System.currentTimeMillis() - Prefs.lastUpdate > 6 * 60 * 60 * 1000L
+                if (!afterUpdate && stale) {
+                    AppLog.w(TAG, "403 от YouTube — пробую обновить yt-dlp (${Prefs.ytdlpVersion})")
+                    DownloadRepo.update(id) { it.copy(message = "Обновляю yt-dlp…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                    if (runCatching { Engine.update(applicationContext) }.onFailure { AppLog.w(TAG, "Обновить не удалось: ${it.message}") }.isSuccess) {
+                        tracks.remove(id)
+                        return runTask(task, forceNative, afterUpdate = true, noInfoJson = true, clientIdx = clientIdx)
+                    }
+                }
+                // 2) YouTube блокирует этот клиент (SABR / PO-token) — пробуем следующий
+                if (clientIdx + 1 < clients.size) {
+                    val next = clients[clientIdx + 1]
+                    AppLog.w(TAG, "403 с клиентом «${client.ifEmpty { "по умолчанию" }}» — пробую «${next.ifEmpty { "по умолчанию" }}»")
+                    DownloadRepo.update(id) {
+                        it.copy(message = "YouTube отказал, пробую другой способ (${clientIdx + 2}/${clients.size})…",
+                            stage = Stage.CONNECTING, progress = 0f, partProgress = 0f)
+                    }
                     tracks.remove(id)
-                    return runTask(task, forceNative = forceNative, afterUpdate = true)
+                    dir.deleteRecursively(); dir.mkdirs()
+                    return runTask(task, forceNative, afterUpdate = true, noInfoJson = true, clientIdx = clientIdx + 1)
                 }
             }
             AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
@@ -201,7 +240,10 @@ class DownloadService : Service() {
         DownloadRepo.get(task.id)?.let { Notifications.done(this, it, false) }
     }
 
-    private fun buildRequest(task: DownloadTask, dir: File, useAria: Boolean) = YoutubeDLRequest(task.url).apply {
+    private fun buildRequest(task: DownloadTask, dir: File, useAria: Boolean, conns: Int, infoFile: File?, client: String) =
+        (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
+        if (infoFile != null) addOption("--load-info-json", infoFile.absolutePath)
+        if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
         addOption("-o", dir.absolutePath + "/%(title).120B [%(id)s].%(ext)s")
         addOption("--no-playlist")
@@ -217,7 +259,7 @@ class DownloadService : Service() {
             // обычные файлы (YouTube и т.п.) — aria2c в N соединений; потоки HLS/DASH — встроенный загрузчик с -N
             addOption("--downloader", "libaria2c.so")
             addOption("--downloader", "dash,m3u8:native")
-            val n = Prefs.connections
+            val n = conns
             addOption(
                 "--downloader-args",
                 "aria2c:-x $n -s $n -j $n -k 1M --min-split-size=1M --file-allocation=none " +
