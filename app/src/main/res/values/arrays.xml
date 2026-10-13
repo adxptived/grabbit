@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="quality_names">
+        <item>Лучшее доступное</item>
+        <item>4K (2160p)</item>
+        <item>2K (1440p)</item>
+        <item>Full HD (1080p)</item>
+        <item>HD (720p)</item>
+        <item>480p</item>
+        <item>360p</item>
+        <item>Только звук</item>
+    </string-array>
+    <string-array name="quality_values">
+        <item>best</item><item>2160</item><item>1440</item><item>1080</item>
+        <item>720</item><item>480</item><item>360</item><item>audio</item>
+    </string-array>
+
+    <string-array name="container_names"><item>MP4 (совместимость)</item><item>MKV</item></string-array>
+    <string-array name="container_values"><item>mp4</item><item>mkv</item></string-array>
+
+    <string-array name="audio_names"><item>M4A (AAC)</item><item>MP3</item><item>OPUS</item></string-array>
+    <string-array name="audio_values"><item>m4a</item><item>mp3</item><item>opus</item></string-array>
+
+    <string-array name="rate_names">
+        <item>Без ограничений</item><item>1 МБ/с</item><item>2 МБ/с</item><item>5 МБ/с</item><item>10 МБ/с</item>
+    </string-array>
+    <string-array name="rate_values"><item>0</item><item>1M</item><item>2M</item><item>5M</item><item>10M</item></string-array>
+
+    <string-array name="theme_names"><item>Как в системе</item><item>Светлая</item><item>Тёмная</item></string-array>
+    <string-array name="theme_values"><item>system</item><item>light</item><item>dark</item></string-array>
+</resources>

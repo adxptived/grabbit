@@ -1,0 +1,59 @@
+package com.ytloader.app
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
+import java.io.File
+
+/** Все настройки приложения. Ключи совпадают с res/xml/preferences.xml */
+object Prefs {
+    private lateinit var sp: SharedPreferences
+    private lateinit var filesDir: File
+
+    fun init(ctx: Context) {
+        PreferenceManager.setDefaultValues(ctx, R.xml.preferences, false)
+        sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        filesDir = ctx.filesDir
+    }
+
+    private fun str(key: String, def: String) = sp.getString(key, def)?.trim().takeUnless { it.isNullOrEmpty() } ?: def
+    private fun bool(key: String, def: Boolean) = sp.getBoolean(key, def)
+
+    // Загрузка
+    val defaultQuality get() = str("default_quality", "1080")
+    val preferH264 get() = bool("prefer_h264", true)
+    val container get() = str("container", "mp4")
+    val audioFormat get() = str("audio_format", "m4a")
+    val folder get() = str("folder", "YTLoader").replace(Regex("[\\\\:*?\"<>|]"), "_")
+    val fragments get() = str("fragments", "4").toIntOrNull()?.coerceIn(1, 16) ?: 4
+    val rateLimit get() = str("rate_limit", "0")
+    val noPlaylist get() = bool("no_playlist", true)
+    val retries get() = str("retries", "10")
+
+    // Файл
+    val embedThumbnail get() = bool("embed_thumbnail", true)
+    val embedMetadata get() = bool("embed_metadata", true)
+    val subtitles get() = bool("subtitles", false)
+    val subLangs get() = str("sub_langs", "ru,en")
+    val sponsorBlock get() = bool("sponsorblock", false)
+
+    // Внешний вид
+    val theme get() = str("theme", "system")
+    val dynamicColors get() = bool("dynamic_colors", false)
+    val notifyDone get() = bool("notify_done", true)
+
+    // Движок
+    val autoUpdate get() = bool("auto_update", true)
+    val extraArgs get() = str("extra_args", "")
+    val verboseLogs get() = if (::sp.isInitialized) bool("verbose_logs", false) else false
+
+    var lastUpdate: Long
+        get() = sp.getLong("last_update", 0L)
+        set(v) = sp.edit().putLong("last_update", v).apply()
+
+    var ytdlpVersion: String
+        get() = sp.getString("ytdlp_version", "") ?: ""
+        set(v) = sp.edit().putString("ytdlp_version", v).apply()
+
+    fun cookiesFile(): File = File(filesDir, "cookies.txt")
+}
