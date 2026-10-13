@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Grabbit</string>
+    <string name="welcome_steps">1. Скопируйте ссылку на видео\n2. Нажмите кнопку вставки в поле выше — или «Поделиться» → Grabbit в приложении сайта\n3. Выберите качество и нажмите «Скачать»\n\nМожно просто написать название — найдём на YouTube</string>
 </resources>

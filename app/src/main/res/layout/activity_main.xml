@@ -9,15 +9,70 @@
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:liftOnScroll="true">
+        android:background="?android:attr/colorBackground"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
+        <!-- Шапка: иконка, название, версия и квадратные кнопки справа -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            app:menu="@menu/main_menu"
-            app:subtitleTextAppearance="?attr/textAppearanceLabelSmall"
-            app:title="Grabbit" />
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="Grabbit"
+                android:src="@drawable/ic_launcher"
+                app:shapeAppearanceOverlay="@style/Shape.App.12" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Grabbit"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/headerSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="?attr/textAppearanceLabelMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/logsBtn"
+                style="@style/App.IconSquare"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Логи"
+                app:icon="@drawable/ic_logs" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/settingsBtn"
+                style="@style/App.IconSquare"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="Настройки"
+                app:icon="@drawable/ic_settings" />
+        </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -234,7 +289,7 @@
                 app:endIconContentDescription="Вставить"
                 app:endIconDrawable="@drawable/ic_paste"
                 app:endIconMode="custom"
-                app:helperText="Ссылка: YouTube · Twitch · VK · Rutube · 1000+ сайтов. Или просто слова для поиска">
+                app:helperText="YouTube, Twitch, VK, Rutube и 1000+ сайтов — или просто название">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/urlInput"
@@ -252,7 +307,7 @@
                 android:layout_marginTop="8dp"
                 android:text="Найти"
                 android:textSize="16sp"
-                app:icon="@drawable/ic_play"
+                app:icon="@drawable/ic_search"
                 app:iconGravity="textStart" />
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -395,11 +450,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:lineSpacingExtra="6dp"
-                        android:text="1. Скопируйте ссылку на видео
-2. Нажмите кнопку вставки в поле выше или «Поделиться → Grabbit» в приложении сайта
-3. Выберите качество и нажмите «Скачать»
-
-Можно просто написать название — найдём на YouTube"
+                        android:text="@string/welcome_steps"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                     <TextView
@@ -825,7 +876,7 @@
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomNav"
             android:layout_width="match_parent"
-            android:layout_height="68dp"
+            android:layout_height="wrap_content"
             android:background="@android:color/transparent"
             app:elevation="0dp"
             app:itemActiveIndicatorStyle="@style/App.NavIndicator"

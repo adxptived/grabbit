@@ -94,7 +94,7 @@
     </style>
     <style name="TextAppearance.App.Title" parent="TextAppearance.Material3.HeadlineSmall">
         <item name="android:textStyle">bold</item>
-        <item name="android:textSize">26sp</item>
+        <item name="android:textSize">22sp</item>
     </style>
     <style name="TextAppearance.App.Subtitle" parent="TextAppearance.Material3.LabelMedium">
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
@@ -104,8 +104,25 @@
     <style name="App.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">?attr/colorPrimary</item>
         <item name="shapeAppearance">@style/Shape.App.16</item>
-        <item name="android:width">72dp</item>
-        <item name="android:height">40dp</item>
+    </style>
+
+    <!-- Квадратная кнопка-иконка в шапке, как в примере -->
+    <style name="App.IconSquare" parent="Widget.Material3.Button.IconButton.Filled.Tonal">
+        <item name="shapeAppearance">@style/Shape.App.16</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="iconSize">22dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:padding">13dp</item>
+    </style>
+
+    <!-- Чип сайта: мягкий фон без рамки -->
+    <style name="App.SiteChip" parent="Widget.Material3.Chip.Assist">
+        <item name="chipBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="shapeAppearance">@style/Shape.App.12</item>
     </style>
 
     <style name="SectionTitle">
