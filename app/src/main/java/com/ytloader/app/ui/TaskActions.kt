@@ -1,0 +1,80 @@
+package com.ytloader.app.ui
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import com.ytloader.app.AppLog
+import com.ytloader.app.DownloadRepo
+import com.ytloader.app.DownloadService
+import com.ytloader.app.DownloadTask
+import com.ytloader.app.Status
+import java.io.File
+
+/** Действия над загрузкой — общие для списка и экрана подробностей. */
+object TaskActions {
+
+    /** Главное действие по кнопке: пауза / продолжить / открыть / повторить. */
+    fun primary(ctx: Context, t: DownloadTask) {
+        when (t.status) {
+            Status.RUNNING, Status.QUEUED -> DownloadRepo.pause(t.id)
+            Status.PAUSED, Status.ERROR, Status.CANCELED -> {
+                DownloadRepo.resume(t.id)
+                DownloadService.start(ctx)
+            }
+            Status.DONE -> open(ctx, t)
+        }
+    }
+
+    fun open(ctx: Context, t: DownloadTask) {
+        val uri = t.resultUri ?: return
+        try {
+            ctx.startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), t.mime ?: "video/*")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+        } catch (e: ActivityNotFoundException) {
+            toast(ctx, "Нет приложения для открытия. Файл: ${t.savedPath}")
+        } catch (e: Exception) {
+            AppLog.e("UI", "Не удалось открыть файл", e)
+            toast(ctx, "Файл не найден — возможно, удалён")
+        }
+    }
+
+    fun share(ctx: Context, t: DownloadTask) {
+        val uri = t.resultUri ?: return
+        val send = Intent(Intent.ACTION_SEND).setType(t.mime ?: "video/*")
+            .putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(send, "Поделиться"))
+    }
+
+    fun copyLink(ctx: Context, t: DownloadTask) {
+        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+            .setPrimaryClip(ClipData.newPlainText("url", t.url))
+        toast(ctx, "Ссылка скопирована")
+    }
+
+    /** Удаляет файл с телефона и запись из списка. */
+    fun deleteFile(ctx: Context, t: DownloadTask) {
+        var ok = false
+        try {
+            val uri = t.resultUri?.let(Uri::parse)
+            if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == "media") {
+                ok = ctx.contentResolver.delete(uri, null, null) > 0
+            }
+            if (!ok) t.savedPath?.let { p -> File(p).takeIf { it.isAbsolute }?.let { ok = it.delete() } }
+        } catch (e: Exception) {
+            AppLog.e("UI", "Не удалось удалить файл", e)
+        }
+        DownloadRepo.remove(t.id)
+        AppLog.i("UI", "Удалён файл «${t.title}»: ${if (ok) "да" else "не найден"}")
+        toast(ctx, if (ok) "Файл удалён" else "Запись убрана (файл не найден)")
+    }
+
+    private fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+}

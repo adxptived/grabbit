@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.StatFs
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -17,106 +18,159 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
-/** Фоновый сервис: качает задачи из очереди по одной, показывает уведомление. */
+/**
+ * Фоновый сервис загрузок: несколько воркеров берут задачи из очереди,
+ * разбирают вывод yt-dlp в подробный статус и обновляют уведомление.
+ */
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var worker: Job? = null
+    private val workers = AtomicInteger(0)
+    private var ticker: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var lastNotify = 0L
-    private var lastUi = 0L
+    @Volatile private var lastStartId = 0
+
+    /** Промежуточное состояние разбора вывода для каждой задачи. */
+    private class Track {
+        var part = 0
+        var parts = 1
+        var lastUi = 0L
+        var lastLine = ""
+    }
+    private val tracks = ConcurrentHashMap<String, Track>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundCompat(Notifications.progress(this, "Подготовка…", "", 0, 0))
-        if (worker?.isActive != true) {
-            worker = scope.launch {
-                acquireWakeLock()
-                try {
-                    runQueue()
-                } finally {
-                    releaseWakeLock()
-                    ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                }
+        lastStartId = startId
+        when (intent?.action) {
+            ACTION_PAUSE_ALL -> DownloadRepo.pauseAll()
+            ACTION_CANCEL_ALL -> DownloadRepo.cancelAll()
+        }
+        startForegroundCompat()
+        if (DownloadRepo.hasQueued()) {
+            acquireWakeLock()
+            startTicker()
+            val want = Prefs.parallel
+            while (workers.get() < want) {
+                workers.incrementAndGet()
+                scope.launch { workerLoop() }
             }
+        } else if (workers.get() == 0) {
+            finish()
         }
         return START_NOT_STICKY
     }
 
-    private fun startForegroundCompat(n: android.app.Notification) {
+    private fun startForegroundCompat() {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        ServiceCompat.startForeground(this, Notifications.ID_PROGRESS, n, type)
+        ServiceCompat.startForeground(this, Notifications.ID_PROGRESS, Notifications.summary(this), type)
     }
 
-    private suspend fun runQueue() {
+    private suspend fun workerLoop() {
         try {
-            Engine.awaitReady()
-        } catch (e: Exception) {
-            AppLog.e(TAG, "Движок не готов", e)
-            DownloadRepo.tasks.value.filter { it.status == Status.QUEUED }.forEach { t ->
-                DownloadRepo.update(t.id) { it.copy(status = Status.ERROR, message = "Движок не запустился", error = e.message) }
+            try {
+                Engine.awaitReady()
+            } catch (e: Exception) {
+                AppLog.e(TAG, "Движок не готов", e)
+                while (true) {
+                    val t = DownloadRepo.claimNext() ?: break
+                    DownloadRepo.update(t.id) { it.copy(status = Status.ERROR, message = "Движок не запустился", error = e.message) }
+                }
+                return
             }
-            return
-        }
-        while (true) {
-            val task = DownloadRepo.nextQueued() ?: break
-            runTask(task)
+            while (true) {
+                val task = DownloadRepo.claimNext() ?: break
+                runTask(task)
+            }
+        } finally {
+            if (workers.decrementAndGet() == 0) finish()
         }
     }
+
+    private fun finish() {
+        ticker?.cancel()
+        releaseWakeLock()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelfResult(lastStartId)
+    }
+
+    // ---------- Одна загрузка ----------
 
     private fun runTask(task: DownloadTask) {
         val id = task.id
-        val dir = File(cacheDir, "dl/$id").apply { deleteRecursively(); mkdirs() }
-        DownloadRepo.update(id) { it.copy(status = Status.RUNNING, message = "Подключаюсь…", progress = 0f) }
-        notifyProgress(task.title, "Подключаюсь…", 0, force = true)
-        AppLog.i(TAG, "Старт: «${task.title}» [${task.quality}] ${task.url}")
+        val dir = DownloadRepo.tempDir(id).apply { mkdirs() }
+        val resumed = dir.listFiles()?.isNotEmpty() == true
+        tracks[id] = Track()
+        AppLog.i(TAG, (if (resumed) "Продолжение" else "Старт") + ": «${task.title}» [${task.quality}] ${task.url}")
         AppLog.d(TAG, "Формат: ${task.selector}")
 
-        val req = buildRequest(task, dir)
-        val started = System.currentTimeMillis()
+        val free = runCatching { StatFs(cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        if (free < MIN_FREE) {
+            fail(task, "Мало места на телефоне: свободно ${Formats.sizeText(free)}", "free=$free")
+            return
+        }
+
         try {
-            val resp = YoutubeDL.getInstance().execute(req, processId = id, callback = { p: Float, eta: Long, line: String ->
-                onProgress(task, p, eta, line)
+            val resp = YoutubeDL.getInstance().execute(buildRequest(task, dir), processId = id, callback = { p: Float, eta: Long, line: String ->
+                onLine(id, p, eta, line)
             })
             if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.takeLast(4000)}")
-
-            if (DownloadRepo.get(id)?.status == Status.CANCELED) return
+            if (stoppedByUser(id)) return
 
             val file = dir.walkTopDown()
-                .filter { it.isFile && it.extension.lowercase() !in TEMP_EXT }
+                .filter { it.isFile && it.extension.lowercase() !in TEMP_EXT && !it.name.contains(".part") }
                 .maxByOrNull { it.length() }
                 ?: error("Файл не найден после загрузки")
 
-            DownloadRepo.update(id) { it.copy(message = "Сохраняю…", progress = 100f) }
-            notifyProgress(task.title, "Сохраняю в «Загрузки»…", 100, force = true)
+            DownloadRepo.update(id) {
+                it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0)
+            }
             val saved = Saver.save(this, file)
-            val sec = (System.currentTimeMillis() - started) / 1000
-            AppLog.i(TAG, "Готово за ${sec} с: ${saved.path} (${Formats.sizeText(file.length())})")
+            val size = file.length()
+            val sec = (System.currentTimeMillis() - (DownloadRepo.get(id)?.startedAt ?: System.currentTimeMillis())) / 1000
+            AppLog.i(TAG, "Готово за ${DownloadService.durationText(sec)}: ${saved.path} (${Formats.sizeText(size)})")
 
             DownloadRepo.update(id) {
                 it.copy(
-                    status = Status.DONE, progress = 100f, message = "Готово · ${Formats.sizeText(file.length()) ?: ""}",
-                    resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path, speed = ""
+                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f,
+                    message = "Готово", fileSize = size, finishedAt = System.currentTimeMillis(),
+                    resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
+                    speed = "", speedBps = 0, eta = 0,
                 )
             }
+            dir.deleteRecursively()
             DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
         } catch (e: Throwable) {
-            if (DownloadRepo.get(id)?.status == Status.CANCELED) {
-                AppLog.i(TAG, "Прервано пользователем: «${task.title}»")
-                return
-            }
-            val msg = humanError(e.message ?: e.toString())
+            if (stoppedByUser(id)) return
             AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
-            DownloadRepo.update(id) { it.copy(status = Status.ERROR, message = msg, error = e.message ?: e.toString(), speed = "") }
-            DownloadRepo.get(id)?.let { Notifications.done(this, it, false) }
+            fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
         } finally {
-            dir.deleteRecursively()
+            tracks.remove(id)
+            if (DownloadRepo.get(id)?.status == Status.CANCELED) dir.deleteRecursively()
         }
+    }
+
+    private fun stoppedByUser(id: String): Boolean {
+        val st = DownloadRepo.get(id)?.status
+        if (st == Status.PAUSED) AppLog.i(TAG, "Поставлено на паузу")
+        if (st == Status.CANCELED) AppLog.i(TAG, "Прервано пользователем")
+        return st == Status.PAUSED || st == Status.CANCELED || st == null
+    }
+
+    private fun fail(task: DownloadTask, msg: String, raw: String) {
+        DownloadRepo.update(task.id) {
+            it.copy(status = Status.ERROR, message = msg, error = raw, speed = "", speedBps = 0, eta = 0,
+                finishedAt = System.currentTimeMillis())
+        }
+        DownloadRepo.get(task.id)?.let { Notifications.done(this, it, false) }
     }
 
     private fun buildRequest(task: DownloadTask, dir: File) = YoutubeDLRequest(task.url).apply {
@@ -124,7 +178,8 @@ class DownloadService : Service() {
         addOption("-o", dir.absolutePath + "/%(title).120B [%(id)s].%(ext)s")
         addOption("--no-playlist")
         addOption("--no-mtime")
-        addOption("--no-part")
+        addOption("--continue")
+        addOption("--newline")
         addOption("-N", Prefs.fragments.toString())
         if (Prefs.rateLimit != "0") addOption("-r", Prefs.rateLimit)
 
@@ -140,7 +195,7 @@ class DownloadService : Service() {
                 addOption("--embed-subs")
             }
         }
-        if (Prefs.embedThumbnail && Prefs.audioFormat != "opus") {
+        if (Prefs.embedThumbnail && !(task.audioOnly && Prefs.audioFormat == "opus")) {
             addOption("--embed-thumbnail")
             addOption("--convert-thumbnails", "jpg")
         }
@@ -149,49 +204,112 @@ class DownloadService : Service() {
         Engine.applyCommon(this)
     }
 
-    private fun onProgress(task: DownloadTask, p: Float, eta: Long, line: String) {
-        if (line.isNotBlank() && !line.startsWith("[download]")) AppLog.d(TAG, line)
+    // ---------- Разбор вывода yt-dlp ----------
+
+    private fun onLine(id: String, libProgress: Float, libEta: Long, line: String) {
+        val tr = tracks[id] ?: return
+        val l = line.trim()
+        if (l.isEmpty() || l == tr.lastLine) return
+        tr.lastLine = l
+        if (!l.startsWith("[download]") || Prefs.verboseLogs) {
+            if (!PROGRESS_RE.containsMatchIn(l)) AppLog.d(TAG, l)
+        }
+        val task = DownloadRepo.get(id) ?: return
+        if (task.status != Status.RUNNING) return
+
+        FORMATS_RE.find(l)?.let { m ->
+            tr.parts = if (task.audioOnly) 1 else m.groupValues[1].split('+').size.coerceIn(1, 2)
+            DownloadRepo.update(id) { it.copy(parts = tr.parts) }
+            return
+        }
+
+        if (l.startsWith("[download] Destination:") || l.contains("[download] Resuming download")) {
+            val name = l.substringAfter("Destination:").trim().lowercase()
+            if (TEMP_EXT.any { name.endsWith(".$it") }) return  // субтитры/обложка
+            if (l.startsWith("[download] Destination:")) tr.part++
+            val stage = stageFor(task, tr)
+            DownloadRepo.update(id) {
+                it.copy(stage = stage, part = tr.part, parts = tr.parts, partProgress = 0f, message = stage.title)
+            }
+            return
+        }
+
+        if (l.contains("has already been downloaded")) {
+            tr.part++
+            DownloadRepo.update(id) { it.copy(part = tr.part, partProgress = 100f, progress = overall(tr, 100f)) }
+            return
+        }
+
+        POST_STAGES.entries.firstOrNull { l.startsWith(it.key) }?.let { (_, text) ->
+            val stage = if (l.startsWith("[Merger]")) Stage.MERGING else Stage.POSTPROCESS
+            DownloadRepo.update(id) {
+                it.copy(stage = stage, message = text, progress = 100f, partProgress = 100f, speed = "", speedBps = 0, eta = 0)
+            }
+            return
+        }
+
+        val m = PROGRESS_RE.find(l)
         val now = System.currentTimeMillis()
-        if (now - lastUi < 400 && p < 100f) return
-        lastUi = now
+        if (now - tr.lastUi < UI_INTERVAL && (m?.groupValues?.get(1)?.toFloatOrNull() ?: 0f) < 100f) return
+        tr.lastUi = now
 
-        val speed = SPEED_RE.find(line)?.groupValues?.get(1).orEmpty()
-        val stage = when {
-            line.startsWith("[Merger]") -> "Склеиваю видео и звук…"
-            line.startsWith("[ExtractAudio]") -> "Конвертирую звук…"
-            line.startsWith("[EmbedThumbnail]") || line.startsWith("[ThumbnailsConvertor]") -> "Добавляю обложку…"
-            line.startsWith("[EmbedSubtitle]") -> "Добавляю субтитры…"
-            line.startsWith("[SponsorBlock]") || line.startsWith("[ModifyChapters]") -> "Вырезаю рекламу…"
-            line.startsWith("[Metadata]") -> "Записываю метаданные…"
-            else -> null
+        if (m != null) {
+            val pct = m.groupValues[1].toFloatOrNull() ?: libProgress
+            val total = parseSize(m.groupValues[2], m.groupValues[3])
+            val speedTxt = m.groupValues[4]
+            val eta = parseEta(m.groupValues[5]).takeIf { it > 0 } ?: libEta
+            val frag = if (m.groupValues[6].isNotEmpty()) "${m.groupValues[6]}/${m.groupValues[7]}" else ""
+            if (tr.part == 0) tr.part = 1
+            val stage = stageFor(task, tr)
+            DownloadRepo.update(id) {
+                it.copy(
+                    stage = stage, part = tr.part, parts = tr.parts,
+                    partProgress = pct, progress = overall(tr, pct),
+                    total = total, downloaded = (total * pct / 100).toLong(),
+                    speed = speedTxt.replace("iB", "Б").replace("B/s", "Б/с"),
+                    speedBps = parseSpeed(speedTxt), eta = eta, fragment = frag,
+                    message = stage.title,
+                )
+            }
+        } else if (libProgress > 0f) {
+            if (tr.part == 0) tr.part = 1
+            DownloadRepo.update(id) {
+                it.copy(partProgress = libProgress, progress = overall(tr, libProgress), eta = libEta, stage = stageFor(task, tr))
+            }
         }
-        val pct = p.coerceIn(0f, 100f)
-        val msg = stage ?: if (pct > 0) buildString {
-            append("%.1f%%".format(pct))
-            if (speed.isNotEmpty()) append(" · ").append(speed)
-            if (eta > 0) append(" · ").append(etaText(eta))
-        } else "Подключаюсь…"
-
-        DownloadRepo.update(task.id) { t ->
-            if (t.status != Status.RUNNING) t
-            else t.copy(progress = if (stage == null) pct else t.progress, speed = speed, eta = eta, message = msg)
-        }
-        notifyProgress(task.title, msg, pct.toInt())
     }
 
-    private fun notifyProgress(title: String, text: String, percent: Int, force: Boolean = false) {
-        val now = System.currentTimeMillis()
-        if (!force && now - lastNotify < 1000) return
-        lastNotify = now
-        val queued = (DownloadRepo.activeCount() - 1).coerceAtLeast(0)
-        try {
-            NotificationManagerCompat.from(this)
-                .notify(Notifications.ID_PROGRESS, Notifications.progress(this, title, text, percent, queued))
-        } catch (_: SecurityException) {
+    private fun stageFor(task: DownloadTask, tr: Track): Stage = when {
+        task.audioOnly -> Stage.AUDIO
+        tr.parts >= 2 && tr.part >= 2 -> Stage.AUDIO
+        else -> Stage.VIDEO
+    }
+
+    /** Видео обычно ~90% объёма, звук ~10%. */
+    private fun overall(tr: Track, pct: Float): Float = when {
+        tr.parts < 2 -> pct
+        tr.part <= 1 -> pct * 0.9f
+        else -> 90f + pct * 0.1f
+    }.coerceIn(0f, 100f)
+
+    // ---------- Уведомление ----------
+
+    private fun startTicker() {
+        if (ticker?.isActive == true) return
+        ticker = scope.launch {
+            while (isActive) {
+                try {
+                    NotificationManagerCompat.from(this@DownloadService)
+                        .notify(Notifications.ID_PROGRESS, Notifications.summary(this@DownloadService))
+                } catch (_: SecurityException) {
+                }
+                delay(1000)
+            }
         }
     }
 
     private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "YTLoader:download").apply {
             setReferenceCounted(false)
@@ -211,11 +329,54 @@ class DownloadService : Service() {
 
     companion object {
         private const val TAG = "Download"
-        private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp")
-        private val SPEED_RE = Regex("at\\s+~?\\s*([\\d.]+\\s*[KMG]?i?B/s)")
+        const val ACTION_PAUSE_ALL = "com.ytloader.PAUSE_ALL"
+        const val ACTION_CANCEL_ALL = "com.ytloader.CANCEL_ALL"
+        private const val UI_INTERVAL = 350L
+        private const val MIN_FREE = 200L * 1024 * 1024
+
+        private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp", "lrc")
+
+        private val FORMATS_RE = Regex("Downloading \\d+ format\\(s\\):\\s*(\\S+)")
+        private val PROGRESS_RE = Regex(
+            "\\[download]\\s+([\\d.]+)%\\s+of\\s+~?\\s*([\\d.]+)\\s*([KMGT]?i?B)" +
+                "(?:\\s+at\\s+~?\\s*([\\d.]+\\s*[KMGT]?i?B/s|Unknown B/s))?" +
+                "(?:\\s+ETA\\s+([\\d:]+|Unknown))?" +
+                "(?:\\s+\\(frag\\s+(\\d+)/(\\d+)\\))?"
+        )
+        private val POST_STAGES = linkedMapOf(
+            "[Merger]" to "Склеиваю видео и звук…",
+            "[ExtractAudio]" to "Конвертирую звук…",
+            "[VideoConvertor]" to "Конвертирую видео…",
+            "[FixupM3u8]" to "Исправляю поток…",
+            "[FixupM4a]" to "Исправляю звук…",
+            "[ThumbnailsConvertor]" to "Готовлю обложку…",
+            "[EmbedThumbnail]" to "Добавляю обложку…",
+            "[EmbedSubtitle]" to "Добавляю субтитры…",
+            "[SponsorBlock]" to "Ищу рекламные вставки…",
+            "[ModifyChapters]" to "Вырезаю рекламу…",
+            "[Metadata]" to "Записываю метаданные…",
+        )
 
         fun start(ctx: Context) {
             ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java))
+        }
+
+        private fun unitMul(unit: String): Double = when (unit.uppercase().replace("I", "")) {
+            "KB" -> 1024.0; "MB" -> 1024.0 * 1024; "GB" -> 1024.0 * 1024 * 1024; "TB" -> 1024.0 * 1024 * 1024 * 1024
+            else -> 1.0
+        }
+
+        private fun parseSize(num: String, unit: String): Long =
+            ((num.toDoubleOrNull() ?: 0.0) * unitMul(unit)).toLong()
+
+        fun parseSpeed(s: String): Long {
+            val m = Regex("([\\d.]+)\\s*([KMGT]?i?B)/s").find(s) ?: return 0
+            return parseSize(m.groupValues[1], m.groupValues[2])
+        }
+
+        private fun parseEta(s: String): Long {
+            if (s.isEmpty() || s == "Unknown") return 0
+            return s.split(':').fold(0L) { acc, p -> acc * 60 + (p.toLongOrNull() ?: 0) }
         }
 
         fun etaText(sec: Long): String = when {
@@ -225,12 +386,24 @@ class DownloadService : Service() {
             else -> "${sec / 3600} ч ${(sec % 3600) / 60} мин"
         }
 
+        fun durationText(sec: Long): String = when {
+            sec < 60 -> "${sec} с"
+            sec < 3600 -> "%d:%02d".format(sec / 60, sec % 60)
+            else -> "%d:%02d:%02d".format(sec / 3600, (sec % 3600) / 60, sec % 60)
+        }
+
+        fun speedText(bps: Long): String = when {
+            bps <= 0 -> ""
+            bps >= 1024 * 1024 -> "%.1f МБ/с".format(bps / 1048576.0)
+            else -> "%.0f КБ/с".format(bps / 1024.0)
+        }
+
         /** Понятное объяснение частых ошибок yt-dlp. */
         fun humanError(raw: String): String {
             val r = raw.lowercase()
             return when {
-                "sign in to confirm" in r || "confirm you’re not a bot" in r || "confirm you're not a bot" in r ->
-                    "YouTube просит вход. Добавьте cookies в настройках или обновите движок"
+                "sign in to confirm" in r || "not a bot" in r ->
+                    "YouTube просит вход. Загрузите cookies в настройках или обновите движок"
                 "private video" in r -> "Видео приватное"
                 "subscriber" in r && "only" in r -> "Только для подписчиков — нужны cookies аккаунта"
                 "members-only" in r || "join this channel" in r -> "Только для спонсоров канала"
@@ -238,10 +411,13 @@ class DownloadService : Service() {
                 "drm" in r -> "Видео защищено DRM, скачать нельзя"
                 "unsupported url" in r -> "Сайт не поддерживается"
                 "http error 403" in r -> "Доступ запрещён (403). Обновите движок yt-dlp"
+                "http error 429" in r || "too many requests" in r -> "Слишком много запросов. Подождите и повторите"
                 "http error 404" in r || "not found" in r -> "Видео не найдено (404)"
-                "unable to resolve host" in r || "network is unreachable" in r || "timed out" in r -> "Нет соединения с интернетом"
+                "unable to resolve host" in r || "network is unreachable" in r || "timed out" in r ||
+                    "connection reset" in r -> "Проблема с интернетом"
                 "no space left" in r -> "Недостаточно места на телефоне"
                 "requested format is not available" in r -> "Выбранное качество недоступно"
+                "is offline" in r -> "Стрим сейчас не идёт"
                 else -> "Ошибка: " + raw.lineSequence().lastOrNull { it.contains("ERROR", true) }
                     ?.substringAfter("ERROR:")?.trim()?.take(160).orEmpty().ifEmpty { raw.take(160) }
             }

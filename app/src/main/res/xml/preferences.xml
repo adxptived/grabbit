@@ -20,6 +20,10 @@
         <EditTextPreference
             app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="YTLoader"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="parallel" app:title="Одновременных загрузок"
+            app:entries="@array/parallel_names" app:entryValues="@array/parallel_values"
+            app:defaultValue="1" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference
             app:key="fragments" app:title="Потоков на загрузку (1–16)" app:defaultValue="4"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
@@ -65,6 +69,9 @@
         <SwitchPreferenceCompat
             app:key="dynamic_colors" app:title="Цвета обоев (Android 12+)"
             app:summary="Применится после перезапуска" app:defaultValue="false" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="clipboard_suggest" app:title="Предлагать ссылку из буфера"
+            app:summary="При открытии приложения" app:defaultValue="true" app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="notify_done" app:title="Уведомлять о завершении" app:defaultValue="true" app:iconSpaceReserved="false" />
     </PreferenceCategory>

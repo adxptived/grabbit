@@ -28,4 +28,6 @@
 
     <string-array name="theme_names"><item>Как в системе</item><item>Светлая</item><item>Тёмная</item></string-array>
     <string-array name="theme_values"><item>system</item><item>light</item><item>dark</item></string-array>
+    <string-array name="parallel_names"><item>1 (по очереди)</item><item>2 одновременно</item><item>3 одновременно</item></string-array>
+    <string-array name="parallel_values"><item>1</item><item>2</item><item>3</item></string-array>
 </resources>

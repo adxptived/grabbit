@@ -17,6 +17,7 @@ class App : Application() {
         applyTheme(Prefs.theme)
         if (Prefs.dynamicColors) DynamicColors.applyToActivitiesIfAvailable(this)
         Notifications.createChannels(this)
+        DownloadRepo.init(this, scope)
 
         Thread.setDefaultUncaughtExceptionHandler(CrashLogger(Thread.getDefaultUncaughtExceptionHandler()))
 

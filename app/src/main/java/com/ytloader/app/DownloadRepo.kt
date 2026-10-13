@@ -1,12 +1,34 @@
 package com.ytloader.app
 
+import android.content.Context
 import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 import java.util.UUID
 
-enum class Status { QUEUED, RUNNING, DONE, ERROR, CANCELED }
+enum class Status { QUEUED, RUNNING, PAUSED, DONE, ERROR, CANCELED }
+
+/** Этап загрузки — для подробного статуса. */
+enum class Stage(val title: String) {
+    WAITING("В очереди"),
+    CONNECTING("Подключение"),
+    VIDEO("Загрузка видео"),
+    AUDIO("Загрузка звука"),
+    MERGING("Склейка видео и звука"),
+    POSTPROCESS("Обработка"),
+    SAVING("Сохранение"),
+    FINISHED("Готово"),
+}
 
 data class DownloadTask(
     val id: String = UUID.randomUUID().toString(),
@@ -18,24 +40,63 @@ data class DownloadTask(
     val selector: String,
     val audioOnly: Boolean,
     val status: Status = Status.QUEUED,
+    val stage: Stage = Stage.WAITING,
+    /** Общий прогресс 0..100 */
     val progress: Float = 0f,
+    /** Прогресс текущего потока (видео или звук) 0..100 */
+    val partProgress: Float = 0f,
+    val part: Int = 0,
+    val parts: Int = 1,
+    val downloaded: Long = 0,
+    val total: Long = 0,
     val speed: String = "",
+    val speedBps: Long = 0,
     val eta: Long = 0,
+    val fragment: String = "",
     val message: String = "В очереди",
+    val createdAt: Long = System.currentTimeMillis(),
+    val startedAt: Long = 0,
+    val finishedAt: Long = 0,
+    val fileSize: Long = 0,
     val resultUri: String? = null,
     val mime: String? = null,
     val savedPath: String? = null,
     val error: String? = null,
-)
+) {
+    val isActive get() = status == Status.QUEUED || status == Status.RUNNING
+    val isFinished get() = status == Status.DONE || status == Status.ERROR || status == Status.CANCELED
+}
 
-/** Очередь загрузок, общая для экрана и сервиса. */
+/** Очередь и история загрузок, общая для экрана и сервиса. Сохраняется на диск. */
 object DownloadRepo {
+    private const val TAG = "Queue"
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks = _tasks.asStateFlow()
 
+    private var store: File? = null
+    private var cacheRoot: File? = null
+
+    @OptIn(FlowPreview::class)
+    fun init(ctx: Context, scope: CoroutineScope) {
+        store = File(ctx.filesDir, "downloads.json")
+        cacheRoot = File(ctx.cacheDir, "dl")
+        load()
+        scope.launch {
+            // сохраняем не чаще раза в 2 секунды и только при реальных изменениях
+            _tasks.sample(2000)
+                .map { list -> list.map { it.copy(speed = "", speedBps = 0, eta = 0) } }
+                .distinctUntilChanged()
+                .collect { save(it) }
+        }
+    }
+
+    fun tempDir(id: String) = File(cacheRoot, id)
+
+    // ---------- Изменение очереди ----------
+
     fun add(list: List<DownloadTask>) {
         _tasks.update { it + list }
-        list.forEach { AppLog.i("Queue", "Добавлено: «${it.title}» [${it.quality}] ${it.url}") }
+        list.forEach { AppLog.i(TAG, "Добавлено: «${it.title}» [${it.quality}] ${it.url}") }
     }
 
     fun get(id: String) = _tasks.value.find { it.id == id }
@@ -44,33 +105,127 @@ object DownloadRepo {
         _tasks.update { l -> l.map { if (it.id == id) f(it) else it } }
     }
 
-    fun nextQueued() = _tasks.value.firstOrNull { it.status == Status.QUEUED }
+    /** Атомарно берёт следующую задачу из очереди и помечает её как выполняющуюся. */
+    @Synchronized
+    fun claimNext(): DownloadTask? {
+        val next = _tasks.value.firstOrNull { it.status == Status.QUEUED } ?: return null
+        val claimed = next.copy(
+            status = Status.RUNNING, stage = Stage.CONNECTING, message = "Подключение…",
+            startedAt = if (next.startedAt == 0L) System.currentTimeMillis() else next.startedAt,
+            speed = "", speedBps = 0, eta = 0, error = null,
+        )
+        update(next.id) { claimed }
+        return claimed
+    }
 
-    fun activeCount() = _tasks.value.count { it.status == Status.QUEUED || it.status == Status.RUNNING }
+    fun hasQueued() = _tasks.value.any { it.status == Status.QUEUED }
+    fun runningCount() = _tasks.value.count { it.status == Status.RUNNING }
+    fun queuedCount() = _tasks.value.count { it.status == Status.QUEUED }
 
-    fun cancel(id: String) {
+    fun pause(id: String) {
         val t = get(id) ?: return
-        if (t.status == Status.RUNNING) {
-            runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
-        }
-        if (t.status == Status.RUNNING || t.status == Status.QUEUED) {
-            update(id) { it.copy(status = Status.CANCELED, message = "Отменено") }
-            AppLog.i("Queue", "Отменено: «${t.title}»")
+        if (!t.isActive) return
+        update(id) { it.copy(status = Status.PAUSED, message = "Пауза", speed = "", speedBps = 0, eta = 0) }
+        if (t.status == Status.RUNNING) killProcess(id)
+        AppLog.i(TAG, "Пауза: «${t.title}»")
+    }
+
+    fun resume(id: String) {
+        val t = get(id) ?: return
+        if (t.status == Status.PAUSED || t.status == Status.ERROR || t.status == Status.CANCELED) {
+            update(id) { it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = "В очереди", error = null) }
+            AppLog.i(TAG, "Продолжить: «${t.title}»")
         }
     }
 
-    fun cancelAll() = _tasks.value.forEach { cancel(it.id) }
-
-    fun retry(id: String) {
-        update(id) { it.copy(status = Status.QUEUED, progress = 0f, message = "В очереди", error = null) }
+    fun cancel(id: String) {
+        val t = get(id) ?: return
+        if (t.status == Status.DONE || t.status == Status.CANCELED) return
+        update(id) { it.copy(status = Status.CANCELED, message = "Отменено", speed = "", speedBps = 0, eta = 0) }
+        if (t.status == Status.RUNNING) killProcess(id) else tempDir(id).deleteRecursively()
+        AppLog.i(TAG, "Отменено: «${t.title}»")
     }
 
     fun remove(id: String) {
         cancel(id)
+        tempDir(id).deleteRecursively()
         _tasks.update { l -> l.filterNot { it.id == id } }
     }
 
+    fun pauseAll() = _tasks.value.filter { it.isActive }.forEach { pause(it.id) }
+    fun resumeAll() = _tasks.value.filter { it.status == Status.PAUSED }.forEach { resume(it.id) }
+    fun cancelAll() = _tasks.value.filter { it.isActive || it.status == Status.PAUSED }.forEach { cancel(it.id) }
+    fun retryFailed() = _tasks.value.filter { it.status == Status.ERROR }.forEach { resume(it.id) }
+
     fun clearFinished() {
-        _tasks.update { l -> l.filter { it.status == Status.QUEUED || it.status == Status.RUNNING } }
+        val removed = _tasks.value.filter { it.isFinished }
+        removed.forEach { tempDir(it.id).deleteRecursively() }
+        _tasks.update { l -> l.filterNot { it.isFinished } }
+    }
+
+    private fun killProcess(id: String) {
+        runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
+    }
+
+    // ---------- Сохранение истории ----------
+
+    private fun load() {
+        val f = store ?: return
+        if (!f.exists()) return
+        try {
+            val arr = JSONArray(f.readText())
+            val list = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::fromJson) }
+                .map {
+                    // процесс был убит — такие задачи ставим на паузу, их можно продолжить
+                    if (it.isActive) it.copy(status = Status.PAUSED, message = "Прервано — нажмите ▶, чтобы продолжить")
+                    else it
+                }
+            _tasks.value = list
+            AppLog.i(TAG, "История загружена: ${list.size} шт.")
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Не удалось прочитать историю", e)
+        }
+    }
+
+    private fun save(list: List<DownloadTask>) {
+        val f = store ?: return
+        try {
+            val arr = JSONArray()
+            list.takeLast(300).forEach { arr.put(toJson(it)) }
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(arr.toString())
+            tmp.renameTo(f)
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Не удалось сохранить историю", e)
+        }
+    }
+
+    private fun toJson(t: DownloadTask) = JSONObject().apply {
+        put("id", t.id); put("url", t.url); put("title", t.title); put("thumbnail", t.thumbnail ?: "")
+        put("platform", t.platform); put("quality", t.quality); put("selector", t.selector)
+        put("audioOnly", t.audioOnly); put("status", t.status.name); put("stage", t.stage.name)
+        put("progress", t.progress.toDouble()); put("part", t.part); put("parts", t.parts)
+        put("downloaded", t.downloaded); put("total", t.total); put("message", t.message)
+        put("createdAt", t.createdAt); put("startedAt", t.startedAt); put("finishedAt", t.finishedAt)
+        put("fileSize", t.fileSize); put("resultUri", t.resultUri ?: ""); put("mime", t.mime ?: "")
+        put("savedPath", t.savedPath ?: ""); put("error", t.error ?: "")
+    }
+
+    private fun fromJson(j: JSONObject): DownloadTask? {
+        val url = j.optString("url").takeIf { it.isNotEmpty() } ?: return null
+        fun s(k: String) = j.optString(k).takeIf { it.isNotEmpty() }
+        return DownloadTask(
+            id = j.optString("id", UUID.randomUUID().toString()), url = url,
+            title = j.optString("title", url), thumbnail = s("thumbnail"),
+            platform = j.optString("platform", "Видео"), quality = j.optString("quality"),
+            selector = j.optString("selector", "bv*+ba/b"), audioOnly = j.optBoolean("audioOnly"),
+            status = runCatching { Status.valueOf(j.optString("status")) }.getOrDefault(Status.ERROR),
+            stage = runCatching { Stage.valueOf(j.optString("stage")) }.getOrDefault(Stage.WAITING),
+            progress = j.optDouble("progress", 0.0).toFloat(), part = j.optInt("part"), parts = j.optInt("parts", 1),
+            downloaded = j.optLong("downloaded"), total = j.optLong("total"), message = j.optString("message"),
+            createdAt = j.optLong("createdAt"), startedAt = j.optLong("startedAt"), finishedAt = j.optLong("finishedAt"),
+            fileSize = j.optLong("fileSize"), resultUri = s("resultUri"), mime = s("mime"),
+            savedPath = s("savedPath"), error = s("error"),
+        )
     }
 }

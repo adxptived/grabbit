@@ -33,18 +33,64 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    fun progress(ctx: Context, title: String, text: String, percent: Int, queued: Int) =
-        NotificationCompat.Builder(ctx, CH_PROGRESS)
+    private fun serviceIntent(ctx: Context, action: String, code: Int) = PendingIntent.getService(
+        ctx, code,
+        Intent(ctx, DownloadService::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    /** Сводное уведомление о всех активных загрузках. */
+    fun summary(ctx: Context): android.app.Notification {
+        val all = DownloadRepo.tasks.value
+        val running = all.filter { it.status == Status.RUNNING }
+        val queued = all.count { it.status == Status.QUEUED }
+        val speed = running.sumOf { it.speedBps }
+        val avg = if (running.isEmpty()) 0 else running.map { it.progress }.average().toInt()
+        val busy = running.isEmpty() || running.all { it.progress <= 0f } ||
+            running.all { it.stage == Stage.MERGING || it.stage == Stage.POSTPROCESS || it.stage == Stage.SAVING }
+
+        val title = when {
+            running.size == 1 -> running[0].title
+            running.size > 1 -> "Загружается: ${running.size}"
+            queued > 0 -> "Подготовка…"
+            else -> "YT Loader"
+        }
+        val text = when {
+            running.size == 1 -> taskLine(running[0])
+            running.size > 1 -> listOfNotNull("$avg%", DownloadService.speedText(speed).ifEmpty { null }).joinToString(" · ")
+            else -> "Запуск движка…"
+        }
+        val style = NotificationCompat.InboxStyle()
+        running.take(5).forEach { style.addLine("${it.title.take(40)} — ${taskLine(it)}") }
+        if (queued > 0) style.setSummaryText("в очереди: $queued")
+
+        return NotificationCompat.Builder(ctx, CH_PROGRESS)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText(if (queued > 0) "ещё в очереди: $queued" else null)
-            .setProgress(100, percent.coerceIn(0, 100), percent <= 0)
+            .setSubText(if (queued > 0) "в очереди: $queued" else null)
+            .setStyle(if (running.size > 1) style else null)
+            .setProgress(100, avg.coerceIn(0, 100), busy)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppIntent(ctx))
+            .addAction(R.drawable.ic_pause, "Пауза", serviceIntent(ctx, DownloadService.ACTION_PAUSE_ALL, 1))
+            .addAction(R.drawable.ic_close, "Отменить всё", serviceIntent(ctx, DownloadService.ACTION_CANCEL_ALL, 2))
             .build()
+    }
+
+    /** Краткий статус задачи одной строкой. */
+    fun taskLine(t: DownloadTask): String = when (t.stage) {
+        Stage.VIDEO, Stage.AUDIO -> listOfNotNull(
+            "%.0f%%".format(t.progress),
+            if (t.parts > 1) (if (t.stage == Stage.VIDEO) "видео" else "звук") else null,
+            DownloadService.speedText(t.speedBps).ifEmpty { null },
+            DownloadService.etaText(t.eta).ifEmpty { null }?.let { "~$it" },
+        ).joinToString(" · ")
+        else -> t.message
+    }
 
     fun done(ctx: Context, task: DownloadTask, ok: Boolean) {
         if (!Prefs.notifyDone) return
