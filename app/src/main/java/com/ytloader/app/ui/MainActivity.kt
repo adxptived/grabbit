@@ -70,8 +70,8 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        b.logsBtn.setOnClickListener { startActivity(Intent(this, LogsActivity::class.java)) }
-        b.settingsBtn.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        b.logsBtn.setOnClickListener { pressBounce(it); openScreen(LogsActivity::class.java) }
+        b.settingsBtn.setOnClickListener { pressBounce(it); openScreen(SettingsActivity::class.java) }
 
         b.urlInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_GO) { fetch(); true } else false
@@ -114,7 +114,10 @@ class MainActivity : AppCompatActivity() {
             onClick = { TaskSheet.newInstance(it.id).show(supportFragmentManager, "task") },
         )
         b.tasksList.layoutManager = LinearLayoutManager(this)
-        b.tasksList.itemAnimator = null
+        b.tasksList.itemAnimator = androidx.recyclerview.widget.DefaultItemAnimator().apply {
+            supportsChangeAnimations = false   // без мигания при обновлении процентов
+            addDuration = 240; removeDuration = 200; moveDuration = 240
+        }
         b.tasksList.adapter = tasksAdapter
         attachSwipe()
 
@@ -301,8 +304,9 @@ class MainActivity : AppCompatActivity() {
                 if (list.isEmpty()) { showStatus("Ничего не найдено — попробуйте другие слова"); refreshWelcome(); return@onSuccess }
                 showStatus(null)
                 b.searchTitle.text = "Результаты: «$query»"
-                b.searchSection.visibility = View.VISIBLE
+                b.searchSection.reveal()
                 b.welcomeCard.visibility = View.GONE
+                b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this@MainActivity, R.anim.list_rise)
                 b.searchList.adapter = SearchAdapter(list) { e ->
                     b.urlInput.setText(e.url)
                     fetch()
@@ -320,7 +324,7 @@ class MainActivity : AppCompatActivity() {
         info = i
         b.welcomeCard.visibility = View.GONE
         hideError()
-        b.infoCard.visibility = View.VISIBLE
+        b.infoCard.reveal()
         b.formatsProgress.visibility = View.GONE
         b.clipChip.visibility = if (i.isPlaylist || i.isLive) View.GONE else View.VISIBLE
         b.clipChip.isChecked = false
@@ -543,10 +547,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderPanel(list: List<DownloadTask>) {
         renderMiniBar(list)
         val activeNow = list.count { it.isActive }
-        b.bottomNav.getOrCreateBadge(R.id.nav_downloads).apply {
-            isVisible = activeNow > 0
-            number = activeNow
-        }
+        b.navDownloads.text = if (activeNow > 0) "Загрузки · $activeNow" else "Загрузки"
         val running = list.filter { it.status == Status.RUNNING }
         val queued = list.count { it.status == Status.QUEUED }
         val paused = list.count { it.status == Status.PAUSED }
@@ -614,7 +615,7 @@ class MainActivity : AppCompatActivity() {
         if (url == lastOfferedClip || url == b.urlInput.text?.toString()) return
         lastOfferedClip = url
         b.clipCardUrl.text = url
-        b.clipCard.visibility = View.VISIBLE
+        b.clipCard.reveal()
         b.clipCardOpen.setOnClickListener {
             b.clipCard.visibility = View.GONE
             b.urlInput.setText(url)
@@ -805,7 +806,7 @@ class MainActivity : AppCompatActivity() {
         b.errorText.text = DownloadService.humanError(raw).removePrefix("Ошибка: ")
         b.errUpdate.visibility = if ("403" in r || "sign in" in r || "older than" in r || "unsupported url" in r || "unable to extract" in r)
             View.VISIBLE else View.GONE
-        b.errorCard.visibility = View.VISIBLE
+        b.errorCard.reveal()
         showStatus(null)
         refreshWelcome()
     }
@@ -854,9 +855,15 @@ class MainActivity : AppCompatActivity() {
     private fun renderMiniBar(list: List<DownloadTask>) {
         val running = list.filter { it.status == Status.RUNNING }
         val queued = list.count { it.status == Status.QUEUED }
-        val onHome = b.bottomNav.selectedItemId == R.id.nav_home
+        val onHome = currentTab == R.id.nav_home
         val show = onHome && (running.isNotEmpty() || queued > 0)
-        b.miniBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (show && b.miniBar.visibility != View.VISIBLE) {
+            b.miniBar.translationY = 40 * resources.displayMetrics.density
+            b.miniBar.alpha = 0f
+            b.miniBar.visibility = View.VISIBLE
+            b.miniBar.animate().translationY(0f).alpha(1f).setDuration(260)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+        } else if (!show) b.miniBar.visibility = View.GONE
         if (!show) return
         val t = running.firstOrNull() ?: list.first { it.status == Status.QUEUED }
         if (miniThumbUrl != t.thumbnail) {
@@ -885,35 +892,75 @@ class MainActivity : AppCompatActivity() {
             if (ime) b.miniBar.visibility = View.GONE else renderMiniBar(DownloadRepo.tasks.value)
             result
         }
-        b.bottomNav.setOnItemSelectedListener { showTab(it.itemId); true }
-        b.bottomNav.setOnItemReselectedListener {
-            if (it.itemId == R.id.nav_home) b.scroll.smoothScrollTo(0, 0) else b.tasksList.smoothScrollToPosition(0)
-        }
+        b.navHome.setOnClickListener { pressBounce(it); openTab(R.id.nav_home) }
+        b.navDownloads.setOnClickListener { pressBounce(it); openTab(R.id.nav_downloads) }
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (b.bottomNav.selectedItemId != R.id.nav_home) openTab(R.id.nav_home)
+                if (currentTab != R.id.nav_home) openTab(R.id.nav_home)
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
             }
         })
     }
 
     private fun openTab(id: Int) {
-        if (b.bottomNav.selectedItemId != id) b.bottomNav.selectedItemId = id else showTab(id)
+        if (currentTab == id) {
+            // повторное нажатие — наверх
+            if (id == R.id.nav_home) b.scroll.smoothScrollTo(0, 0) else b.tasksList.smoothScrollToPosition(0)
+            b.navHome.isChecked = id == R.id.nav_home
+            b.navDownloads.isChecked = id != R.id.nav_home
+            return
+        }
+        showTab(id)
     }
+
+    private var currentTab = R.id.nav_home
 
     private fun showTab(id: Int) {
         val home = id == R.id.nav_home
+        currentTab = id
+        b.navHome.isChecked = home
+        b.navDownloads.isChecked = !home
         val show = if (home) b.scroll else b.downloadsPane
         val hide = if (home) b.downloadsPane else b.scroll
         if (show.visibility != View.VISIBLE) {
-            b.bottomNav.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            b.navCard.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            val dx = (if (home) -1 else 1) * 24 * resources.displayMetrics.density
+            hide.animate().alpha(0f).translationX(-dx).setDuration(140).withEndAction {
+                hide.visibility = View.GONE
+                hide.translationX = 0f
+                hide.alpha = 1f
+            }.start()
             show.alpha = 0f
+            show.translationX = dx
             show.visibility = View.VISIBLE
-            show.animate().alpha(1f).setDuration(180).start()
+            show.animate().alpha(1f).translationX(0f).setStartDelay(60).setDuration(220)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         }
-        hide.visibility = View.GONE
-        renderMiniBar(DownloadRepo.tasks.value)
         if (!home) hideKeyboard()
+        renderMiniBar(DownloadRepo.tasks.value)
+    }
+
+    private fun openScreen(cls: Class<*>) {
+        val opts = androidx.core.app.ActivityOptionsCompat.makeCustomAnimation(this, R.anim.slide_in_right, R.anim.hold)
+        startActivity(Intent(this, cls), opts.toBundle())
+    }
+
+    /** Лёгкая «пружинка» при нажатии. */
+    private fun pressBounce(v: View) {
+        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).withEndAction {
+            v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).start()
+        }.start()
+    }
+
+    /** Плавное появление блока снизу. */
+    private fun View.reveal() {
+        if (visibility == View.VISIBLE && alpha == 1f) return
+        alpha = 0f
+        translationY = 16 * resources.displayMetrics.density
+        visibility = View.VISIBLE
+        animate().alpha(1f).translationY(0f).setDuration(260)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
     }
 
     // ---------- Помощники ----------

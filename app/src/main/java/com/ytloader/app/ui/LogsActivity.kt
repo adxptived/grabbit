@@ -23,6 +23,12 @@ import kotlinx.coroutines.withContext
 
 class LogsActivity : AppCompatActivity() {
 
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(R.anim.hold, R.anim.slide_out_right)
+    }
+
     private lateinit var b: ActivityLogsBinding
     private var raw = ""
 

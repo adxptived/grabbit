@@ -31,4 +31,6 @@
     <color name="bg_mid">#EEEBF8</color>
     <color name="card_white">#FFFFFF</color>
     <color name="btn_dark">#16151B</color>
+
+    <color name="nav_bar">#E6FFFFFF</color>
 </resources>
