@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Вкладка настроек: выбранная — сиреневая, остальные — стекло с обводкой -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:enterFadeDuration="160" android:exitFadeDuration="160">
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/c_primary" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/glass_fill" />
+            <stroke android:width="1dp" android:color="@color/glass_stroke" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</selector>
