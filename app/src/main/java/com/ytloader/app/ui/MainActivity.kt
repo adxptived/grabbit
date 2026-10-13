@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
             if (id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_GO) { fetch(); true } else false
         }
         b.fetchBtn.setOnClickListener { fetch() }
-        b.downloadBtn.setOnClickListener { enqueue() }
+        b.downloadBtn.setOnClickListener { pressBounce(it); enqueue() }
         b.clearBtn.setOnClickListener { showListMenu(it) }
         b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
         b.statusPanel.setOnClickListener { }
@@ -95,7 +95,10 @@ class MainActivity : AppCompatActivity() {
             val allChecked = info?.entries?.all { it.checked } == true
             adapter.setAll(!allChecked)
         }
-        b.qualityGroup.setOnCheckedStateChangeListener { _, _ -> updateQualityHint(); syncQuickGroup() }
+        b.qualityGroup.setOnCheckedStateChangeListener { g, ids ->
+            updateQualityHint(); syncQuickGroup()
+            ids.firstOrNull()?.let { id -> g.findViewById<View>(id)?.let { pressBounce(it) } }
+        }
 
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
         setupFriendlyUi()
@@ -119,7 +122,7 @@ class MainActivity : AppCompatActivity() {
             addDuration = 240; removeDuration = 200; moveDuration = 240
         }
         b.tasksList.adapter = tasksAdapter
-        attachSwipe()
+        b.tasksList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
 
         observe()
         askNotificationPermission()
@@ -885,6 +888,38 @@ class MainActivity : AppCompatActivity() {
         val busy = avg <= 0f
         b.miniProgress.setMode(busy)
         if (!busy) b.miniProgress.setProgressCompat(avg.toInt(), true)
+    }
+
+    // ---------- Свайп между экранами ----------
+
+    private val swipeDetector by lazy {
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val start = e1 ?: return false
+                val dx = e2.x - start.x
+                val dy = e2.y - start.y
+                val d = resources.displayMetrics.density
+                if (kotlin.math.abs(dx) < 90 * d || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.8f) return false
+                if (kotlin.math.abs(vx) < 500) return false
+                if (startedInHorizontalScroller(start)) return false
+                if (dx < 0 && currentTab == R.id.nav_home) { openTab(R.id.nav_downloads); return true }
+                if (dx > 0 && currentTab != R.id.nav_home) { openTab(R.id.nav_home); return true }
+                return false
+            }
+        })
+    }
+
+    /** Жест начался на ленте фильтров — её листают по горизонтали, экран не переключаем. */
+    private fun startedInHorizontalScroller(e: android.view.MotionEvent): Boolean {
+        val r = android.graphics.Rect()
+        if (b.downloadsPane.visibility == View.VISIBLE && b.filterScroll.getGlobalVisibleRect(r) &&
+            r.contains(e.rawX.toInt(), e.rawY.toInt())) return true
+        return false
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        swipeDetector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     // ---------- Вкладки ----------

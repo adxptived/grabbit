@@ -306,6 +306,11 @@
         <item name="android:popupElevation">8dp</item>
     </style>
 
+    <style name="TextAppearance.App.Tab" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
     <style name="SectionTitle">
         <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>
         <item name="android:textStyle">bold</item>
