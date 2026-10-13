@@ -1,41 +1,67 @@
 name: Build APK
 
+# Сборка и тесты — на каждый push и pull request.
+# Релиз публикуется только из main и только когда versionName ещё не выпускался:
+# повторные push без смены версии больше не подменяют файлы в уже вышедшем релизе.
 on:
   push:
     paths-ignore:
       - '**.md'
       - .github/workflows/release-notes.yml
-      - .github/workflows/fix-releases.yml
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --no-daemon 2>&1 | tee test.log || {
+            # ошибки — в аннотации, чтобы их было видно без скачивания логов
+            grep -E "^e: |error:|What went wrong|FAILED|Exception|expected:" -A3 test.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
 
       - name: Build APK
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:assembleRelease --no-daemon 2>&1 | tee build.log || {
-            # ошибки компиляции — в аннотации, чтобы их было видно без логов
-            grep -E "^e: |error:|What went wrong" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+          ./gradlew :app:assembleRelease --no-daemon 2>&1 | tee build.log || {
+            grep -E "^e: |error:|What went wrong|Missing class|ERROR:" -A3 build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
 
+      - name: Lint
+        run: ./gradlew :app:lintRelease --no-daemon
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
 
       - name: Rename APKs (версия в имени файла)
         run: |
@@ -48,16 +74,42 @@ jobs:
           ls -lh
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Grabbit-apk
           path: app/build/outputs/apk/release/*.apk
 
-      - name: Release notes
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Новая ли версия
         id: ver
         run: |
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "version=$V" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+            echo "::notice::Версия $V уже выпущена — релиз не трогаю. Поднимите versionName, чтобы выпустить новый."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: steps.ver.outputs.new == 'true'
+        with:
+          name: Grabbit-apk
+          path: apk
+
+      - name: Release notes
+        if: steps.ver.outputs.new == 'true'
+        run: |
+          V=${{ steps.ver.outputs.version }}
           awk -v v="$V" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md > notes.md
           {
             echo ""
@@ -71,11 +123,12 @@ jobs:
           cat notes.md
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        if: steps.ver.outputs.new == 'true'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
           name: Grabbit ${{ steps.ver.outputs.version }}
           body_path: notes.md
           make_latest: true
-          overwrite_files: true
-          files: app/build/outputs/apk/release/*.apk
+          files: apk/*.apk

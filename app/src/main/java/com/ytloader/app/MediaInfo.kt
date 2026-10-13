@@ -1,6 +1,5 @@
 package com.ytloader.app
 
-import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,6 +62,9 @@ object InfoFetcher {
         val req = YoutubeDLRequest(url).apply {
             addOption("-J")
             addOption("--flat-playlist")
+            // огромные каналы/плейлисты: первые записи приходят сразу, а не после обхода тысяч страниц
+            addOption("--playlist-items", "1:$PLAYLIST_LIMIT")
+            addOption("--lazy-playlist")
             if (Prefs.noPlaylist) addOption("--no-playlist")
             addOption("--socket-timeout", "15")
             // меньше лишних запросов к YouTube — быстрее ответ
@@ -70,7 +72,7 @@ object InfoFetcher {
             Engine.applyCommon(this)
         }
         val t = System.currentTimeMillis()
-        val resp = YoutubeDL.getInstance().execute(req)
+        val resp = Engine.execute(req)
         if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
         val json = JSONObject(resp.out)
         val info = parse(json, url).let { i ->
@@ -109,20 +111,44 @@ object InfoFetcher {
         }
     }
 
-    /** Поиск по YouTube: ytsearchN:запрос */
-    fun search(query: String, count: Int = 20): List<Entry> {
+    private const val PLAYLIST_LIMIT = 500
+    private const val SEARCH_TTL = 10 * 60 * 1000L
+    private val searchCache = object : LinkedHashMap<String, Pair<Long, List<Entry>>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<Entry>>>?) = size > 10
+    }
+
+    /**
+     * Поиск по YouTube. Сначала — прямой запрос к YouTube (быстро, без Python),
+     * при неудаче — yt-dlp `ytsearchN:запрос`. Результаты кэшируются на 10 минут.
+     */
+    suspend fun search(query: String, count: Int = 20): List<Entry> {
+        val key = query.trim().lowercase()
+        synchronized(searchCache) {
+            searchCache[key]?.let { (t, list) -> if (System.currentTimeMillis() - t < SEARCH_TTL) return list.map { it.copy() } }
+        }
         AppLog.i(TAG, "Поиск: «$query»")
         val t = System.currentTimeMillis()
-        val req = YoutubeDLRequest("ytsearch$count:$query").apply {
-            addOption("-J")
-            addOption("--flat-playlist")
-            addOption("--socket-timeout", "15")
-            Engine.applyCommon(this)
+        val fast = runCatching { YtSearch.search(query, count) }
+            .onFailure { AppLog.w(TAG, "Быстрый поиск не сработал (${it.message}), ищу через yt-dlp") }
+            .getOrNull()
+        val list = if (!fast.isNullOrEmpty()) {
+            AppLog.i(TAG, "Найдено ${fast.size} за ${System.currentTimeMillis() - t} мс (напрямую)")
+            fast
+        } else {
+            Engine.awaitReady()
+            val req = YoutubeDLRequest("ytsearch$count:$query").apply {
+                addOption("-J")
+                addOption("--flat-playlist")
+                addOption("--socket-timeout", "15")
+                Engine.applyCommon(this)
+            }
+            val resp = Engine.execute(req)
+            parse(JSONObject(resp.out), "").entries.also {
+                AppLog.i(TAG, "Найдено ${it.size} за ${System.currentTimeMillis() - t} мс (yt-dlp)")
+            }
         }
-        val resp = YoutubeDL.getInstance().execute(req)
-        val info = parse(JSONObject(resp.out), "")
-        AppLog.i(TAG, "Найдено ${info.entries.size} за ${System.currentTimeMillis() - t} мс")
-        return info.entries
+        if (list.isNotEmpty()) synchronized(searchCache) { searchCache[key] = System.currentTimeMillis() to list }
+        return list.map { it.copy() }
     }
 
     /** ID видео YouTube из ссылки (watch, youtu.be, shorts, live). */
@@ -130,17 +156,21 @@ object InfoFetcher {
         Regex("(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\\.be/)([\\w-]{11})").find(url)?.groupValues?.get(1)
 
     /** Мгновенные название и автор через oEmbed (без запуска yt-dlp). */
-    fun quickPreview(url: String): Pair<String, String?>? = try {
+    fun quickPreview(url: String): Pair<String, String?>? {
         val api = "https://www.youtube.com/oembed?format=json&url=" + java.net.URLEncoder.encode(url, "UTF-8")
-        val c = java.net.URL(api).openConnection() as java.net.HttpURLConnection
-        c.connectTimeout = 4000; c.readTimeout = 4000
-        c.setRequestProperty("User-Agent", "Mozilla/5.0")
-        if (c.responseCode == 200) {
-            val j = JSONObject(c.inputStream.bufferedReader().readText())
-            j.optString("title") to j.optStringOrNull("author_name")
-        } else null
-    } catch (e: Exception) {
-        null
+        val c = runCatching { java.net.URL(api).openConnection() as java.net.HttpURLConnection }.getOrNull() ?: return null
+        return try {
+            c.connectTimeout = 4000; c.readTimeout = 4000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0")
+            if (c.responseCode == 200) {
+                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                j.optString("title") to j.optStringOrNull("author_name")
+            } else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            c.disconnect()
+        }
     }
 
     private fun parse(j: JSONObject, srcUrl: String): MediaInfo {

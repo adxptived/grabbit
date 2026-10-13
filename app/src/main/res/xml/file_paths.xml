@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Только то, чем приложение действительно делится: логи и файлы в «Загрузках» (Android 9 и ниже) -->
 <paths>
-    <files-path name="files" path="." />
-    <external-path name="external" path="." />
+    <files-path name="logs" path="logs/" />
+    <external-path name="downloads" path="Download/" />
 </paths>

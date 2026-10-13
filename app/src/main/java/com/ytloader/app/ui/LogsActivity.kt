@@ -90,20 +90,26 @@ class LogsActivity : AppCompatActivity() {
     }
 
     private fun share() {
-        val f = AppLog.logFile() ?: return
-        if (!f.exists()) { Toast.makeText(this, "Лог пуст", Toast.LENGTH_SHORT).show(); return }
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, "Grabbit — логи")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(send, "Отправить логи"))
+        lifecycleScope.launch {
+            val f = withContext(Dispatchers.IO) { AppLog.export() }
+            if (f == null || f.length() == 0L) {
+                Toast.makeText(this@LogsActivity, "Лог пуст", Toast.LENGTH_SHORT).show(); return@launch
+            }
+            val uri = FileProvider.getUriForFile(this@LogsActivity, "$packageName.files", f)
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Grabbit — логи")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, "Отправить логи"))
+        }
     }
 
     private fun confirmClear() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Очистить логи?")
-            .setPositiveButton("Очистить") { _, _ -> AppLog.clear(); load() }
+            .setPositiveButton("Очистить") { _, _ ->
+                lifecycleScope.launch { withContext(Dispatchers.IO) { AppLog.clear() }; load() }
+            }
             .setNegativeButton("Отмена", null)
             .show()
     }

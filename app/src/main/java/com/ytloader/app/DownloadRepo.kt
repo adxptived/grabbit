@@ -87,6 +87,7 @@ object DownloadRepo {
         store = File(ctx.filesDir, "downloads.json")
         cacheRoot = File(ctx.cacheDir, "dl")
         load()
+        scope.launch { cleanupTemp() }
         scope.launch {
             // сохраняем не чаще раза в 2 секунды и только при реальных изменениях
             _tasks.sample(2000)
@@ -97,6 +98,9 @@ object DownloadRepo {
     }
 
     fun tempDir(id: String) = File(cacheRoot, id)
+
+    /** Сюда yt-dlp записывает путь готового файла (вне папки загрузки, чтобы не путать с видео). */
+    fun resultPathFile(id: String) = File(cacheRoot, "$id.path")
 
     // ---------- Изменение очереди ----------
 
@@ -133,10 +137,12 @@ object DownloadRepo {
     fun runningCount() = _tasks.value.count { it.status == Status.RUNNING }
     fun queuedCount() = _tasks.value.count { it.status == Status.QUEUED }
 
-    fun pause(id: String) {
+    fun pause(id: String, reason: String = "Пауза") {
         val t = get(id) ?: return
         if (!t.isActive) return
-        update(id) { it.copy(status = Status.PAUSED, message = "Пауза", speed = "", speedBps = 0, eta = 0) }
+        // файл уже скачан и копируется в «Загрузки» — пауза только потеряла бы готовый результат
+        if (t.stage == Stage.SAVING) return
+        update(id) { it.copy(status = Status.PAUSED, message = reason, speed = "", speedBps = 0, eta = 0) }
         if (t.status == Status.RUNNING) killProcess(id)
         AppLog.i(TAG, "Пауза: «${t.title}»")
     }
@@ -163,7 +169,7 @@ object DownloadRepo {
         _tasks.update { l -> l.filterNot { it.id == id } }
     }
 
-    fun pauseAll() = _tasks.value.filter { it.isActive }.forEach { pause(it.id) }
+    fun pauseAll(reason: String = "Пауза") = _tasks.value.filter { it.isActive }.forEach { pause(it.id, reason) }
     fun resumeAll() = _tasks.value.filter { it.status == Status.PAUSED }.forEach { resume(it.id) }
     fun cancelAll() = _tasks.value.filter { it.isActive || it.status == Status.PAUSED }.forEach { cancel(it.id) }
     fun retryFailed() = _tasks.value.filter { it.status == Status.ERROR }.forEach { resume(it.id) }
@@ -173,6 +179,37 @@ object DownloadRepo {
         removed.forEach { tempDir(it.id).deleteRecursively() }
         _tasks.update { l -> l.filterNot { it.isFinished } }
     }
+
+    /**
+     * Удаляет недокачанные части, которые уже не понадобятся: от задач, которых нет в списке,
+     * и от ошибок/пауз старше [TEMP_MAX_AGE]. Иначе кэш может разрастись до гигабайт.
+     */
+    private fun cleanupTemp() {
+        val root = cacheRoot ?: return
+        val dirs = root.listFiles() ?: return
+        val now = System.currentTimeMillis()
+        val byId = _tasks.value.associateBy { it.id }
+        var freed = 0L
+        for (f in dirs) {
+            val id = f.name.removeSuffix(".path")
+            val t = byId[id]
+            val stale = when {
+                f.isFile -> t == null || !t.isActive   // файлы «*.path» от прошлых запусков
+                t == null -> true
+                t.status == Status.DONE || t.status == Status.CANCELED -> true
+                t.status == Status.ERROR || t.status == Status.PAUSED ->
+                    now - (f.walkTopDown().maxOfOrNull { it.lastModified() } ?: 0L) > TEMP_MAX_AGE
+                else -> false
+            }
+            if (stale) {
+                freed += f.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                f.deleteRecursively()
+            }
+        }
+        if (freed > 0) AppLog.i(TAG, "Очищены старые недокачанные файлы: ${Formats.bytes(freed)}")
+    }
+
+    private const val TEMP_MAX_AGE = 3 * 24 * 60 * 60 * 1000L
 
     private fun killProcess(id: String) {
         runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
@@ -205,7 +242,11 @@ object DownloadRepo {
             list.takeLast(300).forEach { arr.put(toJson(it)) }
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.writeText(arr.toString())
-            tmp.renameTo(f)
+            if (!tmp.renameTo(f)) {
+                // на некоторых ФС rename поверх существующего файла не срабатывает
+                f.delete()
+                if (!tmp.renameTo(f)) error("не удалось переименовать ${tmp.name}")
+            }
         } catch (e: Exception) {
             AppLog.e(TAG, "Не удалось сохранить историю", e)
         }

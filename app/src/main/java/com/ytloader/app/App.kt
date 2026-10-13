@@ -14,6 +14,7 @@ class App : Application() {
         super.onCreate()
         Prefs.init(this)
         AppLog.init(this)
+        Engine.initFiles(this)
         applyTheme(Prefs.theme)
         if (Prefs.dynamicColors) DynamicColors.applyToActivitiesIfAvailable(this)
         Notifications.createChannels(this)
@@ -68,6 +69,7 @@ class App : Application() {
         Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
             AppLog.e("CRASH", "Падение в потоке ${t.name}", e)
+            AppLog.flush()
             next?.uncaughtException(t, e)
         }
     }
