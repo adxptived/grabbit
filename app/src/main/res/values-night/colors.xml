@@ -17,6 +17,14 @@
     <color name="c_on_surface_variant">#A9A5B8</color>
     <color name="c_outline">#45434F</color>
     <color name="c_outline_variant">#2E2D36</color>
-    <color name="hero_start">#4A3A8C</color>
-    <color name="hero_end">#1B1A21</color>
+
+    <color name="glass_fill">#14FFFFFF</color>
+    <color name="glass_fill_strong">#24FFFFFF</color>
+    <color name="glass_stroke">#2EFFFFFF</color>
+    <color name="glass_sheet">#F01B1A21</color>
+    <color name="aur1">#5B3FD1</color>
+    <color name="aur2">#1F5FA8</color>
+    <color name="aur3">#8E2D7A</color>
+    <color name="hero_start">#405B3FD1</color>
+    <color name="hero_end">#00000000</color>
 </resources>
