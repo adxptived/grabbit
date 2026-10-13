@@ -1,7 +1,6 @@
 package com.ytloader.app.ui
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -18,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.appcompat.widget.PopupMenu
 import coil.load
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -30,6 +30,7 @@ import com.ytloader.app.Engine
 import com.ytloader.app.Formats
 import com.ytloader.app.InfoFetcher
 import com.ytloader.app.MediaInfo
+import com.ytloader.app.Prefs
 import com.ytloader.app.QualityOption
 import com.ytloader.app.R
 import com.ytloader.app.Status
@@ -70,7 +71,16 @@ class MainActivity : AppCompatActivity() {
         }
         b.fetchBtn.setOnClickListener { fetch() }
         b.downloadBtn.setOnClickListener { enqueue() }
-        b.clearBtn.setOnClickListener { DownloadRepo.clearFinished() }
+        b.clearBtn.setOnClickListener { showListMenu(it) }
+        b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
+        b.statusPanel.setOnClickListener { b.scroll.smoothScrollTo(0, b.downloadsHeader.top) }
+        b.panelCancelBtn.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Отменить все загрузки?")
+                .setPositiveButton("Отменить всё") { _, _ -> DownloadRepo.cancelAll() }
+                .setNegativeButton("Нет", null)
+                .show()
+        }
         b.selectAllBtn.setOnClickListener {
             val adapter = entriesAdapter ?: return@setOnClickListener
             val allChecked = info?.entries?.all { it.checked } == true
@@ -79,7 +89,11 @@ class MainActivity : AppCompatActivity() {
         b.qualityGroup.setOnCheckedStateChangeListener { _, _ -> updateQualityHint() }
 
         b.entriesList.layoutManager = LinearLayoutManager(this)
-        tasksAdapter = TasksAdapter(onAction = ::onTaskAction, onClick = ::onTaskClick, onLongClick = ::onTaskLongClick)
+        tasksAdapter = TasksAdapter(
+            onPrimary = { TaskActions.primary(this, it) },
+            onSecondary = ::onTaskSecondary,
+            onClick = { TaskSheet.newInstance(it.id).show(supportFragmentManager, "task") },
+        )
         b.tasksList.layoutManager = LinearLayoutManager(this)
         b.tasksList.itemAnimator = null
         b.tasksList.adapter = tasksAdapter
@@ -99,11 +113,8 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     DownloadRepo.tasks.collect { list ->
-                        tasksAdapter.submitList(list.reversed())
-                        b.emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-                        val active = list.count { it.status == Status.RUNNING || it.status == Status.QUEUED }
-                        b.downloadsTitle.text = if (active > 0) "Загрузки · активно $active" else "Загрузки"
-                        b.clearBtn.visibility = if (list.any { it.status != Status.RUNNING && it.status != Status.QUEUED }) View.VISIBLE else View.GONE
+                        renderTasks(list)
+                        renderPanel(list)
                     }
                 }
                 launch {
@@ -288,66 +299,170 @@ class MainActivity : AppCompatActivity() {
         b.scroll.post { b.scroll.smoothScrollTo(0, b.downloadsHeader.top) }
     }
 
-    private fun onTaskAction(t: DownloadTask) {
-        when (t.status) {
-            Status.QUEUED, Status.RUNNING -> DownloadRepo.cancel(t.id)
-            Status.DONE -> openFile(t)
-            Status.ERROR, Status.CANCELED -> {
-                DownloadRepo.retry(t.id)
-                DownloadService.start(this)
+    private fun onTaskSecondary(t: DownloadTask, anchor: View) {
+        if (t.isActive || t.status == Status.PAUSED) {
+            DownloadRepo.cancel(t.id)
+            return
+        }
+        val pm = PopupMenu(this, anchor)
+        val m = pm.menu
+        if (t.status == Status.DONE) {
+            m.add(0, 1, 0, "Открыть")
+            m.add(0, 2, 0, "Поделиться")
+        }
+        m.add(0, 3, 0, "Подробнее")
+        m.add(0, 4, 0, "Скопировать ссылку")
+        m.add(0, 5, 0, "Скачать снова")
+        m.add(0, 6, 0, "Убрать из списка")
+        if (t.status == Status.DONE) m.add(0, 7, 0, "Удалить файл с телефона")
+        pm.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> TaskActions.open(this, t)
+                2 -> TaskActions.share(this, t)
+                3 -> TaskSheet.newInstance(t.id).show(supportFragmentManager, "task")
+                4 -> TaskActions.copyLink(this, t)
+                5 -> {
+                    DownloadRepo.add(listOf(t.copy(
+                        id = java.util.UUID.randomUUID().toString(), status = Status.QUEUED, stage = com.ytloader.app.Stage.WAITING,
+                        progress = 0f, partProgress = 0f, part = 0, message = "В очереди", error = null,
+                        createdAt = System.currentTimeMillis(), startedAt = 0, finishedAt = 0,
+                        resultUri = null, savedPath = null, fileSize = 0, downloaded = 0, total = 0,
+                    )))
+                    DownloadService.start(this)
+                }
+                6 -> DownloadRepo.remove(t.id)
+                7 -> MaterialAlertDialogBuilder(this)
+                    .setTitle("Удалить файл?")
+                    .setMessage(t.savedPath)
+                    .setPositiveButton("Удалить") { _, _ -> TaskActions.deleteFile(this, t) }
+                    .setNegativeButton("Отмена", null)
+                    .show()
             }
+            true
         }
+        pm.show()
     }
 
-    private fun onTaskClick(t: DownloadTask) {
-        when (t.status) {
-            Status.DONE -> openFile(t)
-            Status.ERROR -> MaterialAlertDialogBuilder(this)
-                .setTitle("Ошибка загрузки")
-                .setMessage("${t.message}\n\n${t.error.orEmpty().take(1500)}")
-                .setPositiveButton("Повторить") { _, _ -> onTaskAction(t) }
-                .setNeutralButton("Логи") { _, _ -> startActivity(Intent(this, LogsActivity::class.java)) }
-                .setNegativeButton("Закрыть", null)
-                .show()
-            else -> {}
+    private fun showListMenu(anchor: View) {
+        val list = DownloadRepo.tasks.value
+        val pm = PopupMenu(this, anchor)
+        val m = pm.menu
+        if (list.any { it.isActive }) m.add(0, 1, 0, "Поставить всё на паузу")
+        if (list.any { it.status == Status.PAUSED }) m.add(0, 2, 0, "Продолжить все")
+        if (list.any { it.status == Status.ERROR }) m.add(0, 3, 0, "Повторить с ошибками")
+        if (list.any { it.isFinished }) m.add(0, 4, 0, "Очистить завершённые")
+        if (list.any { it.isActive || it.status == Status.PAUSED }) m.add(0, 5, 0, "Отменить всё")
+        if (m.size() == 0) m.add(0, 0, 0, "Список пуст").isEnabled = false
+        pm.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> DownloadRepo.pauseAll()
+                2 -> { DownloadRepo.resumeAll(); DownloadService.start(this) }
+                3 -> { DownloadRepo.retryFailed(); DownloadService.start(this) }
+                4 -> DownloadRepo.clearFinished()
+                5 -> DownloadRepo.cancelAll()
+            }
+            true
         }
+        pm.show()
     }
 
-    private fun onTaskLongClick(t: DownloadTask) {
-        val items = buildList {
-            if (t.status == Status.DONE) add("Открыть" to { openFile(t) })
-            if (t.status == Status.DONE) add("Поделиться" to { shareFile(t) })
-            add("Скопировать ссылку" to {
-                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("url", t.url))
-                snack("Ссылка скопирована")
-            })
-            add("Убрать из списка" to { DownloadRepo.remove(t.id) })
+    private fun renderTasks(list: List<DownloadTask>) {
+        val active = list.count { it.isActive || it.status == Status.PAUSED }
+        val done = list.count { it.status == Status.DONE }
+        val failed = list.count { it.status == Status.ERROR || it.status == Status.CANCELED }
+        b.fActive.text = if (active > 0) "Активные · $active" else "Активные"
+        b.fDone.text = if (done > 0) "Готовые · $done" else "Готовые"
+        b.fFailed.text = if (failed > 0) "Ошибки · $failed" else "Ошибки"
+        b.filterGroup.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+
+        val filtered = when (b.filterGroup.checkedChipId) {
+            R.id.fActive -> list.filter { it.isActive || it.status == Status.PAUSED }
+            R.id.fDone -> list.filter { it.status == Status.DONE }
+            R.id.fFailed -> list.filter { it.status == Status.ERROR || it.status == Status.CANCELED }
+            else -> list
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(t.title)
-            .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
+        // активные сверху, затем новые
+        tasksAdapter.submitList(filtered.sortedWith(compareBy<DownloadTask> { order(it.status) }.thenByDescending { it.createdAt }))
+        b.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        b.emptyText.text = if (list.isEmpty())
+            "Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → YT Loader"
+        else "В этой категории пусто"
+    }
+
+    private fun order(s: Status) = when (s) {
+        Status.RUNNING -> 0; Status.QUEUED -> 1; Status.PAUSED -> 2; else -> 3
+    }
+
+    private fun renderPanel(list: List<DownloadTask>) {
+        val running = list.filter { it.status == Status.RUNNING }
+        val queued = list.count { it.status == Status.QUEUED }
+        val paused = list.count { it.status == Status.PAUSED }
+        val active = running.size + queued
+        if (active == 0 && paused == 0) {
+            b.statusPanel.visibility = View.GONE
+            b.downloadsTitle.text = "Загрузки"
+            return
+        }
+        b.statusPanel.visibility = View.VISIBLE
+        b.downloadsTitle.text = if (active > 0) "Загрузки · активно $active" else "Загрузки"
+
+        if (active == 0) {
+            b.panelTitle.text = "На паузе: $paused"
+            b.panelSub.text = "Нажмите «Продолжить», чтобы докачать"
+            b.panelPercent.text = ""
+            b.panelProgress.setMode(false)
+            b.panelProgress.setProgressCompat(list.filter { it.status == Status.PAUSED }.map { it.progress }.average().toInt(), false)
+            b.panelPauseBtn.text = "Продолжить"
+            b.panelPauseBtn.setIconResource(R.drawable.ic_play)
+            b.panelPauseBtn.setOnClickListener { DownloadRepo.resumeAll(); DownloadService.start(this) }
+            return
+        }
+
+        val avg = if (running.isEmpty()) 0f else running.map { it.progress }.average().toFloat()
+        val speed = running.sumOf { it.speedBps }
+        val eta = running.maxOfOrNull { it.eta } ?: 0L
+        b.panelTitle.text = buildString {
+            append(if (running.size == 1) running[0].title.take(40) else "Загружается: ${running.size}")
+            if (queued > 0) append(" · ещё $queued")
+        }
+        b.panelSub.text = when {
+            running.isEmpty() -> if (Engine.state.value is Engine.State.Ready) "Запуск…" else "Жду запуска движка…"
+            running.size == 1 -> listOfNotNull(
+                running[0].stage.title + if (running[0].parts > 1 && running[0].part > 0) " ${running[0].part}/${running[0].parts}" else "",
+                DownloadService.speedText(speed).ifEmpty { null },
+                DownloadService.etaText(eta).ifEmpty { null }?.let { "осталось ~$it" },
+            ).joinToString(" · ")
+            else -> listOfNotNull(
+                DownloadService.speedText(speed).ifEmpty { null },
+                DownloadService.etaText(eta).ifEmpty { null }?.let { "осталось ~$it" },
+            ).joinToString(" · ").ifEmpty { "Подключение…" }
+        }
+        b.panelPercent.text = if (avg > 0) "%.0f%%".format(avg) else ""
+        val busy = avg <= 0f
+        b.panelProgress.setMode(busy)
+        if (!busy) b.panelProgress.setProgressCompat(avg.toInt(), true)
+        b.panelPauseBtn.text = "Пауза"
+        b.panelPauseBtn.setIconResource(R.drawable.ic_pause)
+        b.panelPauseBtn.setOnClickListener { DownloadRepo.pauseAll() }
+    }
+
+    // ---------- Ссылка из буфера ----------
+
+    private var lastOfferedClip: String? = null
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !Prefs.clipboardSuggest) return
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val desc = cm.primaryClipDescription ?: return
+        if (!desc.hasMimeType("text/plain") && !desc.hasMimeType("text/uri-list") && !desc.hasMimeType("text/html")) return
+        val text = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull().orEmpty()
+        val url = extractUrl(text) ?: return
+        if (url == lastOfferedClip || url == b.urlInput.text?.toString()) return
+        lastOfferedClip = url
+        Snackbar.make(b.root, "Ссылка в буфере: ${url.take(40)}…", Snackbar.LENGTH_LONG)
+            .setAction("Скачать") { b.urlInput.setText(url); fetch() }
             .show()
-    }
-
-    private fun openFile(t: DownloadTask) {
-        val uri = t.resultUri ?: return
-        try {
-            startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), t.mime ?: "video/*")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            )
-        } catch (e: ActivityNotFoundException) {
-            snack("Нет приложения для открытия. Файл: ${t.savedPath}")
-        }
-    }
-
-    private fun shareFile(t: DownloadTask) {
-        val uri = t.resultUri ?: return
-        val send = Intent(Intent.ACTION_SEND).setType(t.mime ?: "video/*")
-            .putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(send, "Поделиться"))
     }
 
     // ---------- Помощники ----------

@@ -94,4 +94,12 @@ object Formats {
         val mb = bytes / 1_048_576.0
         return if (mb >= 1024) "~%.1f ГБ".format(mb / 1024) else "~%.0f МБ".format(mb.coerceAtLeast(1.0))
     }
+
+    /** Точный размер: «345.2 МБ». */
+    fun bytes(b: Long): String = when {
+        b <= 0 -> "—"
+        b >= 1L shl 30 -> "%.2f ГБ".format(b / 1073741824.0)
+        b >= 1L shl 20 -> "%.1f МБ".format(b / 1048576.0)
+        else -> "%.0f КБ".format(b / 1024.0)
+    }
 }

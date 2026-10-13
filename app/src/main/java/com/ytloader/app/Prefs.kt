@@ -29,6 +29,7 @@ object Prefs {
     val rateLimit get() = str("rate_limit", "0")
     val noPlaylist get() = bool("no_playlist", true)
     val retries get() = str("retries", "10")
+    val parallel get() = str("parallel", "1").toIntOrNull()?.coerceIn(1, 3) ?: 1
 
     // Файл
     val embedThumbnail get() = bool("embed_thumbnail", true)
@@ -41,6 +42,7 @@ object Prefs {
     val theme get() = str("theme", "system")
     val dynamicColors get() = bool("dynamic_colors", false)
     val notifyDone get() = bool("notify_done", true)
+    val clipboardSuggest get() = bool("clipboard_suggest", true)
 
     // Движок
     val autoUpdate get() = bool("auto_update", true)

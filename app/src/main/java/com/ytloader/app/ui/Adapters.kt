@@ -7,10 +7,15 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.google.android.material.R as M
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.ytloader.app.DownloadService
 import com.ytloader.app.DownloadTask
 import com.ytloader.app.Entry
+import com.ytloader.app.Formats
 import com.ytloader.app.R
+import com.ytloader.app.Stage
 import com.ytloader.app.Status
 import com.ytloader.app.databinding.ItemEntryBinding
 import com.ytloader.app.databinding.ItemTaskBinding
@@ -58,11 +63,11 @@ class EntriesAdapter(
     }
 }
 
-/** Список загрузок с прогрессом. */
+/** Список загрузок с подробным статусом. */
 class TasksAdapter(
-    private val onAction: (DownloadTask) -> Unit,
+    private val onPrimary: (DownloadTask) -> Unit,
+    private val onSecondary: (DownloadTask, View) -> Unit,
     private val onClick: (DownloadTask) -> Unit,
-    private val onLongClick: (DownloadTask) -> Unit,
 ) : ListAdapter<DownloadTask, TasksAdapter.VH>(DIFF) {
 
     class VH(val b: ItemTaskBinding) : RecyclerView.ViewHolder(b.root)
@@ -79,51 +84,96 @@ class TasksAdapter(
             b.thumb.tag = t.thumbnail
             b.thumb.load(t.thumbnail) { crossfade(true) }
         }
-        b.status.text = t.message
+
+        // Значок на превью
+        b.stateBadge.text = when (t.status) {
+            Status.RUNNING -> when (t.stage) {
+                Stage.VIDEO -> if (t.parts > 1) "Видео ${t.part.coerceAtLeast(1)}/${t.parts}" else "%.0f%%".format(t.progress)
+                Stage.AUDIO -> if (t.parts > 1) "Звук ${t.part}/${t.parts}" else "Звук"
+                Stage.MERGING -> "Склейка"
+                Stage.POSTPROCESS -> "Обработка"
+                Stage.SAVING -> "Сохранение"
+                else -> "Старт"
+            }
+            Status.QUEUED -> "Очередь"
+            Status.PAUSED -> "Пауза"
+            Status.DONE -> Formats.bytes(t.fileSize)
+            Status.ERROR -> "Ошибка"
+            Status.CANCELED -> "Отменено"
+        }
+
+        // Строка статуса + детали справа
+        val (status, details) = when (t.status) {
+            Status.RUNNING -> when (t.stage) {
+                Stage.VIDEO, Stage.AUDIO -> {
+                    val sizes = if (t.total > 0) "${Formats.bytes(t.downloaded)} / ${Formats.bytes(t.total)}" else "%.1f%%".format(t.progress)
+                    val right = listOfNotNull(
+                        DownloadService.speedText(t.speedBps).ifEmpty { null },
+                        DownloadService.etaText(t.eta).ifEmpty { null }?.let { "~$it" },
+                    ).joinToString(" · ")
+                    sizes to right
+                }
+                else -> t.message to ""
+            }
+            Status.QUEUED -> "Ждёт своей очереди" to ""
+            Status.PAUSED -> t.message.ifEmpty { "Пауза" } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
+            Status.DONE -> "Готово" to listOfNotNull(
+                t.savedPath?.substringBeforeLast('/')?.substringAfterLast('/'),
+                if (t.finishedAt > 0 && t.startedAt > 0) "за " + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else null,
+            ).joinToString(" · ")
+            Status.ERROR -> t.message to ""
+            Status.CANCELED -> "Отменено" to ""
+        }
+        b.status.text = status
+        b.details.text = details
+        b.details.visibility = if (details.isEmpty()) View.GONE else View.VISIBLE
         b.status.setTextColor(
-            com.google.android.material.color.MaterialColors.getColor(
+            MaterialColors.getColor(
                 b.status,
                 when (t.status) {
-                    Status.ERROR -> com.google.android.material.R.attr.colorError
-                    Status.DONE -> com.google.android.material.R.attr.colorPrimary
-                    else -> com.google.android.material.R.attr.colorOnSurfaceVariant
+                    Status.ERROR -> M.attr.colorError
+                    Status.DONE -> M.attr.colorPrimary
+                    else -> M.attr.colorOnSurfaceVariant
                 }
             )
         )
 
+        // Прогресс
         when (t.status) {
-            Status.QUEUED -> {
-                b.progress.visibility = View.VISIBLE
-                b.progress.setMode(indeterminate = true)
-            }
+            Status.QUEUED -> { b.progress.visibility = View.VISIBLE; b.progress.setMode(true) }
             Status.RUNNING -> {
                 b.progress.visibility = View.VISIBLE
-                if (t.progress > 0f) {
-                    b.progress.setMode(indeterminate = false)
-                    b.progress.setProgressCompat(t.progress.toInt(), true)
-                } else b.progress.setMode(indeterminate = true)
+                val busy = t.progress <= 0f || t.stage == Stage.CONNECTING || t.stage == Stage.MERGING ||
+                    t.stage == Stage.POSTPROCESS || t.stage == Stage.SAVING
+                b.progress.setMode(busy)
+                if (!busy) b.progress.setProgressCompat(t.progress.toInt(), true)
+            }
+            Status.PAUSED -> {
+                b.progress.visibility = View.VISIBLE
+                b.progress.setMode(false)
+                b.progress.setProgressCompat(t.progress.toInt(), false)
             }
             else -> b.progress.visibility = View.GONE
         }
 
+        // Кнопки
         val (icon, desc) = when (t.status) {
-            Status.QUEUED, Status.RUNNING -> R.drawable.ic_close to "Отменить"
+            Status.QUEUED, Status.RUNNING -> R.drawable.ic_pause to "Пауза"
+            Status.PAUSED -> R.drawable.ic_play to "Продолжить"
             Status.DONE -> R.drawable.ic_play to "Открыть"
             Status.ERROR, Status.CANCELED -> R.drawable.ic_retry to "Повторить"
         }
         b.actionBtn.setIconResource(icon)
         b.actionBtn.contentDescription = desc
-        b.actionBtn.setOnClickListener { onAction(t) }
-        b.root.setOnClickListener { onClick(t) }
-        b.root.setOnLongClickListener { onLongClick(t); true }
-    }
+        b.actionBtn.setOnClickListener { onPrimary(t) }
 
-    private fun LinearProgressIndicator.setMode(indeterminate: Boolean) {
-        if (isIndeterminate == indeterminate) return
-        val v = visibility
-        visibility = View.INVISIBLE
-        isIndeterminate = indeterminate
-        visibility = v
+        val cancelable = t.isActive || t.status == Status.PAUSED
+        b.secondBtn.setIconResource(if (cancelable) R.drawable.ic_close else R.drawable.ic_more)
+        b.secondBtn.contentDescription = if (cancelable) "Отменить" else "Ещё"
+        b.secondBtn.setOnClickListener { v -> onSecondary(t, v) }
+
+        b.root.setOnClickListener { onClick(t) }
+        b.root.setOnLongClickListener { onSecondary(t, b.secondBtn); true }
     }
 
     companion object {
@@ -132,4 +182,12 @@ class TasksAdapter(
             override fun areContentsTheSame(a: DownloadTask, b: DownloadTask) = a == b
         }
     }
+}
+
+fun LinearProgressIndicator.setMode(indeterminate: Boolean) {
+    if (isIndeterminate == indeterminate) return
+    val v = visibility
+    visibility = View.INVISIBLE
+    isIndeterminate = indeterminate
+    visibility = v
 }
