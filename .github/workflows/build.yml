@@ -5,6 +5,7 @@ on:
     paths-ignore:
       - '**.md'
       - .github/workflows/release-notes.yml
+      - .github/workflows/fix-releases.yml
   workflow_dispatch:
 
 permissions:

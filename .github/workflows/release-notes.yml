@@ -39,20 +39,6 @@ jobs:
             echo "Полный список изменений: [CHANGELOG.md](https://github.com/$REPO/blob/main/CHANGELOG.md)"
           }
 
-          # Старые сборки, выпущенные до появления версий в тегах: тег → версия
-          legacy="build-2 1.0 ab3b5c3
-          build-3 2.0 de620d0
-          build-4 2.1 1b72136"
-          echo "$legacy" | while read -r tag ver sha; do
-            [ -z "$tag" ] && continue
-            if gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
-              notes "$ver" > notes.md
-              run gh release edit "$tag" -R "$REPO" \
-                --title "YT Loader $ver" --notes-file notes.md --latest=false \
-                && note "updated $tag as $ver"
-            fi
-          done
-
           # Все релизы вида vX.Y — обновить описание из CHANGELOG
           for tag in $(gh release list -R "$REPO" --limit 100 --json tagName -q '.[].tagName'); do
             ver="${tag#v}"
