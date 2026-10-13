@@ -50,6 +50,15 @@ object Prefs {
     val clipboardSuggest get() = bool("clipboard_suggest", true)
     val quickShare get() = bool("quick_share", false)
 
+    /** Что выбрано на стартовом экране: "video" или "audio" */
+    var startMode: String
+        get() = sp.getString("start_mode", "video") ?: "video"
+        set(v) = sp.edit().putString("start_mode", v).apply()
+
+    var recentJson: String
+        get() = sp.getString("recent", "") ?: ""
+        set(v) = sp.edit().putString("recent", v).apply()
+
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) = sp.edit().putBoolean("onboarded", v).apply()
