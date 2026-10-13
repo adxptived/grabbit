@@ -878,10 +878,12 @@ class MainActivity : AppCompatActivity() {
     private fun setupTabs() {
         // клавиатура открыта — прячем нижнее меню, чтобы оно не наезжало на экран
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
+            // сначала стандартная обработка (отступ под строку состояния), иначе шапка уезжает под часы
+            val result = androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
             val ime = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
             b.navCard.visibility = if (ime) View.GONE else View.VISIBLE
             if (ime) b.miniBar.visibility = View.GONE else renderMiniBar(DownloadRepo.tasks.value)
-            insets
+            result
         }
         b.bottomNav.setOnItemSelectedListener { showTab(it.itemId); true }
         b.bottomNav.setOnItemReselectedListener {
