@@ -39,4 +39,6 @@
     <color name="nav_idle_text">#E6E3F0</color>
     <color name="nav_bar">#E8121117</color>
     <color name="nav_bar_solid">#121117</color>
+
+    <color name="dialog_bg">#1E1C26</color>
 </resources>
