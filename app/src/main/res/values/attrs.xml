@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Цвета «таблеток» и стекла зависят от того, на чём они лежат: тёмный фон или белая карточка -->
+    <attr name="pillOn" format="color" />
+    <attr name="pillOnText" format="color" />
+    <attr name="pillOff" format="color" />
+    <attr name="pillOffText" format="color" />
+    <attr name="glassFill" format="color" />
+    <attr name="glassStroke" format="color" />
+</resources>

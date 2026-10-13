@@ -18,13 +18,18 @@
     <color name="c_outline">#45434F</color>
     <color name="c_outline_variant">#2E2D36</color>
 
-    <color name="glass_fill">#14FFFFFF</color>
-    <color name="glass_fill_strong">#24FFFFFF</color>
-    <color name="glass_stroke">#2EFFFFFF</color>
+    <color name="glass_fill">#1CFFFFFF</color>
+    <color name="glass_fill_strong">#29FFFFFF</color>
+    <color name="glass_stroke">#1AFFFFFF</color>
     <color name="glass_sheet">#F01B1A21</color>
     <color name="aur1">#5B3FD1</color>
     <color name="aur2">#1F5FA8</color>
     <color name="aur3">#8E2D7A</color>
     <color name="hero_start">#405B3FD1</color>
     <color name="hero_end">#00000000</color>
+
+    <color name="bg_top">#3B2F66</color>
+    <color name="bg_mid">#16141E</color>
+    <color name="card_white">#FFFFFF</color>
+    <color name="btn_dark">#16151B</color>
 </resources>
