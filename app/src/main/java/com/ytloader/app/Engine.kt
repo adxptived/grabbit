@@ -5,12 +5,17 @@ import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.yausername.youtubedl_android.YoutubeDLResponse
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantReadWriteLock
 
 /** Запуск yt-dlp/ffmpeg, обновление и общие параметры запросов. */
 object Engine {
@@ -28,6 +33,17 @@ object Engine {
     private val _state = MutableStateFlow<State>(State.Loading)
     val state = _state.asStateFlow()
 
+    /** Завершается, когда движок распакован и готов к работе (обновление идёт отдельно, в фоне). */
+    private val initialized = CompletableDeferred<Unit>()
+
+    /**
+     * Запуски yt-dlp берут «чтение», обновление — «запись»: файл yt-dlp нельзя
+     * заменять, пока Python читает из него модули.
+     */
+    private val lock = ReentrantReadWriteLock()
+
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
+
     fun start(ctx: Context, scope: CoroutineScope) = scope.launch(Dispatchers.IO) {
         val app = ctx.applicationContext
         try {
@@ -43,22 +59,36 @@ object Engine {
         } catch (e: Throwable) {
             AppLog.e("Engine", "Не удалось запустить движок", e)
             _state.value = State.Failed(e.message ?: e.toString())
+            initialized.completeExceptionally(IllegalStateException("Движок не запустился: ${e.message}", e))
             return@launch
         }
 
-        val dayMs = 24 * 60 * 60 * 1000L
-        readVersion(app)
+        // Движок готов сразу: карточки видео и загрузки не ждут проверки обновлений
+        _state.value = State.Ready(readVersion(app))
+        initialized.complete(Unit)
+        AppLog.i("Engine", "yt-dlp ${Prefs.ytdlpVersion}")
         if (isOutdated()) AppLog.w("Engine", "yt-dlp устарел: ${Prefs.ytdlpVersion}")
+
         // устаревший движок обновляем всегда (YouTube отвечает 403 на старые версии)
-        if (Prefs.autoUpdate && (isOutdated() || System.currentTimeMillis() - Prefs.lastUpdate > dayMs)) {
+        if (Prefs.autoUpdate && (isOutdated() || System.currentTimeMillis() - Prefs.lastUpdate > DAY_MS)) {
+            backgroundUpdate(app)
+        }
+    }
+
+    /** Фоновое обновление: ждёт момента, когда yt-dlp ничем не занят. */
+    private suspend fun backgroundUpdate(app: Context) {
+        repeat(20) { attempt ->
             try {
-                update(app)
+                update(app, waitMs = 0)
+                return
+            } catch (e: BusyException) {
+                if (attempt == 0) AppLog.i("Engine", "Обновление yt-dlp отложено: идёт загрузка")
+                delay(60_000)
             } catch (e: Throwable) {
                 AppLog.w("Engine", "Автообновление не удалось: ${e.message}")
+                return
             }
         }
-        _state.value = State.Ready(readVersion(app))
-        AppLog.i("Engine", "yt-dlp ${Prefs.ytdlpVersion}")
     }
 
     private fun readVersion(ctx: Context): String {
@@ -68,36 +98,46 @@ object Engine {
     }
 
     /** Дата сборки yt-dlp из версии вида 2025.11.12. */
-    fun versionAgeDays(): Long? {
-        val m = Regex("^(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2})").find(Prefs.ytdlpVersion) ?: return null
+    fun versionAgeDays(): Long? = versionAgeDays(Prefs.ytdlpVersion, System.currentTimeMillis())
+
+    fun versionAgeDays(version: String, now: Long): Long? {
+        val m = Regex("^(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2})").find(version) ?: return null
         val cal = java.util.Calendar.getInstance().apply {
             clear(); set(m.groupValues[1].toInt(), m.groupValues[2].toInt() - 1, m.groupValues[3].toInt())
         }
-        return (System.currentTimeMillis() - cal.timeInMillis) / (24 * 60 * 60 * 1000L)
+        return (now - cal.timeInMillis) / DAY_MS
     }
 
     /** yt-dlp старше 90 дней — сам yt-dlp считает такую версию устаревшей. */
     fun isOutdated(): Boolean {
         // успешная проверка за последние сутки = это и есть последняя версия
-        if (System.currentTimeMillis() - Prefs.lastUpdate < 24 * 60 * 60 * 1000L) return false
+        if (System.currentTimeMillis() - Prefs.lastUpdate < DAY_MS) return false
         return (versionAgeDays() ?: 0) > 90
     }
 
-    private val updateLock = Any()
+    class BusyException : IllegalStateException("Идёт загрузка — обновите yt-dlp, когда она закончится")
 
-    /** Обновление с повторами: сеть на телефоне (особенно с VPN) часто обрывается. */
-    fun update(ctx: Context): String = synchronized(updateLock) {
-        var last: Throwable? = null
-        for (attempt in 1..3) {
-            try {
-                return updateOnce(ctx)
-            } catch (e: Throwable) {
-                last = e
-                AppLog.w("Engine", "Попытка обновления $attempt из 3 не удалась: ${e.cause?.message ?: e.message}")
-                if (attempt < 3) Thread.sleep(attempt * 3000L)
+    /**
+     * Обновление с повторами: сеть на телефоне (особенно с VPN) часто обрывается.
+     * [waitMs] — сколько ждать, пока завершатся текущие запуски yt-dlp.
+     */
+    fun update(ctx: Context, waitMs: Long = 20_000): String {
+        if (!lock.writeLock().tryLock(waitMs, TimeUnit.MILLISECONDS)) throw BusyException()
+        try {
+            var last: Throwable? = null
+            for (attempt in 1..3) {
+                try {
+                    return updateOnce(ctx)
+                } catch (e: Throwable) {
+                    last = e
+                    AppLog.w("Engine", "Попытка обновления $attempt из 3 не удалась: ${e.cause?.message ?: e.message}")
+                    if (attempt < 3) Thread.sleep(attempt * 3000L)
+                }
             }
+            throw last ?: IllegalStateException("Не удалось обновить yt-dlp")
+        } finally {
+            lock.writeLock().unlock()
         }
-        throw last ?: IllegalStateException("Не удалось обновить yt-dlp")
     }
 
     private fun updateOnce(ctx: Context): String {
@@ -123,9 +163,20 @@ object Engine {
         }
     }
 
-    suspend fun awaitReady() {
-        val s = state.first { it is State.Ready || it is State.Failed }
-        if (s is State.Failed) throw IllegalStateException("Движок не запустился: ${s.error}")
+    suspend fun awaitReady() = initialized.await()
+
+    /** Запуск yt-dlp; во время обновления ждёт его окончания. */
+    fun execute(
+        req: YoutubeDLRequest,
+        processId: String? = null,
+        callback: ((Float, Long, String) -> Unit)? = null,
+    ): YoutubeDLResponse {
+        lock.readLock().lock()
+        try {
+            return YoutubeDL.getInstance().execute(req, processId, callback)
+        } finally {
+            lock.readLock().unlock()
+        }
     }
 
     /** Клиенты YouTube, которые пробуем по очереди при ошибке 403. "" — выбор yt-dlp по умолчанию. */
@@ -146,36 +197,34 @@ object Engine {
         if (cookies.exists() && cookies.length() > 0) req.addOption("--cookies", cookies.absolutePath)
         req.addOption("--retries", Prefs.retries)
         req.addOption("--extractor-retries", "3")
-        splitArgs(Prefs.extraArgs).let { args ->
-            var i = 0
-            while (i < args.size) {
-                val a = args[i]
-                val next = args.getOrNull(i + 1)
-                if (a.startsWith("-") && next != null && !next.startsWith("-")) {
-                    req.addOption(a, next); i += 2
-                } else {
-                    req.addOption(a); i += 1
-                }
-            }
-        }
+        req.addOption("--no-warnings")
+        // постоянный кэш yt-dlp (расшифровка подписей плеера YouTube и т.п.):
+        // без него каждый запрос заново скачивает и разбирает JS плеера
+        cacheDir?.let { req.addOption("--cache-dir", it.absolutePath) }
+        if (Prefs.forceIpv4) req.addOption("--force-ipv4")
+        // доп. аргументы разбирает сам yt-dlp как файл настроек: кавычки и значения
+        // вида «-live_chat» обрабатываются так же, как в командной строке
+        extraConfig()?.let { req.addOption("--config-locations", it.absolutePath) }
     }
 
-    /** Разбивает строку аргументов с учётом кавычек. */
-    fun splitArgs(s: String): List<String> {
-        val out = mutableListOf<String>()
-        val cur = StringBuilder()
-        var quote: Char? = null
-        for (c in s) {
-            when {
-                quote != null && c == quote -> quote = null
-                quote == null && (c == '"' || c == '\'') -> quote = c
-                quote == null && c.isWhitespace() -> {
-                    if (cur.isNotEmpty()) { out += cur.toString(); cur.clear() }
-                }
-                else -> cur.append(c)
-            }
+    private var extraFile: File? = null
+    private var extraWritten: String? = null
+    private var cacheDir: File? = null
+
+    fun initFiles(ctx: Context) {
+        extraFile = File(ctx.filesDir, "yt-dlp-extra.conf")
+        cacheDir = File(ctx.noBackupFilesDir, "yt-dlp-cache").apply { mkdirs() }
+    }
+
+    @Synchronized
+    private fun extraConfig(): File? {
+        val f = extraFile ?: return null
+        val args = Prefs.extraArgs.trim()
+        if (args.isEmpty()) return null
+        if (args != extraWritten || !f.exists()) {
+            f.writeText(args + "\n")
+            extraWritten = args
         }
-        if (cur.isNotEmpty()) out += cur.toString()
-        return out
+        return f
     }
 }

@@ -1,0 +1,128 @@
+package com.ytloader.app.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ytloader.app.AppLog
+import com.ytloader.app.Engine
+import com.ytloader.app.Entry
+import com.ytloader.app.InfoFetcher
+import com.ytloader.app.MediaInfo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Состояние главного экрана: карточка видео и поиск. Живёт дольше Activity,
+ * поэтому поворот экрана не прерывает загрузку информации.
+ */
+class MainViewModel : ViewModel() {
+
+    sealed interface Screen {
+        data object Idle : Screen
+        /** Ждём ответ yt-dlp; для YouTube уже есть превью и, возможно, название */
+        data class Loading(val url: String, val ytId: String?, val title: String? = null, val author: String? = null) : Screen
+        data class Loaded(val info: MediaInfo) : Screen
+        data class Searching(val query: String) : Screen
+        data class Results(val query: String, val list: List<Entry>) : Screen
+        data class NothingFound(val query: String) : Screen
+        data class Failed(val raw: String) : Screen
+    }
+
+    private val _screen = MutableStateFlow<Screen>(Screen.Idle)
+    val screen = _screen.asStateFlow()
+
+    /** Ссылка пришла через «Поделиться» с включённой быстрой загрузкой */
+    private var autoEnqueue = false
+
+    private var job: Job? = null
+    private var prefetchJob: Job? = null
+    private val inflight = HashMap<String, Deferred<MediaInfo>>()
+
+    fun fetch(url: String, autoEnqueue: Boolean = false) {
+        this.autoEnqueue = autoEnqueue
+        job?.cancel()
+        // 1) кэш — мгновенно
+        InfoFetcher.cached(url)?.let { _screen.value = Screen.Loaded(it); return }
+
+        // 2) для YouTube — мгновенное превью, пока yt-dlp получает форматы
+        val ytId = InfoFetcher.youtubeId(url)
+        _screen.value = Screen.Loading(url, ytId)
+        val started = System.currentTimeMillis()
+        job = viewModelScope.launch {
+            if (ytId != null) launch {
+                val p = withContext(Dispatchers.IO) { InfoFetcher.quickPreview(url) } ?: return@launch
+                val cur = _screen.value
+                if (cur is Screen.Loading && cur.url == url) _screen.value = cur.copy(title = p.first, author = p.second)
+            }
+            try {
+                val info = obtain(url).await()
+                AppLog.d("UI", "Карточка видео за ${System.currentTimeMillis() - started} мс")
+                _screen.value = Screen.Loaded(info)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLog.e("Info", "Не удалось получить информацию: $url", e)
+                _screen.value = Screen.Failed(e.message ?: e.toString())
+            }
+        }
+    }
+
+    /**
+     * Начать получение информации заранее (ссылка в буфере обмена или вставлена в поле),
+     * не меняя экран. Когда пользователь нажмёт «Найти», ответ уже будет готов или в пути.
+     */
+    fun prefetch(url: String, delayMs: Long = 0) {
+        if (InfoFetcher.cached(url) != null) return
+        prefetchJob?.cancel()
+        prefetchJob = viewModelScope.launch {
+            if (delayMs > 0) delay(delayMs)
+            AppLog.d("Info", "Предзагрузка: $url")
+            obtain(url)
+        }
+    }
+
+    /** Один запрос yt-dlp на ссылку: повторный вызов подхватывает уже идущий. */
+    private fun obtain(url: String): Deferred<MediaInfo> = synchronized(inflight) {
+        inflight[url]?.takeIf { it.isActive || (it.isCompleted && !it.isCancelled && it.getCompletionExceptionOrNull() == null) }
+            ?: viewModelScope.async(Dispatchers.IO) {
+                Engine.awaitReady()
+                InfoFetcher.fetch(url)
+            }.also { d ->
+                inflight[url] = d
+                d.invokeOnCompletion { synchronized(inflight) { if (inflight[url] === d) inflight.remove(url) } }
+            }
+    }
+
+    fun search(query: String) {
+        autoEnqueue = false
+        job?.cancel()
+        _screen.value = Screen.Searching(query)
+        job = viewModelScope.launch {
+            try {
+                val list = InfoFetcher.search(query)
+                _screen.value = if (list.isEmpty()) Screen.NothingFound(query) else Screen.Results(query, list)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLog.e("Info", "Ошибка поиска «$query»", e)
+                _screen.value = Screen.Failed(e.message ?: e.toString())
+            }
+        }
+    }
+
+    fun clear() {
+        autoEnqueue = false
+        job?.cancel()
+        _screen.value = Screen.Idle
+    }
+
+    /** true один раз после загрузки карточки, если её нужно сразу поставить в очередь. */
+    fun consumeAutoEnqueue(): Boolean = autoEnqueue.also { autoEnqueue = false }
+}

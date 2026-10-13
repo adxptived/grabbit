@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11: в резервную копию не попадают cookies (сессия аккаунта) и логи -->
+<full-backup-content>
+    <exclude domain="file" path="cookies.txt" />
+    <exclude domain="file" path="logs/" />
+</full-backup-content>

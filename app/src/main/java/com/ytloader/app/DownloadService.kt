@@ -11,7 +11,6 @@ import android.os.StatFs
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,17 +139,15 @@ class DownloadService : Service() {
             (if (isYt) ", клиент YouTube: ${client.ifEmpty { "по умолчанию" }}" else "") +
             (if (infoFile != null) ", быстрый старт (без повторного анализа)" else ""))
 
+        val resultFile = DownloadRepo.resultPathFile(id).apply { delete() }
         try {
-            val resp = YoutubeDL.getInstance().execute(buildRequest(task, dir, useAria, conns, infoFile, client), processId = id, callback = { p: Float, eta: Long, line: String ->
+            val resp = Engine.execute(buildRequest(task, dir, useAria, conns, infoFile, client, resultFile), processId = id, callback = { p: Float, eta: Long, line: String ->
                 onLine(id, p, eta, line)
             })
             if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.takeLast(4000)}")
             if (stoppedByUser(id)) return
 
-            val file = dir.walkTopDown()
-                .filter { it.isFile && it.extension.lowercase() !in TEMP_EXT && !it.name.contains(".part") }
-                .maxByOrNull { it.length() }
-                ?: error("Файл не найден после загрузки")
+            val file = finalFile(dir, resultFile) ?: error("Файл не найден после загрузки")
 
             DownloadRepo.update(id) {
                 it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0)
@@ -221,8 +218,31 @@ class DownloadService : Service() {
             fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
         } finally {
             tracks.remove(id)
+            resultFile.delete()
             if (DownloadRepo.get(id)?.status == Status.CANCELED) dir.deleteRecursively()
         }
+    }
+
+    /**
+     * Итоговый файл: путь, который yt-dlp записал после всех обработок.
+     * Если его нет (старая версия yt-dlp) — самый большой не временный файл,
+     * но не промежуточный поток «*.f137.mp4», оставшийся после неудачной склейки.
+     */
+    private fun finalFile(dir: File, resultFile: File): File? {
+        val printed = runCatching { resultFile.readLines() }.getOrNull()
+            ?.map { it.trim() }?.lastOrNull { it.isNotEmpty() }
+            ?.let { File(it) }
+        if (printed != null && printed.isFile) return printed
+        if (printed != null) AppLog.w(TAG, "yt-dlp сообщил путь, но файла нет: $printed")
+        val candidates = dir.walkTopDown()
+            .filter { it.isFile && it.extension.lowercase() !in TEMP_EXT && !it.name.contains(".part") }
+            .toList()
+        val merged = candidates.filterNot { INTERMEDIATE_RE.containsMatchIn(it.name) }
+        if (merged.isEmpty() && candidates.isNotEmpty()) {
+            AppLog.w(TAG, "Найдены только промежуточные потоки — склейка не удалась: ${candidates.map { it.name }}")
+            return null
+        }
+        return merged.maxByOrNull { it.length() }
     }
 
     private fun stoppedByUser(id: String): Boolean {
@@ -240,9 +260,14 @@ class DownloadService : Service() {
         DownloadRepo.get(task.id)?.let { Notifications.done(this, it, false) }
     }
 
-    private fun buildRequest(task: DownloadTask, dir: File, useAria: Boolean, conns: Int, infoFile: File?, client: String) =
-        (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
+    private fun buildRequest(
+        task: DownloadTask, dir: File, useAria: Boolean, conns: Int, infoFile: File?, client: String, resultFile: File,
+    ) = (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
         if (infoFile != null) addOption("--load-info-json", infoFile.absolutePath)
+        // точный путь готового файла (после склейки и всех обработок); в отличие от --print
+        // не включает тихий режим, поэтому строки прогресса продолжают приходить
+        // у опции два аргумента, поэтому она передаётся целиком как отдельные команды
+        addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
         addOption("-o", dir.absolutePath + "/%(title).120B [%(id)s].%(ext)s")
@@ -276,6 +301,8 @@ class DownloadService : Service() {
         } else {
             // кусками по 10 МБ — YouTube не режет скорость одиночному соединению
             addOption("--http-chunk-size", "10M")
+            // сайт «придушил» скорость — yt-dlp заново получит ссылки и продолжит быстрее
+            addOption("--throttled-rate", "100K")
         }
         if (Prefs.rateLimit != "0") addOption("-r", Prefs.rateLimit)
 
@@ -458,6 +485,16 @@ class DownloadService : Service() {
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
     }
 
+    /**
+     * Android 15+: у фоновой синхронизации лимит 6 часов в сутки. Когда он вышел,
+     * ставим загрузки на паузу (их можно продолжить) и обязательно останавливаемся.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        AppLog.w(TAG, "Система остановила фоновые загрузки (лимит Android на 6 часов) — ставлю на паузу")
+        DownloadRepo.pauseAll(reason = "Лимит Android на фоновую работу — нажмите «Продолжить»")
+        finish()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         releaseWakeLock()
@@ -470,6 +507,9 @@ class DownloadService : Service() {
         const val ACTION_CANCEL_ALL = "com.ytloader.CANCEL_ALL"
         private const val UI_INTERVAL = 350L
         private const val MIN_FREE = 200L * 1024 * 1024
+
+        /** Промежуточный поток перед склейкой: «… [id].f137.mp4» */
+        private val INTERMEDIATE_RE = Regex("\\.f\\d+[\\w-]*\\.\\w+$")
 
         private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp", "lrc", "aria2")
 
