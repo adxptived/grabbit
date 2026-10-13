@@ -61,7 +61,7 @@ object AppLog {
         try {
             val w = writer ?: run {
                 written = if (f.exists()) f.length() else 0L
-                java.io.FileOutputStream(f, true).bufferedWriter(Charsets.UTF_8, 8192)
+                java.io.BufferedWriter(java.io.OutputStreamWriter(java.io.FileOutputStream(f, true), Charsets.UTF_8), 8192)
             }.also { writer = it }
             w.write(line)
             written += line.length
