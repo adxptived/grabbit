@@ -23,7 +23,7 @@
         <ListPreference
             app:key="downloader" app:title="Загрузчик"
             app:entries="@array/downloader_names" app:entryValues="@array/downloader_values"
-            app:defaultValue="aria2c" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+            app:defaultValue="auto" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <ListPreference
             app:key="connections" app:title="Соединений на файл (aria2c)"
             app:entries="@array/conn_names" app:entryValues="@array/conn_values"

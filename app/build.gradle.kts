@@ -13,8 +13,18 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
+    }
+
+    // Постоянный ключ подписи — чтобы новые версии ставились поверх старых
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("keystore/ytloader.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "ytloader-sign"
+            keyAlias = "ytloader"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD") ?: "ytloader-sign"
+        }
     }
 
     // Отдельные APK под каждый процессор + один универсальный
@@ -28,10 +38,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = false
-            // подписываем debug-ключом, чтобы APK сразу ставился
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
