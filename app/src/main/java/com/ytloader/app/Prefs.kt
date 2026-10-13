@@ -13,6 +13,8 @@ object Prefs {
     fun init(ctx: Context) {
         PreferenceManager.setDefaultValues(ctx, R.xml.preferences, false)
         sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        // переименование YT Loader → Grabbit: стандартная папка тоже меняется
+        if (sp.getString("folder", null) == "YTLoader") sp.edit().putString("folder", "Grabbit").apply()
         filesDir = ctx.filesDir
     }
 
@@ -24,7 +26,7 @@ object Prefs {
     val preferH264 get() = bool("prefer_h264", true)
     val container get() = str("container", "mp4")
     val audioFormat get() = str("audio_format", "m4a")
-    val folder get() = str("folder", "YTLoader").replace(Regex("[\\\\:*?\"<>|]"), "_")
+    val folder get() = str("folder", "Grabbit").replace(Regex("[\\\\:*?\"<>|]"), "_")
     val fragments get() = str("fragments", "8").toIntOrNull()?.coerceIn(1, 32) ?: 8
     val rateLimit get() = str("rate_limit", "0")
     val noPlaylist get() = bool("no_playlist", true)

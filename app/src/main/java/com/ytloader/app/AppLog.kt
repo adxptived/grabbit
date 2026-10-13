@@ -35,7 +35,7 @@ object AppLog {
         val priority = when (level) {
             'E' -> Log.ERROR; 'W' -> Log.WARN; 'D' -> Log.DEBUG; else -> Log.INFO
         }
-        Log.println(priority, "YTLoader/$tag", msg)
+        Log.println(priority, "Grabbit/$tag", msg)
         val f = file ?: return
         try {
             f.appendText("${fmt.format(Date())} $level/$tag: $msg\n")

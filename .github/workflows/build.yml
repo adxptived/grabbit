@@ -43,14 +43,14 @@ jobs:
           cd app/build/outputs/apk/release
           for f in app-*-release.apk; do
             abi="${f#app-}"; abi="${abi%-release.apk}"
-            mv "$f" "YTLoader-$V-$abi.apk"
+            mv "$f" "Grabbit-$V-$abi.apk"
           done
           ls -lh
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: YTLoader-apk
+          name: Grabbit-apk
           path: app/build/outputs/apk/release/*.apk
 
       - name: Release notes
@@ -62,9 +62,9 @@ jobs:
           {
             echo ""
             echo "### Какой файл скачать"
-            echo "- **YTLoader-$V-arm64-v8a.apk** — почти все современные телефоны"
-            echo "- YTLoader-$V-armeabi-v7a.apk — старые 32-битные телефоны"
-            echo "- YTLoader-$V-universal.apk — подходит всем, но большой"
+            echo "- **Grabbit-$V-arm64-v8a.apk** — почти все современные телефоны"
+            echo "- Grabbit-$V-armeabi-v7a.apk — старые 32-битные телефоны"
+            echo "- Grabbit-$V-universal.apk — подходит всем, но большой"
             echo ""
             echo "Полный список изменений: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)"
           } >> notes.md
@@ -74,7 +74,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: YT Loader ${{ steps.ver.outputs.version }}
+          name: Grabbit ${{ steps.ver.outputs.version }}
           body_path: notes.md
           make_latest: true
           overwrite_files: true

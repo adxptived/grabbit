@@ -75,7 +75,7 @@ object Saver {
         }
     }
 
-    /** Сохраняет картинку (обложку) в «Изображения/YTLoader». */
+    /** Сохраняет картинку (обложку) в «Изображения/Grabbit». */
     fun saveImage(ctx: Context, bytes: ByteArray, baseName: String): String {
         val name = baseName.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(100) + ".jpg"
         val folder = Prefs.folder
