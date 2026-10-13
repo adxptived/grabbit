@@ -965,8 +965,27 @@ class MainActivity : AppCompatActivity() {
         b.statusText.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun snackbar(text: String, len: Int): Snackbar =
-        Snackbar.make(b.root, text, len).setAnchorView(b.navCard)
+    /** Плашка в виде серой полупрозрачной «таблетки» по центру, над нижним меню. */
+    private fun snackbar(text: String, len: Int): Snackbar {
+        val sb = Snackbar.make(b.root, text, len).setAnchorView(b.navCard)
+            .setAnimationMode(Snackbar.ANIMATION_MODE_FADE)
+            .setTextColor(ContextCompat.getColor(this, R.color.toast_text))
+            .setActionTextColor(ContextCompat.getColor(this, R.color.toast_action))
+        val v = sb.view
+        v.background = ContextCompat.getDrawable(this, R.drawable.bg_toast_pill)
+        v.backgroundTintList = null
+        v.elevation = 0f
+        (v.layoutParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)?.let { lp ->
+            lp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT   // по ширине текста, не на весь экран
+            lp.gravity = android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.BOTTOM
+            v.layoutParams = lp
+        }
+        v.findViewById<android.widget.TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+        }
+        return sb
+    }
 
     private fun snack(text: String) = snackbar(text, Snackbar.LENGTH_SHORT).show()
 
