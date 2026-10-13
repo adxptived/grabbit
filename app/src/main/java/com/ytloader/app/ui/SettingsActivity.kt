@@ -31,12 +31,49 @@ class SettingsActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val b = ActivitySettingsBinding.inflate(layoutInflater)
+        b = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(b.root)
         b.toolbar.setNavigationOnClickListener { finish() }
-        if (savedInstanceState == null) {
-            supportFragmentManager.beginTransaction().replace(R.id.container, SettingsFragment()).commit()
+
+        // вкладки = разделы настроек (PreferenceScreen в preferences.xml)
+        TABS.forEach { (_, title) -> b.tabs.addTab(b.tabs.newTab().setText(title)) }
+        b.tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) = show(tab.position, true)
+            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+        })
+        val start = savedInstanceState?.getInt("tab") ?: 0
+        b.tabs.getTabAt(start)?.select()
+        if (savedInstanceState == null) show(start, false)
+    }
+
+    private lateinit var b: ActivitySettingsBinding
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", b.tabs.selectedTabPosition)
+    }
+
+    private fun show(pos: Int, animate: Boolean) {
+        val f = SettingsFragment().apply {
+            arguments = androidx.core.os.bundleOf(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to TABS[pos].first)
         }
+        supportFragmentManager.beginTransaction().apply {
+            if (animate) setCustomAnimations(R.anim.fade_in, R.anim.fade_out)
+            replace(R.id.container, f)
+        }.commit()
+    }
+
+    companion object {
+        val TABS = listOf(
+            "tab_download" to "Загрузка",
+            "tab_speed" to "Скорость",
+            "tab_file" to "Файл",
+            "tab_look" to "Вид",
+            "tab_account" to "Аккаунт",
+            "tab_engine" to "Движок",
+            "tab_about" to "О программе",
+        )
     }
 }
 
