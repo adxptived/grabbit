@@ -39,6 +39,8 @@ data class DownloadTask(
     val quality: String,
     val selector: String,
     val audioOnly: Boolean,
+    /** Фрагмент видео для --download-sections, например «*1:00-2:30» */
+    val section: String? = null,
     val status: Status = Status.QUEUED,
     val stage: Stage = Stage.WAITING,
     /** Общий прогресс 0..100 */
@@ -99,6 +101,11 @@ object DownloadRepo {
     fun add(list: List<DownloadTask>) {
         _tasks.update { it + list }
         list.forEach { AppLog.i(TAG, "Добавлено: «${it.title}» [${it.quality}] ${it.url}") }
+    }
+
+    /** Вернуть удалённую запись (кнопка «Отменить» после свайпа). */
+    fun restore(t: DownloadTask) {
+        _tasks.update { l -> if (l.any { it.id == t.id }) l else l + t }
     }
 
     fun get(id: String) = _tasks.value.find { it.id == id }
@@ -205,7 +212,7 @@ object DownloadRepo {
     private fun toJson(t: DownloadTask) = JSONObject().apply {
         put("id", t.id); put("url", t.url); put("title", t.title); put("thumbnail", t.thumbnail ?: "")
         put("platform", t.platform); put("quality", t.quality); put("selector", t.selector)
-        put("audioOnly", t.audioOnly); put("status", t.status.name); put("stage", t.stage.name)
+        put("audioOnly", t.audioOnly); put("section", t.section ?: ""); put("status", t.status.name); put("stage", t.stage.name)
         put("progress", t.progress.toDouble()); put("part", t.part); put("parts", t.parts)
         put("downloaded", t.downloaded); put("total", t.total); put("message", t.message)
         put("createdAt", t.createdAt); put("startedAt", t.startedAt); put("finishedAt", t.finishedAt)
@@ -220,7 +227,7 @@ object DownloadRepo {
             id = j.optString("id", UUID.randomUUID().toString()), url = url,
             title = j.optString("title", url), thumbnail = s("thumbnail"),
             platform = j.optString("platform", "Видео"), quality = j.optString("quality"),
-            selector = j.optString("selector", "bv*+ba/b"), audioOnly = j.optBoolean("audioOnly"),
+            selector = j.optString("selector", "bv*+ba/b"), audioOnly = j.optBoolean("audioOnly"), section = s("section"),
             status = runCatching { Status.valueOf(j.optString("status")) }.getOrDefault(Status.ERROR),
             stage = runCatching { Stage.valueOf(j.optString("stage")) }.getOrDefault(Stage.WAITING),
             progress = j.optDouble("progress", 0.0).toFloat(), part = j.optInt("part"), parts = j.optInt("parts", 1),

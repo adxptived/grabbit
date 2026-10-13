@@ -47,7 +47,10 @@ object Engine {
         }
 
         val dayMs = 24 * 60 * 60 * 1000L
-        if (Prefs.autoUpdate && System.currentTimeMillis() - Prefs.lastUpdate > dayMs) {
+        readVersion(app)
+        if (isOutdated()) AppLog.w("Engine", "yt-dlp устарел: ${Prefs.ytdlpVersion}")
+        // устаревший движок обновляем всегда (YouTube отвечает 403 на старые версии)
+        if (Prefs.autoUpdate && (isOutdated() || System.currentTimeMillis() - Prefs.lastUpdate > dayMs)) {
             try {
                 update(app)
             } catch (e: Throwable) {
@@ -64,8 +67,36 @@ object Engine {
         return v
     }
 
-    /** Обновляет yt-dlp до последней стабильной версии. Возвращает текст результата. */
-    fun update(ctx: Context): String {
+    /** Дата сборки yt-dlp из версии вида 2025.11.12. */
+    fun versionAgeDays(): Long? {
+        val m = Regex("^(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2})").find(Prefs.ytdlpVersion) ?: return null
+        val cal = java.util.Calendar.getInstance().apply {
+            clear(); set(m.groupValues[1].toInt(), m.groupValues[2].toInt() - 1, m.groupValues[3].toInt())
+        }
+        return (System.currentTimeMillis() - cal.timeInMillis) / (24 * 60 * 60 * 1000L)
+    }
+
+    /** yt-dlp старше 45 дней — YouTube часто начинает отвечать 403. */
+    fun isOutdated() = (versionAgeDays() ?: 0) > 45
+
+    private val updateLock = Any()
+
+    /** Обновление с повторами: сеть на телефоне (особенно с VPN) часто обрывается. */
+    fun update(ctx: Context): String = synchronized(updateLock) {
+        var last: Throwable? = null
+        for (attempt in 1..3) {
+            try {
+                return updateOnce(ctx)
+            } catch (e: Throwable) {
+                last = e
+                AppLog.w("Engine", "Попытка обновления $attempt из 3 не удалась: ${e.cause?.message ?: e.message}")
+                if (attempt < 3) Thread.sleep(attempt * 3000L)
+            }
+        }
+        throw last ?: IllegalStateException("Не удалось обновить yt-dlp")
+    }
+
+    private fun updateOnce(ctx: Context): String {
         val prev = _state.value
         _state.value = State.Updating
         AppLog.i("Engine", "Проверяю обновления yt-dlp…")

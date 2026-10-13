@@ -74,4 +74,45 @@ object Saver {
             if (pos < size) error("Скопировано не полностью: $pos из $size")
         }
     }
+
+    /** Сохраняет картинку (обложку) в «Изображения/YTLoader». */
+    fun saveImage(ctx: Context, bytes: ByteArray, baseName: String): String {
+        val name = baseName.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(100) + ".jpg"
+        val folder = Prefs.folder
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folder)
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Не удалось создать файл")
+            ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+            "Pictures/$folder/$name"
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folder).apply { mkdirs() }
+            val f = File(dir, name)
+            f.writeBytes(bytes)
+            MediaScannerConnection.scanFile(ctx, arrayOf(f.absolutePath), arrayOf("image/jpeg"), null)
+            f.absolutePath
+        }
+    }
+
+    /** Скачивает картинку по ссылке; для YouTube пробует максимальное разрешение. */
+    fun fetchImage(urls: List<String>): ByteArray {
+        for (u in urls) {
+            try {
+                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 8000; c.readTimeout = 15000
+                c.setRequestProperty("User-Agent", "Mozilla/5.0")
+                if (c.responseCode == 200) {
+                    val bytes = c.inputStream.use { it.readBytes() }
+                    if (bytes.size > 2000) return bytes
+                }
+            } catch (_: Exception) {
+            }
+        }
+        error("Не удалось скачать обложку")
+    }
 }

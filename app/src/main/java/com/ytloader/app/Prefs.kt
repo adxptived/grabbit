@@ -45,6 +45,16 @@ object Prefs {
     val dynamicColors get() = bool("dynamic_colors", false)
     val notifyDone get() = bool("notify_done", true)
     val clipboardSuggest get() = bool("clipboard_suggest", true)
+    val quickShare get() = bool("quick_share", false)
+    val checkAppUpdates get() = bool("check_app_updates", true)
+
+    var lastAppUpdateCheck: Long
+        get() = sp.getLong("last_app_update_check", 0L)
+        set(v) = sp.edit().putLong("last_app_update_check", v).apply()
+
+    var skippedVersion: String
+        get() = sp.getString("skipped_version", "") ?: ""
+        set(v) = sp.edit().putString("skipped_version", v).apply()
 
     // Движок
     val autoUpdate get() = bool("auto_update", true)

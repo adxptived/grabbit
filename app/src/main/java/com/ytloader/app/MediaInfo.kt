@@ -20,6 +20,8 @@ data class Entry(
     val thumbnail: String?,
     val duration: Long,
     var checked: Boolean = true,
+    val uploader: String? = null,
+    val views: Long = 0,
 )
 
 data class MediaInfo(
@@ -41,12 +43,28 @@ data class MediaInfo(
 object InfoFetcher {
     private const val TAG = "Info"
 
-    fun fetch(url: String): MediaInfo {
+    private const val CACHE_TTL = 15 * 60 * 1000L
+    private val cache = object : LinkedHashMap<String, Pair<Long, MediaInfo>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>?) = size > 20
+    }
+
+    /** Информация из кэша (повторное открытие той же ссылки — мгновенно). */
+    @Synchronized
+    fun cached(url: String): MediaInfo? {
+        val (t, info) = cache[url] ?: return null
+        return if (System.currentTimeMillis() - t < CACHE_TTL) info else null
+    }
+
+    fun fetch(url: String, useCache: Boolean = true): MediaInfo {
+        if (useCache) cached(url)?.let { AppLog.i(TAG, "Из кэша: $url"); return it }
         AppLog.i(TAG, "Запрос информации: $url")
         val req = YoutubeDLRequest(url).apply {
             addOption("-J")
             addOption("--flat-playlist")
             if (Prefs.noPlaylist) addOption("--no-playlist")
+            addOption("--socket-timeout", "15")
+            // меньше лишних запросов к YouTube — быстрее ответ
+            addOption("--extractor-args", "youtube:skip=translated_subs")
             Engine.applyCommon(this)
         }
         val t = System.currentTimeMillis()
@@ -54,12 +72,47 @@ object InfoFetcher {
         if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
         val json = JSONObject(resp.out)
         val info = parse(json, url)
+        synchronized(this) { cache[url] = System.currentTimeMillis() to info }
         AppLog.i(
             TAG,
             "Получено за ${System.currentTimeMillis() - t} мс: «${info.title}» [${info.platform}] " +
                 if (info.isPlaylist) "плейлист, ${info.entries.size} шт." else "${info.formats.size} видеоформатов"
         )
         return info
+    }
+
+    /** Поиск по YouTube: ytsearchN:запрос */
+    fun search(query: String, count: Int = 20): List<Entry> {
+        AppLog.i(TAG, "Поиск: «$query»")
+        val t = System.currentTimeMillis()
+        val req = YoutubeDLRequest("ytsearch$count:$query").apply {
+            addOption("-J")
+            addOption("--flat-playlist")
+            addOption("--socket-timeout", "15")
+            Engine.applyCommon(this)
+        }
+        val resp = YoutubeDL.getInstance().execute(req)
+        val info = parse(JSONObject(resp.out), "")
+        AppLog.i(TAG, "Найдено ${info.entries.size} за ${System.currentTimeMillis() - t} мс")
+        return info.entries
+    }
+
+    /** ID видео YouTube из ссылки (watch, youtu.be, shorts, live). */
+    fun youtubeId(url: String): String? =
+        Regex("(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\\.be/)([\\w-]{11})").find(url)?.groupValues?.get(1)
+
+    /** Мгновенные название и автор через oEmbed (без запуска yt-dlp). */
+    fun quickPreview(url: String): Pair<String, String?>? = try {
+        val api = "https://www.youtube.com/oembed?format=json&url=" + java.net.URLEncoder.encode(url, "UTF-8")
+        val c = java.net.URL(api).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 4000; c.readTimeout = 4000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0")
+        if (c.responseCode == 200) {
+            val j = JSONObject(c.inputStream.bufferedReader().readText())
+            j.optString("title") to j.optStringOrNull("author_name")
+        } else null
+    } catch (e: Exception) {
+        null
     }
 
     private fun parse(j: JSONObject, srcUrl: String): MediaInfo {
@@ -112,6 +165,8 @@ object InfoFetcher {
                     title = e.optString("title").ifEmpty { "Эпизод ${entries.size + 1}" },
                     thumbnail = thumb,
                     duration = e.optDouble("duration", 0.0).toLong(),
+                    uploader = e.optStringOrNull("channel") ?: e.optStringOrNull("uploader"),
+                    views = e.optLong("view_count", 0),
                 )
             }
         }

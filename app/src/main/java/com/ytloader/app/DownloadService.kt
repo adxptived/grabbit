@@ -105,7 +105,7 @@ class DownloadService : Service() {
 
     // ---------- Одна загрузка ----------
 
-    private fun runTask(task: DownloadTask, forceNative: Boolean = false) {
+    private fun runTask(task: DownloadTask, forceNative: Boolean = false, afterUpdate: Boolean = false) {
         val id = task.id
         val dir = DownloadRepo.tempDir(id).apply { mkdirs() }
         val resumed = dir.listFiles()?.isNotEmpty() == true
@@ -164,7 +164,19 @@ class DownloadService : Service() {
                 DownloadRepo.update(id) { it.copy(message = "Повтор стандартным загрузчиком…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
                 tracks.remove(id)
                 dir.deleteRecursively()
-                return runTask(task, forceNative = true)
+                return runTask(task, forceNative = true, afterUpdate = afterUpdate)
+            }
+            val raw = e.message ?: ""
+            if (!afterUpdate && ("HTTP Error 403" in raw || "older than 90 days" in raw || "Sign in to confirm" in raw)) {
+                // самая частая причина 403 на YouTube — старый yt-dlp: обновляем и пробуем ещё раз
+                AppLog.w(TAG, "Похоже на устаревший yt-dlp (${Prefs.ytdlpVersion}) — обновляю и повторяю")
+                DownloadRepo.update(id) { it.copy(message = "Обновляю yt-dlp и пробую снова…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                val updated = runCatching { Engine.update(applicationContext) }
+                    .onFailure { AppLog.e(TAG, "Обновление перед повтором не удалось", it) }.isSuccess
+                if (updated) {
+                    tracks.remove(id)
+                    return runTask(task, forceNative = forceNative, afterUpdate = true)
+                }
             }
             AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
             fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
@@ -195,6 +207,8 @@ class DownloadService : Service() {
         addOption("--no-playlist")
         addOption("--no-mtime")
         addOption("--continue")
+        addOption("--socket-timeout", "20")
+        task.section?.let { addOption("--download-sections", it) }
         addOption("--newline")
         // --- скорость ---
         addOption("-N", Prefs.fragments.toString())          // параллельные фрагменты (HLS/DASH: Twitch и др.)
@@ -486,7 +500,9 @@ class DownloadService : Service() {
                 "aria2c exited" in r -> "Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»"
                 "drm" in r -> "Видео защищено DRM, скачать нельзя"
                 "unsupported url" in r -> "Сайт не поддерживается"
-                "http error 403" in r -> "Доступ запрещён (403). Обновите движок yt-dlp"
+                "http error 403" in r && "older than" in r -> "YouTube отклонил запрос: yt-dlp устарел. Обновите движок (нужен интернет без обрывов)"
+                "http error 403" in r -> "Доступ запрещён (403). Обновите движок yt-dlp или загрузите cookies"
+                "failed to update" in r -> "Не удалось обновить yt-dlp: обрыв соединения. Попробуйте без VPN или позже"
                 "http error 429" in r || "too many requests" in r -> "Слишком много запросов. Подождите и повторите"
                 "http error 404" in r || "not found" in r -> "Видео не найдено (404)"
                 "unable to resolve host" in r || "network is unreachable" in r || "timed out" in r ||
