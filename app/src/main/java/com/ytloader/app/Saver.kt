@@ -38,7 +38,9 @@ object Saver {
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: error("Не удалось создать файл в «Загрузках»")
             try {
-                resolver.openOutputStream(uri)!!.use { out -> src.inputStream().use { it.copyTo(out, 1 shl 16) } }
+                resolver.openFileDescriptor(uri, "w")!!.use { pfd ->
+                    java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out) }
+                }
             } catch (e: Exception) {
                 resolver.delete(uri, null, null)
                 throw e
@@ -52,10 +54,24 @@ object Saver {
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
             dir.mkdirs()
             val dst = File(dir, src.name)
-            src.copyTo(dst, overwrite = true)
+            java.io.FileOutputStream(dst).channel.use { out -> fastCopy(src, out) }
             MediaScannerConnection.scanFile(ctx, arrayOf(dst.absolutePath), arrayOf(mime), null)
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", dst)
             SavedFile(uri, dst.absolutePath, mime)
+        }
+    }
+
+    /** Копирование через FileChannel — заметно быстрее потокового для больших видео. */
+    private fun fastCopy(src: File, out: java.nio.channels.FileChannel) {
+        java.io.FileInputStream(src).channel.use { input ->
+            val size = input.size()
+            var pos = 0L
+            while (pos < size) {
+                val n = input.transferTo(pos, minOf(64L shl 20, size - pos), out)
+                if (n <= 0) break
+                pos += n
+            }
+            if (pos < size) error("Скопировано не полностью: $pos из $size")
         }
     }
 }

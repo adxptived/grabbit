@@ -43,6 +43,7 @@ class DownloadService : Service() {
         var parts = 1
         var lastUi = 0L
         var lastLine = ""
+        var lastPct = 0f
     }
     private val tracks = ConcurrentHashMap<String, Track>()
 
@@ -180,7 +181,24 @@ class DownloadService : Service() {
         addOption("--no-mtime")
         addOption("--continue")
         addOption("--newline")
-        addOption("-N", Prefs.fragments.toString())
+        // --- скорость ---
+        addOption("-N", Prefs.fragments.toString())          // параллельные фрагменты (HLS/DASH: Twitch и др.)
+        addOption("--buffer-size", "1M")
+        if (Prefs.downloader == "aria2c" && Engine.aria2Ready) {
+            // обычные файлы (YouTube и т.п.) — aria2c в N соединений; потоки HLS/DASH — встроенный загрузчик с -N
+            addOption("--downloader", "libaria2c.so")
+            addOption("--downloader", "dash,m3u8:native")
+            val n = Prefs.connections
+            addOption(
+                "--downloader-args",
+                "aria2c:-x $n -s $n -j $n -k 1M --min-split-size=1M --file-allocation=none " +
+                    "--summary-interval=1 --console-log-level=warn --max-tries=10 --retry-wait=2 " +
+                    "--connect-timeout=15 --timeout=30 --optimize-concurrent-downloads=true"
+            )
+        } else {
+            // кусками по 10 МБ — YouTube не режет скорость одиночному соединению
+            addOption("--http-chunk-size", "10M")
+        }
         if (Prefs.rateLimit != "0") addOption("-r", Prefs.rateLimit)
 
         if (task.audioOnly) {
@@ -212,7 +230,7 @@ class DownloadService : Service() {
         if (l.isEmpty() || l == tr.lastLine) return
         tr.lastLine = l
         if (!l.startsWith("[download]") || Prefs.verboseLogs) {
-            if (!PROGRESS_RE.containsMatchIn(l)) AppLog.d(TAG, l)
+            if (!PROGRESS_RE.containsMatchIn(l) && !ARIA_RE.containsMatchIn(l)) AppLog.d(TAG, l)
         }
         val task = DownloadRepo.get(id) ?: return
         if (task.status != Status.RUNNING) return
@@ -226,7 +244,7 @@ class DownloadService : Service() {
         if (l.startsWith("[download] Destination:") || l.contains("[download] Resuming download")) {
             val name = l.substringAfter("Destination:").trim().lowercase()
             if (TEMP_EXT.any { name.endsWith(".$it") }) return  // субтитры/обложка
-            if (l.startsWith("[download] Destination:")) tr.part++
+            if (l.startsWith("[download] Destination:")) { tr.part++; tr.lastPct = 0f }
             val stage = stageFor(task, tr)
             DownloadRepo.update(id) {
                 it.copy(stage = stage, part = tr.part, parts = tr.parts, partProgress = 0f, message = stage.title)
@@ -248,6 +266,31 @@ class DownloadService : Service() {
             return
         }
 
+        ARIA_RE.find(l)?.let { a ->
+            val done = parseSize(a.groupValues[1], a.groupValues[2])
+            val total = parseSize(a.groupValues[3], a.groupValues[4])
+            val pct = a.groupValues[5].toFloatOrNull() ?: 0f
+            val conn = a.groupValues[6].toIntOrNull() ?: 0
+            val bps = if (a.groupValues[7].isNotEmpty()) parseSize(a.groupValues[7], a.groupValues[8]) else 0L
+            val eta = parseAriaEta(a.groupValues[9])
+            // новый файл (видео → звук) у aria2c виден по сбросу процента
+            if (tr.part == 0) tr.part = 1
+            else if (pct + 50f < tr.lastPct && tr.part < tr.parts) tr.part++
+            tr.lastPct = pct
+            val now2 = System.currentTimeMillis()
+            if (now2 - tr.lastUi < UI_INTERVAL) return
+            tr.lastUi = now2
+            val stage = stageFor(task, tr)
+            DownloadRepo.update(id) {
+                it.copy(
+                    stage = stage, part = tr.part, parts = tr.parts, partProgress = pct, progress = overall(tr, pct),
+                    total = total, downloaded = done, speedBps = bps, speed = speedText(bps), eta = eta,
+                    connections = conn, fragment = "", message = stage.title,
+                )
+            }
+            return
+        }
+
         val m = PROGRESS_RE.find(l)
         val now = System.currentTimeMillis()
         if (now - tr.lastUi < UI_INTERVAL && (m?.groupValues?.get(1)?.toFloatOrNull() ?: 0f) < 100f) return
@@ -260,10 +303,11 @@ class DownloadService : Service() {
             val eta = parseEta(m.groupValues[5]).takeIf { it > 0 } ?: libEta
             val frag = if (m.groupValues[6].isNotEmpty()) "${m.groupValues[6]}/${m.groupValues[7]}" else ""
             if (tr.part == 0) tr.part = 1
+            tr.lastPct = pct
             val stage = stageFor(task, tr)
             DownloadRepo.update(id) {
                 it.copy(
-                    stage = stage, part = tr.part, parts = tr.parts,
+                    stage = stage, part = tr.part, parts = tr.parts, connections = 0,
                     partProgress = pct, progress = overall(tr, pct),
                     total = total, downloaded = (total * pct / 100).toLong(),
                     speed = speedTxt.replace("iB", "Б").replace("B/s", "Б/с"),
@@ -343,6 +387,22 @@ class DownloadService : Service() {
                 "(?:\\s+ETA\\s+([\\d:]+|Unknown))?" +
                 "(?:\\s+\\(frag\\s+(\\d+)/(\\d+)\\))?"
         )
+        /** Строка сводки aria2c: [#2089b0 40.0MiB/332.2MiB(12%) CN:16 DL:8.1MiB ETA:36s] */
+        private val ARIA_RE = Regex(
+            "\\[#\\w+\\s+([\\d.]+)([KMGT]?i?B)/([\\d.]+)([KMGT]?i?B)\\((\\d+)%\\)\\s+CN:(\\d+)" +
+                "(?:\\s+DL:([\\d.]+)([KMGT]?i?B))?(?:\\s+ETA:(\\w+))?"
+        )
+
+        private fun parseAriaEta(s: String): Long {
+            if (s.isEmpty()) return 0
+            var total = 0L
+            Regex("(\\d+)([hms])").findAll(s).forEach { m ->
+                val v = m.groupValues[1].toLong()
+                total += when (m.groupValues[2]) { "h" -> v * 3600; "m" -> v * 60; else -> v }
+            }
+            return total
+        }
+
         private val POST_STAGES = linkedMapOf(
             "[Merger]" to "Склеиваю видео и звук…",
             "[ExtractAudio]" to "Конвертирую звук…",

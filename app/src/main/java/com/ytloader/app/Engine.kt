@@ -1,6 +1,7 @@
 package com.ytloader.app
 
 import android.content.Context
+import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -20,6 +21,10 @@ object Engine {
         data class Failed(val error: String) : State
     }
 
+    /** Удалось ли запустить aria2c (многопоточный загрузчик). */
+    @Volatile var aria2Ready = false
+        private set
+
     private val _state = MutableStateFlow<State>(State.Loading)
     val state = _state.asStateFlow()
 
@@ -29,6 +34,11 @@ object Engine {
             val t = System.currentTimeMillis()
             YoutubeDL.getInstance().init(app)
             FFmpeg.getInstance().init(app)
+            aria2Ready = try {
+                Aria2c.getInstance().init(app); true
+            } catch (e: Throwable) {
+                AppLog.w("Engine", "aria2c недоступен, будет стандартный загрузчик: ${e.message}"); false
+            }
             AppLog.i("Engine", "Движок запущен за ${System.currentTimeMillis() - t} мс")
         } catch (e: Throwable) {
             AppLog.e("Engine", "Не удалось запустить движок", e)

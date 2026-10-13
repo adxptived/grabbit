@@ -144,6 +144,7 @@ class TaskSheet : BottomSheetDialogFragment() {
                 rows += "Скорость" to DownloadService.speedText(t.speedBps).ifEmpty { "—" }
                 rows += "Осталось" to DownloadService.etaText(t.eta).ifEmpty { "—" }
                 if (t.fragment.isNotEmpty()) rows += "Фрагменты" to t.fragment
+                if (t.connections > 0) rows += "Соединений" to "${t.connections} (aria2c)"
                 rows += "Прошло" to DownloadService.durationText(elapsed)
             }
             Status.DONE -> {
