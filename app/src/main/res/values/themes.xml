@@ -172,6 +172,37 @@
         <item name="ensureMinTouchTargetSize">false</item>
     </style>
 
+    <!-- Кнопка выбора (Лучшее / Экономно / Звук): выбранная залита акцентом -->
+    <style name="App.ToggleButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="backgroundTint">@color/toggle_bg</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="iconTint">@color/chip_text</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <!-- Плитка действия: иконка сверху, подпись снизу, одинаковый размер и цвет -->
+    <style name="App.ActionTile" parent="Widget.Material3.Button.TonalButton">
+        <item name="backgroundTint">@color/toggle_bg</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="iconTint">@color/chip_text</item>
+        <item name="iconGravity">top</item>
+        <item name="iconPadding">4dp</item>
+        <item name="iconSize">22dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="shapeAppearance">@style/Shape.App.16</item>
+    </style>
+
     <style name="SectionTitle">
         <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>
         <item name="android:textStyle">bold</item>

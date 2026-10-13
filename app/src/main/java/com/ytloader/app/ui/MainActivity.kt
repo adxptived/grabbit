@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
         setupFriendlyUi()
         setupTabs()
-        b.clipChip.setOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
+        b.clipChip.addOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
         b.coverChip.setOnClickListener { saveCover() }
         b.openChip.setOnClickListener {
             info?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) } }
