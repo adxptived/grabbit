@@ -20,6 +20,19 @@ class App : Application() {
         DownloadRepo.init(this, scope)
         InfoFetcher.init(this)
 
+        // отслеживаем, открыто ли приложение — тогда системные уведомления «Скачано» не нужны
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) {
+                if (started++ == 0) Notifications.clearDone(this@App)
+            }
+            override fun onActivityStopped(a: android.app.Activity) { started = (started - 1).coerceAtLeast(0) }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
+
         Thread.setDefaultUncaughtExceptionHandler(CrashLogger(Thread.getDefaultUncaughtExceptionHandler()))
 
         AppLog.i(
@@ -32,6 +45,11 @@ class App : Application() {
     }
 
     companion object {
+        @Volatile private var started = 0
+
+        /** Пользователь сейчас в приложении. */
+        val isForeground get() = started > 0
+
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun applyTheme(value: String) {

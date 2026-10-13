@@ -29,7 +29,8 @@ object Notifications {
 
     private fun openAppIntent(ctx: Context) = PendingIntent.getActivity(
         ctx, 0,
-        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_OPEN_DOWNLOADS, true),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
@@ -92,8 +93,18 @@ object Notifications {
         else -> t.message
     }
 
+    private val shownDone = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+
+    /** Убрать уведомления «Скачано», когда пользователь открыл приложение. */
+    fun clearDone(ctx: Context) {
+        val nm = NotificationManagerCompat.from(ctx)
+        synchronized(shownDone) { shownDone.forEach { nm.cancel(it) }; shownDone.clear() }
+    }
+
     fun done(ctx: Context, task: DownloadTask, ok: Boolean) {
         if (!Prefs.notifyDone) return
+        // приложение открыто — сообщим внутри него, без системного уведомления
+        if (App.isForeground) return
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
         val intent = if (ok && task.resultUri != null) {
@@ -113,6 +124,7 @@ object Notifications {
             .build()
         try {
             nm.notify(task.id.hashCode(), n)
+            shownDone.add(task.id.hashCode())
         } catch (_: SecurityException) {
         }
     }

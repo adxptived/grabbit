@@ -87,6 +87,7 @@ class TaskSheet : BottomSheetDialogFragment() {
         b.progress.setMode(busy)
         if (!busy) b.progress.setProgressCompat(if (t.status == Status.DONE) 100 else t.progress.toInt(), true)
 
+        TaskSteps.apply(b.stepBar, t)
         renderStats(ctx, t)
         renderSteps(ctx, t)
 
