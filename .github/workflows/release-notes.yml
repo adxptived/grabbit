@@ -24,7 +24,10 @@ jobs:
           fetch-depth: 0
 
       - name: Sync notes
+        shell: bash {0}
         run: |
+          note() { echo "::notice::$*"; }
+          run() { out=$("$@" 2>&1); rc=$?; if [ $rc -ne 0 ]; then echo "::warning::FAIL($rc): $* :: $(echo "$out" | tr '\n' ' ' | cut -c1-300)"; fi; return $rc; }
           notes() {
             awk -v v="$1" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md
             echo ""
@@ -45,10 +48,10 @@ jobs:
             if gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
               full=$(git rev-parse "$sha")
               notes "$ver" > notes.md
-              gh release edit "$tag" -R "$REPO" --tag "v$ver" --target "$full" \
-                --title "YT Loader $ver" --notes-file notes.md --latest=false
-              git push origin --delete "$tag" || true
-              echo "Переименован $tag → v$ver"
+              run gh release edit "$tag" -R "$REPO" --tag "v$ver" --target "$full" \
+                --title "YT Loader $ver" --notes-file notes.md --latest=false \
+                && note "renamed $tag -> v$ver"
+              run git push origin --delete "$tag"
             fi
           done
 
@@ -58,11 +61,12 @@ jobs:
             [ "$ver" = "$tag" ] && continue
             if grep -q "^## $ver" CHANGELOG.md; then
               notes "$ver" > notes.md
-              gh release edit "$tag" -R "$REPO" --title "YT Loader $ver" --notes-file notes.md
-              echo "Обновлён $tag"
+              run gh release edit "$tag" -R "$REPO" --title "YT Loader $ver" --notes-file notes.md \
+                && note "updated $tag"
             fi
           done
 
           # Последней должна быть самая новая версия
           newest=$(grep -oP '^## \K[0-9.]+' CHANGELOG.md | head -1)
-          gh release edit "v$newest" -R "$REPO" --latest || true
+          run gh release edit "v$newest" -R "$REPO" --latest && note "latest v$newest"
+          exit 0
