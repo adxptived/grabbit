@@ -4,6 +4,7 @@ name: Sync release notes
 # Запускается при изменении CHANGELOG.md или вручную.
 on:
   push:
+    branches: [main]
     paths:
       - CHANGELOG.md
       - .github/workflows/release-notes.yml
