@@ -898,6 +898,7 @@ class MainActivity : AppCompatActivity() {
             if (ime) b.miniBar.visibility = View.GONE else renderMiniBar(DownloadRepo.tasks.value)
             result
         }
+        b.navHome.isSelected = true
         b.navHome.setOnClickListener { pressBounce(it); openTab(R.id.nav_home) }
         b.navDownloads.setOnClickListener { pressBounce(it); openTab(R.id.nav_downloads) }
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
