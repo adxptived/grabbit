@@ -78,7 +78,9 @@ class MainActivity : AppCompatActivity() {
         b.downloadBtn.setOnClickListener { enqueue() }
         b.clearBtn.setOnClickListener { showListMenu(it) }
         b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
-        b.statusPanel.setOnClickListener { openTab(R.id.nav_downloads) }
+        b.statusPanel.setOnClickListener { }
+        b.miniBar.setOnClickListener { openTab(R.id.nav_downloads) }
+        b.emptyFindBtn.setOnClickListener { openTab(R.id.nav_home); b.urlInput.requestFocus() }
         b.panelCancelBtn.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Отменить все загрузки?")
@@ -350,7 +352,7 @@ class MainActivity : AppCompatActivity() {
         options = if (i.isPlaylist) Formats.presets() else Formats.forVideo(i)
         b.qualityGroup.removeAllViews()
         options.forEachIndexed { idx, o ->
-            val chip = Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            val chip = (layoutInflater.inflate(R.layout.chip_pill, b.qualityGroup, false) as Chip).apply {
                 id = View.generateViewId()
                 text = o.label
                 isCheckable = true
@@ -526,10 +528,10 @@ class MainActivity : AppCompatActivity() {
         }
         // активные сверху, затем новые
         tasksAdapter.submitList(filtered.sortedWith(compareBy<DownloadTask> { order(it.status) }.thenByDescending { it.createdAt }))
-        b.emptyText.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        b.emptyBox.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         b.emptyText.text = if (list.isEmpty())
-            "Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → Grabbit"
-        else "В этой категории пусто"
+            "Здесь появятся ваши загрузки. В YouTube или Twitch нажмите «Поделиться» → Grabbit"
+        else "В этой категории ничего нет"
     }
 
     private fun order(s: Status) = when (s) {
@@ -537,6 +539,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderPanel(list: List<DownloadTask>) {
+        renderMiniBar(list)
         val activeNow = list.count { it.isActive }
         b.bottomNav.getOrCreateBadge(R.id.nav_downloads).apply {
             isVisible = activeNow > 0
@@ -708,7 +711,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupFriendlyUi() {
         // сайты: открыть, скопировать ссылку и вернуться
         SITES.forEach { (name, url) ->
-            b.siteChips.addView(Chip(android.view.ContextThemeWrapper(this, R.style.App_SiteChip), null, 0).apply {
+            b.siteChips.addView((layoutInflater.inflate(R.layout.chip_site, b.siteChips, false) as Chip).apply {
                 text = name
                 setEnsureMinTouchTargetSize(false)
                 setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
@@ -842,6 +845,32 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---------- Мини-панель загрузки ----------
+
+    private var miniThumbUrl: String? = null
+
+    private fun renderMiniBar(list: List<DownloadTask>) {
+        val running = list.filter { it.status == Status.RUNNING }
+        val queued = list.count { it.status == Status.QUEUED }
+        val onHome = b.bottomNav.selectedItemId == R.id.nav_home
+        val show = onHome && (running.isNotEmpty() || queued > 0)
+        b.miniBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        val t = running.firstOrNull() ?: list.first { it.status == Status.QUEUED }
+        if (miniThumbUrl != t.thumbnail) {
+            miniThumbUrl = t.thumbnail
+            b.miniThumb.load(t.thumbnail) { crossfade(true) }
+        }
+        b.miniTitle.text = if (running.size > 1) "Загружается: ${running.size}" else t.title
+        val extra = (running.size - 1 + queued).takeIf { it > 0 && running.size <= 1 }?.let { " · ещё $it" }.orEmpty()
+        b.miniSub.text = com.ytloader.app.Notifications.taskLine(t) + extra
+        val avg = if (running.isEmpty()) 0f else running.map { it.progress }.average().toFloat()
+        b.miniPercent.text = if (avg > 0) "%.0f%%".format(avg) else ""
+        val busy = avg <= 0f
+        b.miniProgress.setMode(busy)
+        if (!busy) b.miniProgress.setProgressCompat(avg.toInt(), true)
+    }
+
     // ---------- Вкладки ----------
 
     private fun setupTabs() {
@@ -849,6 +878,7 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
             val ime = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
             b.navCard.visibility = if (ime) View.GONE else View.VISIBLE
+            if (ime) b.miniBar.visibility = View.GONE else renderMiniBar(DownloadRepo.tasks.value)
             insets
         }
         b.bottomNav.setOnItemSelectedListener { showTab(it.itemId); true }
@@ -871,6 +901,7 @@ class MainActivity : AppCompatActivity() {
         val home = id == R.id.nav_home
         b.scroll.visibility = if (home) View.VISIBLE else View.GONE
         b.downloadsPane.visibility = if (home) View.GONE else View.VISIBLE
+        renderMiniBar(DownloadRepo.tasks.value)
         if (!home) hideKeyboard()
     }
 

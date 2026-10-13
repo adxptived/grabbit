@@ -125,6 +125,18 @@
         <item name="shapeAppearance">@style/Shape.App.12</item>
     </style>
 
+    <!-- «Таблетка»: выбранная залита акцентом, как переключатель периодов в примере -->
+    <style name="App.PillChip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/chip_bg</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="shapeAppearance">@style/Shape.App.12</item>
+        <item name="android:textStyle">bold</item>
+        <item name="ensureMinTouchTargetSize">false</item>
+    </style>
+
     <style name="SectionTitle">
         <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>
         <item name="android:textStyle">bold</item>
