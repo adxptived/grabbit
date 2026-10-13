@@ -48,6 +48,10 @@ object Prefs {
     val notifyDone get() = bool("notify_done", true)
     val clipboardSuggest get() = bool("clipboard_suggest", true)
     val quickShare get() = bool("quick_share", false)
+
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", false)
+        set(v) = sp.edit().putBoolean("onboarded", v).apply()
     val checkAppUpdates get() = bool("check_app_updates", true)
 
     var lastAppUpdateCheck: Long
