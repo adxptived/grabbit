@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        androidx.core.splashscreen.SplashScreen.installSplashScreen(this)
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -899,8 +900,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTab(id: Int) {
         val home = id == R.id.nav_home
-        b.scroll.visibility = if (home) View.VISIBLE else View.GONE
-        b.downloadsPane.visibility = if (home) View.GONE else View.VISIBLE
+        val show = if (home) b.scroll else b.downloadsPane
+        val hide = if (home) b.downloadsPane else b.scroll
+        if (show.visibility != View.VISIBLE) {
+            b.bottomNav.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            show.alpha = 0f
+            show.visibility = View.VISIBLE
+            show.animate().alpha(1f).setDuration(180).start()
+        }
+        hide.visibility = View.GONE
         renderMiniBar(DownloadRepo.tasks.value)
         if (!home) hideKeyboard()
     }

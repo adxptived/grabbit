@@ -13,8 +13,8 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 13
-        versionName = "3.1"
+        versionCode = 14
+        versionName = "3.2"
     }
 
     // Постоянный ключ подписи — чтобы новые версии ставились поверх старых
@@ -77,4 +77,5 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")
     implementation("io.coil-kt:coil:2.7.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
 }
