@@ -36,22 +36,43 @@ class SettingsActivity : AppCompatActivity() {
         b.toolbar.setNavigationOnClickListener { finish() }
 
         // вкладки = разделы настроек (PreferenceScreen в preferences.xml)
-        TABS.forEach { (_, title) -> b.tabs.addTab(b.tabs.newTab().setText(title)) }
-        b.tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) = show(tab.position, true)
-            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
-            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
-        })
+        val d = resources.displayMetrics.density
+        TABS.forEachIndexed { i, (_, title) ->
+            val tab = android.widget.TextView(this).apply {
+                text = title
+                gravity = android.view.Gravity.CENTER
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(androidx.core.content.ContextCompat.getColorStateList(this@SettingsActivity, R.color.seg_fg))
+                setBackgroundResource(R.drawable.bg_tab_pill)
+                setPadding((18 * d).toInt(), 0, (18 * d).toInt(), 0)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { selectTab(i, true) }
+            }
+            b.tabRow.addView(tab, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, (40 * d).toInt()
+            ).apply { if (i > 0) marginStart = (8 * d).toInt() })
+        }
         val start = savedInstanceState?.getInt("tab") ?: 0
-        b.tabs.getTabAt(start)?.select()
-        if (savedInstanceState == null) show(start, false)
+        selectTab(start, false, replace = savedInstanceState == null)
+    }
+
+    private var current = 0
+
+    private fun selectTab(pos: Int, animate: Boolean, replace: Boolean = true) {
+        current = pos
+        for (i in 0 until b.tabRow.childCount) b.tabRow.getChildAt(i).isSelected = i == pos
+        val v = b.tabRow.getChildAt(pos)
+        v.post { b.tabScroll.smoothScrollTo((v.left - (b.tabScroll.width - v.width) / 2).coerceAtLeast(0), 0) }
+        if (replace) show(pos, animate)
     }
 
     private lateinit var b: ActivitySettingsBinding
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt("tab", b.tabs.selectedTabPosition)
+        outState.putInt("tab", current)
     }
 
     private fun show(pos: Int, animate: Boolean) {
