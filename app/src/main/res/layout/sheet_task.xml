@@ -80,6 +80,12 @@
             app:trackCornerRadius="4dp"
             app:trackThickness="8dp" />
 
+        <com.ytloader.app.ui.StepProgressView
+            android:id="@+id/stepBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" />
+
         <!-- Цифры -->
         <LinearLayout
             android:id="@+id/stats"

@@ -48,6 +48,10 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
+    }
+
     private lateinit var b: ActivityMainBinding
     private var info: MediaInfo? = null
     private var options: List<QualityOption> = emptyList()
@@ -79,7 +83,7 @@ class MainActivity : AppCompatActivity() {
         b.downloadBtn.setOnClickListener { enqueue() }
         b.clearBtn.setOnClickListener { showListMenu(it) }
         b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
-        b.statusPanel.setOnClickListener { b.scroll.smoothScrollTo(0, b.downloadsHeader.top) }
+        b.statusPanel.setOnClickListener { openTab(R.id.nav_downloads) }
         b.panelCancelBtn.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Отменить все загрузки?")
@@ -96,6 +100,7 @@ class MainActivity : AppCompatActivity() {
 
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
         setupFriendlyUi()
+        setupTabs()
         b.clipChip.setOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
         b.coverChip.setOnClickListener { saveCover() }
         b.openChip.setOnClickListener {
@@ -160,6 +165,11 @@ class MainActivity : AppCompatActivity() {
     // ---------- Ввод ссылки ----------
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
+            openTab(R.id.nav_downloads)
+            return
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val url = extractUrl(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()) ?: return
         b.urlInput.setText(url)
@@ -431,8 +441,9 @@ class MainActivity : AppCompatActivity() {
         DownloadRepo.add(tasks)
         DownloadService.start(this)
         b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        snack(if (tasks.size == 1) "Загрузка началась" else "В очередь добавлено: ${tasks.size}")
-        b.scroll.post { b.scroll.smoothScrollTo(0, b.downloadsHeader.top) }
+        snackbar(if (tasks.size == 1) "Загрузка началась" else "В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
+            .setAction("Смотреть") { openTab(R.id.nav_downloads) }
+            .show()
     }
 
     private fun onTaskSecondary(t: DownloadTask, anchor: View) {
@@ -530,6 +541,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderPanel(list: List<DownloadTask>) {
+        val activeNow = list.count { it.isActive }
+        b.bottomNav.getOrCreateBadge(R.id.nav_downloads).apply {
+            isVisible = activeNow > 0
+            number = activeNow
+        }
         val running = list.filter { it.status == Status.RUNNING }
         val queued = list.count { it.status == Status.QUEUED }
         val paused = list.count { it.status == Status.PAUSED }
@@ -674,7 +690,7 @@ class MainActivity : AppCompatActivity() {
             override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {
                 val t = tasksAdapter.currentList.getOrNull(vh.bindingAdapterPosition) ?: return
                 DownloadRepo.remove(t.id)
-                Snackbar.make(b.root, "Убрано: ${t.title.take(30)}", Snackbar.LENGTH_LONG)
+                snackbar("Убрано: ${t.title.take(30)}", Snackbar.LENGTH_LONG)
                     .setAction("Вернуть") { DownloadRepo.restore(t) }
                     .show()
             }
@@ -807,7 +823,7 @@ class MainActivity : AppCompatActivity() {
         if (prev == null) return
         val fresh = list.filter { it.id in done && it.id !in prev }
         fresh.lastOrNull()?.let { t ->
-            Snackbar.make(b.root, "✅ Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
+            snackbar("✅ Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
                 .setAction("Открыть") { TaskActions.open(this, t) }
                 .show()
         }
@@ -830,6 +846,32 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---------- Вкладки ----------
+
+    private fun setupTabs() {
+        b.bottomNav.setOnItemSelectedListener { showTab(it.itemId); true }
+        b.bottomNav.setOnItemReselectedListener {
+            if (it.itemId == R.id.nav_home) b.scroll.smoothScrollTo(0, 0) else b.tasksList.smoothScrollToPosition(0)
+        }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (b.bottomNav.selectedItemId != R.id.nav_home) openTab(R.id.nav_home)
+                else { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
+            }
+        })
+    }
+
+    private fun openTab(id: Int) {
+        if (b.bottomNav.selectedItemId != id) b.bottomNav.selectedItemId = id else showTab(id)
+    }
+
+    private fun showTab(id: Int) {
+        val home = id == R.id.nav_home
+        b.scroll.visibility = if (home) View.VISIBLE else View.GONE
+        b.downloadsPane.visibility = if (home) View.GONE else View.VISIBLE
+        if (!home) hideKeyboard()
+    }
+
     // ---------- Помощники ----------
 
     private fun showStatus(text: String?) {
@@ -837,7 +879,10 @@ class MainActivity : AppCompatActivity() {
         b.statusText.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun snack(text: String) = Snackbar.make(b.root, text, Snackbar.LENGTH_SHORT).show()
+    private fun snackbar(text: String, len: Int): Snackbar =
+        Snackbar.make(b.root, text, len).setAnchorView(b.bottomNav)
+
+    private fun snack(text: String) = snackbar(text, Snackbar.LENGTH_SHORT).show()
 
     private fun hideKeyboard() {
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(b.urlInput.windowToken, 0)

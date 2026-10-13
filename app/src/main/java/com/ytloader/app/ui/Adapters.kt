@@ -138,23 +138,9 @@ class TasksAdapter(
             )
         )
 
-        // Прогресс
-        when (t.status) {
-            Status.QUEUED -> { b.progress.visibility = View.VISIBLE; b.progress.setMode(true) }
-            Status.RUNNING -> {
-                b.progress.visibility = View.VISIBLE
-                val busy = t.progress <= 0f || t.stage == Stage.CONNECTING || t.stage == Stage.MERGING ||
-                    t.stage == Stage.POSTPROCESS || t.stage == Stage.SAVING
-                b.progress.setMode(busy)
-                if (!busy) b.progress.setProgressCompat(t.progress.toInt(), true)
-            }
-            Status.PAUSED -> {
-                b.progress.visibility = View.VISIBLE
-                b.progress.setMode(false)
-                b.progress.setProgressCompat(t.progress.toInt(), false)
-            }
-            else -> b.progress.visibility = View.GONE
-        }
+        // Пошаговый прогресс
+        b.steps.visibility = if (t.status == Status.CANCELED) View.GONE else View.VISIBLE
+        TaskSteps.apply(b.steps, t)
 
         // Кнопки
         val (icon, desc) = when (t.status) {
