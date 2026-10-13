@@ -354,7 +354,7 @@ class MainActivity : AppCompatActivity() {
         options = if (i.isPlaylist) Formats.presets() else Formats.forVideo(i)
         b.qualityGroup.removeAllViews()
         options.forEachIndexed { idx, o ->
-            val chip = (layoutInflater.inflate(R.layout.chip_pill, b.qualityGroup, false) as Chip).apply {
+            val chip = (android.view.LayoutInflater.from(b.qualityGroup.context).inflate(R.layout.chip_pill, b.qualityGroup, false) as Chip).apply {
                 id = View.generateViewId()
                 text = o.label
                 isCheckable = true
@@ -713,7 +713,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupFriendlyUi() {
         // сайты: открыть, скопировать ссылку и вернуться
         SITES.forEach { (name, url) ->
-            b.siteChips.addView((layoutInflater.inflate(R.layout.chip_site, b.siteChips, false) as Chip).apply {
+            b.siteChips.addView((android.view.LayoutInflater.from(b.siteChips.context).inflate(R.layout.chip_site, b.siteChips, false) as Chip).apply {
                 text = name
                 setEnsureMinTouchTargetSize(false)
                 setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }

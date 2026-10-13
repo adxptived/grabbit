@@ -310,12 +310,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:theme="@style/ThemeOverlay.App.WhiteCard"
+                app:strokeWidth="0dp"
                 app:cardCornerRadius="28dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_hero"
+                    android:background="@drawable/bg_banner"
                     android:orientation="vertical"
                     android:padding="20dp">
 
@@ -386,7 +388,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:visibility="gone"
-                app:cardCornerRadius="24dp">
+                android:theme="@style/ThemeOverlay.App.WhiteCard"
+                app:cardBackgroundColor="@color/card_white"
+                app:strokeWidth="0dp"
+                app:cardCornerRadius="28dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -628,6 +633,7 @@
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
+                            style="@style/App.Button.Dark"
                             android:id="@+id/downloadBtn"
                             android:layout_width="match_parent"
                             android:layout_height="64dp"
@@ -656,12 +662,23 @@
                     android:layout_height="wrap_content"
                     android:text="Результаты поиска" />
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/searchList"
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/App.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:nestedScrollingEnabled="false" />
+                    android:layout_marginTop="10dp"
+                    android:theme="@style/ThemeOverlay.App.WhiteCard"
+                    app:cardBackgroundColor="@color/card_white"
+                    app:cardCornerRadius="28dp"
+                    app:strokeWidth="0dp">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/searchList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:nestedScrollingEnabled="false"
+                        android:padding="10dp" />
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
         </LinearLayout>
@@ -689,13 +706,14 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:visibility="gone"
-                app:cardBackgroundColor="@color/glass_fill"
+                app:cardBackgroundColor="@android:color/transparent"
+                app:strokeWidth="0dp"
                 app:cardCornerRadius="28dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_hero"
+                    android:background="@android:color/transparent"
                     android:orientation="vertical"
                     android:padding="20dp">
 

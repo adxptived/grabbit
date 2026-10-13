@@ -28,7 +28,7 @@
         <item name="colorOutline">@color/c_outline</item>
         <item name="colorOutlineVariant">@color/c_outline_variant</item>
 
-        <item name="android:windowBackground">@drawable/bg_aurora</item>
+        <item name="android:windowBackground">@drawable/bg_app</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/light_status</item>
@@ -38,6 +38,13 @@
         <item name="shapeAppearanceCornerMedium">@style/Shape.App.16</item>
         <item name="shapeAppearanceCornerLarge">@style/Shape.App.24</item>
         <item name="shapeAppearanceCornerExtraLarge">@style/Shape.App.28</item>
+
+        <item name="pillOn">@color/c_primary</item>
+        <item name="pillOnText">@color/c_on_primary</item>
+        <item name="pillOff">@color/glass_fill_strong</item>
+        <item name="pillOffText">@color/c_on_surface</item>
+        <item name="glassFill">@color/glass_fill</item>
+        <item name="glassStroke">@color/glass_stroke</item>
 
         <item name="materialCardViewStyle">@style/App.Card</item>
         <item name="materialButtonStyle">@style/App.Button</item>
@@ -88,10 +95,10 @@
 
     <!-- Карточка: без рамки, мягкий фон, большие углы -->
     <style name="App.Card" parent="Widget.Material3.CardView.Filled">
-        <item name="cardBackgroundColor">@color/glass_fill</item>
+        <item name="cardBackgroundColor">?attr/glassFill</item>
         <item name="cardCornerRadius">24dp</item>
         <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">@color/glass_stroke</item>
+        <item name="strokeColor">?attr/glassStroke</item>
         <item name="cardElevation">0dp</item>
     </style>
 
@@ -120,7 +127,7 @@
         <item name="boxCornerRadiusTopEnd">14dp</item>
         <item name="boxCornerRadiusBottomStart">14dp</item>
         <item name="boxCornerRadiusBottomEnd">14dp</item>
-        <item name="boxBackgroundColor">@color/glass_fill_strong</item>
+        <item name="boxBackgroundColor">?attr/pillOff</item>
         <item name="boxStrokeWidth">0dp</item>
     </style>
 
@@ -210,6 +217,36 @@
         <item name="android:paddingStart">4dp</item>
         <item name="android:paddingEnd">4dp</item>
         <item name="shapeAppearance">@style/Shape.App.16</item>
+    </style>
+
+    <!-- Белая карточка для главного содержимого: тёмный текст, чёрные «таблетки» -->
+    <style name="ThemeOverlay.App.WhiteCard" parent="">
+        <item name="colorPrimary">#6D4AFF</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorOnSurface">#17161C</item>
+        <item name="colorOnSurfaceVariant">#6B6878</item>
+        <item name="colorSurfaceVariant">#EEEDF3</item>
+        <item name="colorSurfaceContainerHigh">#F2F1F6</item>
+        <item name="colorSecondaryContainer">#EEEAFB</item>
+        <item name="colorOnSecondaryContainer">#2B1B5A</item>
+        <item name="colorOutline">#E1DFE8</item>
+        <item name="colorControlNormal">#17161C</item>
+        <item name="android:textColorPrimary">#17161C</item>
+        <item name="android:textColorSecondary">#6B6878</item>
+        <item name="android:textColorHint">#8C8998</item>
+        <item name="pillOn">#16151B</item>
+        <item name="pillOnText">#FFFFFF</item>
+        <item name="pillOff">#F1F0F5</item>
+        <item name="pillOffText">#17161C</item>
+        <item name="glassFill">#F1F0F5</item>
+        <item name="glassStroke">#00000000</item>
+    </style>
+
+    <!-- Тёмная кнопка внутри белой карточки, как «Get started» -->
+    <style name="App.Button.Dark" parent="App.Button">
+        <item name="backgroundTint">@color/btn_dark</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="iconTint">#FFFFFF</item>
     </style>
 
     <style name="SectionTitle">
