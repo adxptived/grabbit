@@ -1017,22 +1017,36 @@
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="14dp"
-        app:cardBackgroundColor="@color/glass_fill_strong"
-        app:cardCornerRadius="24dp"
+        app:cardBackgroundColor="@color/nav_bar"
+        app:cardCornerRadius="26dp"
         app:cardElevation="0dp">
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottomNav"
+        <!-- Две крупные кнопки: активная залита сиреневым -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@android:color/transparent"
-            app:elevation="0dp"
-            app:itemActiveIndicatorStyle="@style/App.NavIndicator"
-            app:itemIconTint="@color/nav_item"
-            app:itemTextColor="@color/nav_label"
-            app:labelVisibilityMode="labeled"
-            app:menu="@menu/bottom_nav"
-            app:paddingBottomSystemWindowInsets="false"
-            app:paddingTopSystemWindowInsets="false" />
+            android:orientation="horizontal"
+            android:padding="8dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/navHome"
+                style="@style/App.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:checked="true"
+                android:text="Скачать"
+                app:icon="@drawable/ic_home" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/navDownloads"
+                style="@style/App.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:text="Загрузки"
+                app:icon="@drawable/ic_download" />
+        </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
