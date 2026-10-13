@@ -445,43 +445,43 @@
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?android:attr/textColorSecondary" />
 
-                        <HorizontalScrollView
+                        <!-- Три одинаковые плитки действий -->
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:scrollbars="none">
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
 
-                            <LinearLayout
-                                android:layout_width="wrap_content"
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/coverChip"
+                                style="@style/App.ActionTile"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:orientation="horizontal">
+                                android:layout_weight="1"
+                                android:text="Обложка"
+                                app:icon="@drawable/ic_image" />
 
-                                <com.google.android.material.chip.Chip
-                                    android:id="@+id/coverChip"
-                                    style="@style/Widget.Material3.Chip.Assist"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="8dp"
-                                    android:text="Сохранить обложку"
-                                    app:chipIcon="@drawable/ic_download" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/clipChip"
+                                style="@style/App.ActionTile"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:checkable="true"
+                                android:text="Фрагмент"
+                                app:icon="@drawable/ic_cut" />
 
-                                <com.google.android.material.chip.Chip
-                                    android:id="@+id/clipChip"
-                                    style="@style/App.PillChip"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="8dp"
-                                    android:text="Только фрагмент" />
-
-                                <com.google.android.material.chip.Chip
-                                    android:id="@+id/openChip"
-                                    style="@style/Widget.Material3.Chip.Assist"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Открыть в браузере"
-                                    app:chipIcon="@drawable/ic_play" />
-                            </LinearLayout>
-                        </HorizontalScrollView>
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/openChip"
+                                style="@style/App.ActionTile"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Браузер"
+                                app:icon="@drawable/ic_open" />
+                        </LinearLayout>
 
                         <LinearLayout
                             android:id="@+id/clipSection"
@@ -535,7 +535,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/quickBest"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                style="@style/App.ToggleButton"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
@@ -543,7 +543,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/quickEco"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                style="@style/App.ToggleButton"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
@@ -551,7 +551,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/quickAudio"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                style="@style/App.ToggleButton"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
