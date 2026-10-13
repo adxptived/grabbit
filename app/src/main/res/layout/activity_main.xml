@@ -105,6 +105,7 @@
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
+            android:id="@+id/homeContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -112,6 +113,61 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingBottom="190dp">
+
+            <!-- Отступ сверху: пока экран пуст, опускает блок ввода к центру экрана;
+                 когда появляется видео или результаты, плавно сжимается до нуля -->
+            <Space
+                android:id="@+id/heroSpacer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp" />
+
+            <!-- Заголовок над полем ввода — виден только в центрированном состоянии -->
+            <LinearLayout
+                android:id="@+id/heroTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingBottom="20dp">
+
+                <FrameLayout
+                    android:layout_width="132dp"
+                    android:layout_height="112dp">
+
+                    <!-- мягкое сиреневое свечение за логотипом -->
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_hero_glow" />
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/heroLogo"
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_launcher"
+                        app:shapeAppearanceOverlay="@style/Shape.App.24" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Что скачаем?"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="Вставьте ссылку или напишите, что найти на YouTube"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
 
             <!-- Предупреждение: устаревший yt-dlp -->
             <com.google.android.material.card.MaterialCardView
@@ -141,7 +197,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/engineUpdateBtn"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/App.Button.Pill"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
@@ -195,8 +251,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/clipCardOpen"
-                        style="@style/App.Button"
-                        android:minHeight="44dp"
+                        style="@style/App.Button.Pill"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Открыть" />
@@ -241,6 +296,45 @@
                 android:textSize="16sp"
                 app:icon="@drawable/ic_search"
                 app:iconGravity="textStart" />
+
+            <!-- Быстрые ссылки на сайты — видны только на стартовом экране -->
+            <LinearLayout
+                android:id="@+id/heroFooter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="22dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="Открыть сайт и скопировать ссылку"
+                    android:textAppearance="?attr/textAppearanceLabelMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="-16dp"
+                    android:layout_marginEnd="-16dp"
+                    android:layout_marginTop="10dp"
+                    android:clipToPadding="false"
+                    android:fadingEdgeLength="24dp"
+                    android:overScrollMode="never"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:requiresFadingEdge="horizontal"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/siteChips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacingHorizontal="8dp"
+                        app:singleLine="true" />
+                </HorizontalScrollView>
+            </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/fetchProgress"
@@ -297,31 +391,33 @@
                     <com.google.android.material.chip.ChipGroup
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp">
+                        android:layout_marginTop="10dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="8dp">
 
-                        <com.google.android.material.chip.Chip
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/errRetry"
-                            style="@style/Widget.Material3.Chip.Assist"
+                            style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Повторить"
-                            app:chipIcon="@drawable/ic_retry" />
+                            app:icon="@drawable/ic_retry" />
 
-                        <com.google.android.material.chip.Chip
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/errUpdate"
-                            style="@style/Widget.Material3.Chip.Assist"
+                            style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Обновить движок"
-                            app:chipIcon="@drawable/ic_download" />
+                            app:icon="@drawable/ic_download" />
 
-                        <com.google.android.material.chip.Chip
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/errLogs"
-                            style="@style/Widget.Material3.Chip.Assist"
+                            style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Логи"
-                            app:chipIcon="@drawable/ic_logs" />
+                            app:icon="@drawable/ic_logs" />
                     </com.google.android.material.chip.ChipGroup>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -387,20 +483,6 @@
                         android:lineSpacingExtra="6dp"
                         android:text="@string/welcome_steps"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="Открыть сайт и скопировать ссылку:"
-                        android:textAppearance="?attr/textAppearanceLabelLarge"
-                        android:textColor="?android:attr/textColorSecondary" />
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/siteChips"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -681,7 +763,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/selectAllBtn"
-                                    style="@style/Widget.Material3.Button.TextButton"
+                                    style="@style/App.Button.Pill.Small"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="Снять все" />
@@ -831,7 +913,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/panelPauseBtn"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Пауза"
@@ -839,7 +921,8 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/panelCancelBtn"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/App.Button.Pill.Small"
+                            android:layout_marginStart="8dp"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Отменить всё"
@@ -965,6 +1048,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/emptyFindBtn"
+                    style="@style/App.Button.Pill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"

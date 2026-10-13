@@ -171,13 +171,19 @@
     </style>
 
     <!-- Чип сайта: мягкий фон без рамки -->
+    <!-- Сайт на стартовом экране: стеклянная «таблетка», как кнопки -->
     <style name="App.SiteChip" parent="Widget.Material3.Chip.Assist">
-        <item name="chipBackgroundColor">#A6FFFFFF</item>
-        <item name="chipStrokeWidth">0dp</item>
-        <item name="android:textColor">#1E1A33</item>
-        <item name="android:textStyle">bold</item>
-        <item name="shapeAppearance">@style/Shape.App.12</item>
-        <item name="rippleColor">#33000000</item>
+        <item name="chipBackgroundColor">@color/pill_bg</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipStrokeColor">@color/toast_stroke</item>
+        <item name="android:textColor">@color/pill_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="chipMinHeight">38dp</item>
+        <item name="chipStartPadding">6dp</item>
+        <item name="chipEndPadding">6dp</item>
+        <item name="shapeAppearance">@style/Shape.App.Pill</item>
+        <item name="rippleColor">@color/pill_ripple</item>
+        <item name="ensureMinTouchTargetSize">false</item>
     </style>
 
     <!-- «Таблетка»: выбранная залита акцентом, как переключатель периодов в примере -->
@@ -192,6 +198,38 @@
         <item name="android:textStyle">bold</item>
         <item name="ensureMinTouchTargetSize">false</item>
     </style>
+
+    <!-- Кнопка-«таблетка»: серое полупрозрачное стекло, тонкая светлая обводка, белый текст (как «Done») -->
+    <style name="App.Button.Pill" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/pill_bg</item>
+        <item name="android:textColor">@color/pill_text</item>
+        <item name="iconTint">@color/pill_text</item>
+        <item name="rippleColor">@color/pill_ripple</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/toast_stroke</item>
+        <item name="shapeAppearance">@style/Shape.App.Pill</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+    <!-- Маленькая «таблетка» для строк и заголовков списков -->
+    <style name="App.Button.Pill.Small">
+        <item name="android:minHeight">36dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+    </style>
+    <style name="Shape.App.Pill" parent="ShapeAppearance.Material3.Corner.Full"><item name="cornerSize">50%</item></style>
 
     <!-- Кнопка выбора (Лучшее / Экономно / Звук): выбранная залита акцентом -->
     <style name="App.ToggleButton" parent="Widget.Material3.Button.OutlinedButton">

@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private var entriesAdapter: EntriesAdapter? = null
     private lateinit var tasksAdapter: TasksAdapter
     private val vm: MainViewModel by viewModels()
+    private lateinit var hero: HeroController
 
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -100,6 +101,17 @@ class MainActivity : AppCompatActivity() {
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
         setupFriendlyUi()
         setupTabs()
+        hero = HeroController(
+            scroll = b.scroll,
+            content = b.homeContent,
+            spacer = b.heroSpacer,
+            collapsible = listOf(b.heroTitle, b.heroFooter),
+            anchor = b.urlLayout,
+            blockEnd = listOf(b.fetchBtn, b.heroFooter),
+            bottomReserve = {
+                if (b.navCard.visibility == View.VISIBLE) b.navCard.height + (16 * resources.displayMetrics.density).toInt() else 0
+            },
+        )
         b.clipChip.addOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
         b.coverChip.setOnClickListener { saveCover() }
         b.openChip.setOnClickListener {
@@ -125,6 +137,11 @@ class MainActivity : AppCompatActivity() {
         askNotificationPermission()
         handleIntent(intent)
         checkAppUpdate()
+    }
+
+    override fun onDestroy() {
+        if (::hero.isInitialized) hero.release()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -218,6 +235,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Экран по состоянию ViewModel. */
     private fun render(s: MainViewModel.Screen) {
+        // пустой экран — блок ввода по центру; есть что показать — блок уезжает наверх
+        val wasCentered = hero.isCentered
+        hero.setCentered(s is MainViewModel.Screen.Idle || s is MainViewModel.Screen.NothingFound)
+        // содержимое появляется чуть позже, когда блок уже поехал вверх
+        revealDelay = if (wasCentered && !hero.isCentered) 160L else 0L
         val busy = s is MainViewModel.Screen.Loading || s is MainViewModel.Screen.Searching
         b.fetchBtn.isEnabled = !busy
         if (s !is MainViewModel.Screen.Failed) hideError()
@@ -283,7 +305,7 @@ class MainActivity : AppCompatActivity() {
     /** Превью сразу после вставки ссылки, до ответа yt-dlp. */
     private fun showPreview(thumb: String, title: String, meta: String?, platform: String) {
         info = null
-        b.infoCard.visibility = View.VISIBLE
+        b.infoCard.reveal()
         b.thumb.load(thumb) { crossfade(true) }
         b.titleText.text = title
         b.metaText.text = meta.orEmpty()
@@ -949,13 +971,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Плавное появление блока снизу. */
+    /** Задержка появления содержимого, пока стартовый блок уезжает наверх. */
+    private var revealDelay = 0L
+
     private fun View.reveal() {
         if (visibility == View.VISIBLE && alpha == 1f) return
         alpha = 0f
-        translationY = 16 * resources.displayMetrics.density
+        translationY = 24 * resources.displayMetrics.density
         visibility = View.VISIBLE
-        animate().alpha(1f).translationY(0f).setDuration(260)
-            .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+        animate().alpha(1f).translationY(0f).setStartDelay(revealDelay).setDuration(380)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
     }
 
     // ---------- Помощники ----------
