@@ -72,7 +72,6 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        b.urlLayout.setEndIconOnClickListener { pasteFromClipboard() }
         b.urlInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_GO) { fetch(); true } else false
         }
@@ -93,9 +92,10 @@ class MainActivity : AppCompatActivity() {
             val allChecked = info?.entries?.all { it.checked } == true
             adapter.setAll(!allChecked)
         }
-        b.qualityGroup.setOnCheckedStateChangeListener { _, _ -> updateQualityHint() }
+        b.qualityGroup.setOnCheckedStateChangeListener { _, _ -> updateQualityHint(); syncQuickGroup() }
 
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
+        setupFriendlyUi()
         b.clipChip.setOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
         b.coverChip.setOnClickListener { saveCover() }
         b.openChip.setOnClickListener {
@@ -132,6 +132,7 @@ class MainActivity : AppCompatActivity() {
                     DownloadRepo.tasks.collect { list ->
                         renderTasks(list)
                         renderPanel(list)
+                        announceFinished(list)
                     }
                 }
                 launch {
@@ -194,6 +195,9 @@ class MainActivity : AppCompatActivity() {
         hideKeyboard()
         fetchJob?.cancel()
         b.searchSection.visibility = View.GONE
+        hideError()
+        b.welcomeCard.visibility = View.GONE
+        b.clipCard.visibility = View.GONE
 
         // 1) кэш — мгновенно
         InfoFetcher.cached(url)?.let { showInfo(it); showStatus(null); maybeAutoEnqueue(); return }
@@ -235,7 +239,7 @@ class MainActivity : AppCompatActivity() {
                     if (it is kotlinx.coroutines.CancellationException) return@onFailure
                     AppLog.e("Info", "Не удалось получить информацию: $url", it)
                     b.infoCard.visibility = View.GONE
-                    showStatus(DownloadService.humanError(it.message ?: it.toString()) + "\nПодробности — в логах.")
+                    showError(it.message ?: it.toString())
                 }
         }
     }
@@ -266,6 +270,8 @@ class MainActivity : AppCompatActivity() {
     // ---------- Поиск по YouTube ----------
 
     private fun search(query: String) {
+        hideError()
+        b.welcomeCard.visibility = View.GONE
         b.urlLayout.error = null
         hideKeyboard()
         fetchJob?.cancel()
@@ -282,10 +288,11 @@ class MainActivity : AppCompatActivity() {
             b.fetchProgress.visibility = View.GONE
             b.fetchBtn.isEnabled = true
             r.onSuccess { list ->
-                if (list.isEmpty()) { showStatus("Ничего не найдено"); return@onSuccess }
+                if (list.isEmpty()) { showStatus("Ничего не найдено — попробуйте другие слова"); refreshWelcome(); return@onSuccess }
                 showStatus(null)
                 b.searchTitle.text = "Результаты: «$query»"
                 b.searchSection.visibility = View.VISIBLE
+                b.welcomeCard.visibility = View.GONE
                 b.searchList.adapter = SearchAdapter(list) { e ->
                     b.urlInput.setText(e.url)
                     fetch()
@@ -294,13 +301,15 @@ class MainActivity : AppCompatActivity() {
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) return@onFailure
                 AppLog.e("Info", "Ошибка поиска «$query»", it)
-                showStatus(DownloadService.humanError(it.message ?: it.toString()))
+                showError(it.message ?: it.toString())
             }
         }
     }
 
     private fun showInfo(i: MediaInfo) {
         info = i
+        b.welcomeCard.visibility = View.GONE
+        hideError()
         b.infoCard.visibility = View.VISIBLE
         b.formatsProgress.visibility = View.GONE
         b.clipChip.visibility = if (i.isPlaylist || i.isLive) View.GONE else View.VISIBLE
@@ -346,6 +355,7 @@ class MainActivity : AppCompatActivity() {
         }
         (b.qualityGroup.getChildAt(Formats.defaultIndex(options)) as? Chip)?.isChecked = true
         updateQualityHint()
+        syncQuickGroup()
 
         if (i.isPlaylist && i.entries.isNotEmpty()) {
             b.entriesSection.visibility = View.VISIBLE
@@ -586,9 +596,13 @@ class MainActivity : AppCompatActivity() {
         val url = extractUrl(text) ?: return
         if (url == lastOfferedClip || url == b.urlInput.text?.toString()) return
         lastOfferedClip = url
-        Snackbar.make(b.root, "Ссылка в буфере: ${url.take(40)}…", Snackbar.LENGTH_LONG)
-            .setAction("Скачать") { b.urlInput.setText(url); fetch() }
-            .show()
+        b.clipCardUrl.text = url
+        b.clipCard.visibility = View.VISIBLE
+        b.clipCardOpen.setOnClickListener {
+            b.clipCard.visibility = View.GONE
+            b.urlInput.setText(url)
+            fetch()
+        }
     }
 
     // ---------- Новое в 2.4 ----------
@@ -666,6 +680,154 @@ class MainActivity : AppCompatActivity() {
             }
         }
         ItemTouchHelper(cb).attachToRecyclerView(b.tasksList)
+    }
+
+    // ---------- Дружелюбный интерфейс (2.7) ----------
+
+    private val SITES = listOf(
+        "YouTube" to "https://m.youtube.com",
+        "Twitch" to "https://m.twitch.tv",
+        "VK Видео" to "https://vkvideo.ru",
+        "Rutube" to "https://rutube.ru",
+        "TikTok" to "https://www.tiktok.com",
+        "Dailymotion" to "https://www.dailymotion.com",
+    )
+
+    private fun setupFriendlyUi() {
+        // сайты: открыть, скопировать ссылку и вернуться
+        SITES.forEach { (name, url) ->
+            b.siteChips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+                text = name
+                setEnsureMinTouchTargetSize(false)
+                setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+            })
+        }
+
+        // поле ввода: пусто — кнопка «Вставить», есть текст — «Очистить»
+        b.urlInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+            override fun afterTextChanged(e: android.text.Editable?) = updateEndIcon()
+        })
+        updateEndIcon()
+
+        b.clipCardClose.setOnClickListener { b.clipCard.visibility = View.GONE }
+
+        // ошибки
+        b.errRetry.setOnClickListener { hideError(); fetch() }
+        b.errUpdate.setOnClickListener { hideError(); updateEngine() }
+        b.errLogs.setOnClickListener { startActivity(Intent(this, LogsActivity::class.java)) }
+
+        // быстрый выбор качества
+        b.quickGroup.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked || syncingQuick) return@addOnButtonCheckedListener
+            val idx = when (id) {
+                R.id.quickBest -> options.indexOfFirst { !it.audioOnly }
+                R.id.quickEco -> options.indexOfFirst { !it.audioOnly && it.height in 1..480 }
+                    .takeIf { it >= 0 } ?: options.indexOfLast { !it.audioOnly }
+                R.id.quickAudio -> options.indexOfFirst { it.audioOnly }
+                else -> -1
+            }
+            if (idx >= 0) (b.qualityGroup.getChildAt(idx) as? Chip)?.isChecked = true
+        }
+
+        if (!Prefs.onboarded) showOnboarding()
+    }
+
+    private fun updateEndIcon() {
+        val empty = b.urlInput.text.isNullOrEmpty()
+        b.urlLayout.setEndIconDrawable(if (empty) R.drawable.ic_paste else R.drawable.ic_close)
+        b.urlLayout.endIconContentDescription = if (empty) "Вставить" else "Очистить"
+        b.urlLayout.setEndIconOnClickListener {
+            if (b.urlInput.text.isNullOrEmpty()) pasteFromClipboard()
+            else {
+                b.urlInput.setText("")
+                b.urlLayout.error = null
+                fetchJob?.cancel()
+                info = null
+                b.infoCard.visibility = View.GONE
+                b.searchSection.visibility = View.GONE
+                b.fetchProgress.visibility = View.GONE
+                b.fetchBtn.isEnabled = true
+                hideError(); showStatus(null)
+                refreshWelcome()
+            }
+        }
+    }
+
+    private var syncingQuick = false
+
+    /** Подсветить быстрый вариант, если выбранный чип ему соответствует. */
+    private fun syncQuickGroup() {
+        val o = selectedOption() ?: return
+        val best = options.firstOrNull { !it.audioOnly }
+        val eco = options.firstOrNull { !it.audioOnly && it.height in 1..480 } ?: options.lastOrNull { !it.audioOnly }
+        syncingQuick = true
+        when {
+            o.audioOnly -> b.quickGroup.check(R.id.quickAudio)
+            o == best -> b.quickGroup.check(R.id.quickBest)
+            o == eco -> b.quickGroup.check(R.id.quickEco)
+            else -> b.quickGroup.clearChecked()
+        }
+        syncingQuick = false
+    }
+
+    private fun refreshWelcome() {
+        val nothing = b.infoCard.visibility != View.VISIBLE && b.searchSection.visibility != View.VISIBLE &&
+            b.errorCard.visibility != View.VISIBLE && b.fetchProgress.visibility != View.VISIBLE
+        b.welcomeCard.visibility = if (nothing) View.VISIBLE else View.GONE
+    }
+
+    private fun showError(raw: String) {
+        val r = raw.lowercase()
+        b.errorTitle.text = when {
+            "unsupported url" in r -> "Этот сайт не поддерживается"
+            "unable to resolve host" in r || "timed out" in r || "network" in r -> "Нет связи с сайтом"
+            else -> "Не получилось открыть видео"
+        }
+        b.errorText.text = DownloadService.humanError(raw).removePrefix("Ошибка: ")
+        b.errUpdate.visibility = if ("403" in r || "sign in" in r || "older than" in r || "unsupported url" in r || "unable to extract" in r)
+            View.VISIBLE else View.GONE
+        b.errorCard.visibility = View.VISIBLE
+        showStatus(null)
+        refreshWelcome()
+    }
+
+    private fun hideError() {
+        b.errorCard.visibility = View.GONE
+    }
+
+    private var knownDone: Set<String>? = null
+
+    /** «Скачано: … — Открыть», когда загрузка завершилась, пока приложение открыто. */
+    private fun announceFinished(list: List<DownloadTask>) {
+        val done = list.filter { it.status == Status.DONE }.map { it.id }.toSet()
+        val prev = knownDone
+        knownDone = done
+        if (prev == null) return
+        val fresh = list.filter { it.id in done && it.id !in prev }
+        fresh.lastOrNull()?.let { t ->
+            Snackbar.make(b.root, "✅ Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
+                .setAction("Открыть") { TaskActions.open(this, t) }
+                .show()
+        }
+    }
+
+    private fun showOnboarding() {
+        MaterialAlertDialogBuilder(this)
+            .setIcon(R.drawable.ic_launcher)
+            .setTitle("Привет! Это Grabbit 🐰")
+            .setMessage(
+                "Скачивает видео и музыку с YouTube, Twitch, VK, Rutube и сотен других сайтов.\n\n" +
+                    "• Скопируйте ссылку и нажмите 📋 — или «Поделиться → Grabbit» прямо из приложения сайта\n" +
+                    "• Можно написать название — найдём на YouTube\n" +
+                    "• Выберите качество: 🏆 лучшее, 📱 экономно или 🎵 только звук\n" +
+                    "• Файлы появятся в «Загрузки/Grabbit»\n\n" +
+                    "Загрузки идут в фоне — приложение можно свернуть."
+            )
+            .setPositiveButton("Начать") { _, _ -> Prefs.onboarded = true }
+            .setOnCancelListener { Prefs.onboarded = true }
+            .show()
     }
 
     // ---------- Помощники ----------
