@@ -19,16 +19,17 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="22dp"
             app:strokeWidth="0dp">
 
-            <ImageView
+            <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/thumb"
                 android:layout_width="match_parent"
                 android:layout_height="180dp"
                 android:background="@drawable/thumb_placeholder"
                 android:contentDescription="Превью"
-                android:scaleType="centerCrop" />
+                android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/Shape.App.12" />
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
@@ -92,21 +93,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:orientation="vertical" />
-
-        <!-- Этапы -->
-        <TextView
-            style="@style/SectionTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Этапы" />
-
-        <LinearLayout
-            android:id="@+id/steps"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
             android:orientation="vertical" />
 
         <!-- Ошибка -->

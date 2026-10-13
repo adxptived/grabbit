@@ -7,17 +7,115 @@
     <color name="youtube">#E53935</color>
 
     <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#FFDAD6</item>
-        <item name="colorOnPrimaryContainer">#410002</item>
-        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="colorPrimary">@color/c_primary</item>
+        <item name="colorOnPrimary">@color/c_on_primary</item>
+        <item name="colorPrimaryContainer">@color/c_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/c_on_primary_container</item>
+        <item name="colorSecondary">@color/c_primary</item>
+        <item name="colorSecondaryContainer">@color/c_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/c_on_secondary_container</item>
+        <item name="colorTertiary">@color/c_primary</item>
+        <item name="android:colorBackground">@color/c_bg</item>
+        <item name="colorSurface">@color/c_surface</item>
+        <item name="colorOnSurface">@color/c_on_surface</item>
+        <item name="colorSurfaceVariant">@color/c_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/c_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/c_card</item>
+        <item name="colorSurfaceContainerLow">@color/c_card</item>
+        <item name="colorSurfaceContainer">@color/c_card</item>
+        <item name="colorSurfaceContainerHigh">@color/c_card_high</item>
+        <item name="colorSurfaceContainerHighest">@color/c_surface_variant</item>
+        <item name="colorOutline">@color/c_outline</item>
+        <item name="colorOutlineVariant">@color/c_outline_variant</item>
+
+        <item name="android:statusBarColor">@color/c_bg</item>
+        <item name="android:navigationBarColor">@color/c_bg</item>
         <item name="android:windowLightStatusBar">@bool/light_status</item>
+
+        <!-- Скругления как в примере: крупные мягкие углы -->
+        <item name="shapeAppearanceCornerSmall">@style/Shape.App.12</item>
+        <item name="shapeAppearanceCornerMedium">@style/Shape.App.16</item>
+        <item name="shapeAppearanceCornerLarge">@style/Shape.App.24</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/Shape.App.28</item>
+
+        <item name="materialCardViewStyle">@style/App.Card</item>
+        <item name="materialButtonStyle">@style/App.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/App.Button.Outlined</item>
+        <item name="textInputStyle">@style/App.TextInput</item>
+        <item name="toolbarStyle">@style/App.Toolbar</item>
+    </style>
+
+    <style name="Shape.App.12" parent="ShapeAppearance.Material3.Corner.Small"><item name="cornerSize">12dp</item></style>
+    <style name="Shape.App.16" parent="ShapeAppearance.Material3.Corner.Medium"><item name="cornerSize">16dp</item></style>
+    <style name="Shape.App.24" parent="ShapeAppearance.Material3.Corner.Large"><item name="cornerSize">24dp</item></style>
+    <style name="Shape.App.28" parent="ShapeAppearance.Material3.Corner.ExtraLarge"><item name="cornerSize">28dp</item></style>
+
+    <!-- Карточка: без рамки, мягкий фон, большие углы -->
+    <style name="App.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="cardCornerRadius">24dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+
+    <!-- Кнопки: скруглённый прямоугольник, крупный жирный текст -->
+    <style name="App.Button" parent="Widget.Material3.Button">
+        <item name="shapeAppearance">@style/Shape.App.16</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">52dp</item>
+    </style>
+    <style name="App.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="shapeAppearance">@style/Shape.App.16</item>
+        <item name="strokeColor">?attr/colorOutline</item>
+    </style>
+
+    <style name="App.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">18dp</item>
+        <item name="boxCornerRadiusTopEnd">18dp</item>
+        <item name="boxCornerRadiusBottomStart">18dp</item>
+        <item name="boxCornerRadiusBottomEnd">18dp</item>
+        <item name="boxBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+    </style>
+    <style name="App.TextInput.Dense" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense">
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="boxBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="boxStrokeWidth">0dp</item>
+    </style>
+
+    <style name="App.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="titleTextAppearance">@style/TextAppearance.App.Title</item>
+        <item name="subtitleTextAppearance">@style/TextAppearance.App.Subtitle</item>
+        <item name="android:background">@color/c_bg</item>
+    </style>
+    <style name="TextAppearance.App.Title" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">26sp</item>
+    </style>
+    <style name="TextAppearance.App.Subtitle" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- Нижнее меню-«пилюля» с заливкой выбранного пункта -->
+    <style name="App.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">?attr/colorPrimary</item>
+        <item name="shapeAppearance">@style/Shape.App.16</item>
+        <item name="android:width">72dp</item>
+        <item name="android:height">40dp</item>
     </style>
 
     <style name="SectionTitle">
-        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="StatLabel">
+        <item name="android:textAppearance">?attr/textAppearanceLabelMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Badge">
@@ -25,9 +123,9 @@
         <item name="android:textColor">#FFFFFF</item>
         <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:paddingStart">6dp</item>
-        <item name="android:paddingEnd">6dp</item>
-        <item name="android:paddingTop">2dp</item>
-        <item name="android:paddingBottom">2dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
     </style>
 </resources>

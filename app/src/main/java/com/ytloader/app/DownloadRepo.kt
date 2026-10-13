@@ -188,7 +188,7 @@ object DownloadRepo {
             val list = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::fromJson) }
                 .map {
                     // процесс был убит — такие задачи ставим на паузу, их можно продолжить
-                    if (it.isActive) it.copy(status = Status.PAUSED, message = "Прервано — нажмите ▶, чтобы продолжить")
+                    if (it.isActive) it.copy(status = Status.PAUSED, message = "Прервано — нажмите «Продолжить»")
                     else it
                 }
             _tasks.value = list

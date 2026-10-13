@@ -1,4 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Тёмная тема: почти чёрный фон, графитовые карточки, лавандовый акцент -->
 <resources>
     <color name="brand">#FF6E6A</color>
+    <color name="c_bg">#0E0E11</color>
+    <color name="c_surface">#0E0E11</color>
+    <color name="c_card">#1B1A21</color>
+    <color name="c_card_high">#24232C</color>
+    <color name="c_surface_variant">#2C2B35</color>
+    <color name="c_primary">#C7B6FF</color>
+    <color name="c_on_primary">#1E0E4D</color>
+    <color name="c_primary_container">#3B2E70</color>
+    <color name="c_on_primary_container">#EADDFF</color>
+    <color name="c_secondary_container">#2A2738</color>
+    <color name="c_on_secondary_container">#E4DFF5</color>
+    <color name="c_on_surface">#F2F0F7</color>
+    <color name="c_on_surface_variant">#A9A5B8</color>
+    <color name="c_outline">#45434F</color>
+    <color name="c_outline_variant">#2E2D36</color>
+    <color name="hero_start">#4A3A8C</color>
+    <color name="hero_end">#1B1A21</color>
 </resources>
