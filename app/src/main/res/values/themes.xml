@@ -171,20 +171,6 @@
     </style>
 
     <!-- Чип сайта: мягкий фон без рамки -->
-    <!-- Сайт на стартовом экране: стеклянная «таблетка», как кнопки -->
-    <style name="App.SiteChip" parent="Widget.Material3.Chip.Assist">
-        <item name="chipBackgroundColor">@color/pill_bg</item>
-        <item name="chipStrokeWidth">1dp</item>
-        <item name="chipStrokeColor">@color/toast_stroke</item>
-        <item name="android:textColor">@color/pill_text</item>
-        <item name="android:textSize">14sp</item>
-        <item name="chipMinHeight">38dp</item>
-        <item name="chipStartPadding">6dp</item>
-        <item name="chipEndPadding">6dp</item>
-        <item name="shapeAppearance">@style/Shape.App.Pill</item>
-        <item name="rippleColor">@color/pill_ripple</item>
-        <item name="ensureMinTouchTargetSize">false</item>
-    </style>
 
     <!-- «Таблетка»: выбранная залита акцентом, как переключатель периодов в примере -->
     <style name="App.PillChip" parent="Widget.Material3.Chip.Filter">

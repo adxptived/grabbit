@@ -44,6 +44,8 @@ class HeroController(
     private var initialized = false
     private var prevAnchorOffset = -1
     private val fullHeights = IntArray(collapsible.size)
+    /** Части, которым сейчас нечего показать (например, «Недавние» пусты) */
+    private val hidden = HashSet<View>()
     private val density = scroll.resources.displayMetrics.density
 
     /** Мягкий старт и долгий плавный «доезд» — как у системных переходов */
@@ -57,6 +59,21 @@ class HeroController(
     }
 
     val isCentered get() = centered
+
+    /**
+     * Скрыть или показать одну из частей стартового блока. Показанная часть плавно
+     * проявляется, а блок мягко доезжает до нового центра.
+     */
+    fun setHidden(v: View, value: Boolean) {
+        if (value == (v in hidden)) return
+        if (value) hidden += v else hidden -= v
+        measureFull()
+        apply()
+        if (!value && centered && anim == null) {
+            v.alpha = 0f
+            v.animate().alpha(1f).setStartDelay(80).setDuration(320).setInterpolator(easing).start()
+        }
+    }
 
     /** Перейти в центр или наверх. */
     fun setCentered(value: Boolean, animate: Boolean = true) {
@@ -90,6 +107,7 @@ class HeroController(
         val w = content.width - content.paddingLeft - content.paddingRight
         if (w <= 0) return
         collapsible.forEachIndexed { i, v ->
+            if (v in hidden) { fullHeights[i] = 0; return@forEachIndexed }
             val lp = v.layoutParams
             val old = lp.height
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -126,6 +144,10 @@ class HeroController(
         val e = 1f - p
         collapsible.forEachIndexed { i, v ->
             val lp = v.layoutParams
+            if (v in hidden) {
+                v.visibility = View.GONE
+                return@forEachIndexed
+            }
             when {
                 p >= 1f -> {
                     lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -138,8 +160,9 @@ class HeroController(
                 }
             }
             v.layoutParams = lp
-            // заголовок гаснет быстрее, чем схлопывается, и чуть уменьшается
-            v.alpha = (p * p).coerceIn(0f, 1f)
+            // заголовок гаснет быстрее, чем схлопывается, и чуть уменьшается;
+            // в покое прозрачность не трогаем — её может анимировать setHidden
+            if (p < 1f || anim != null) v.alpha = (p * p).coerceIn(0f, 1f)
             val s = 0.94f + 0.06f * p
             v.scaleX = s; v.scaleY = s
             v.translationY = -e * 14 * density

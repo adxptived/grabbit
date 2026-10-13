@@ -130,33 +130,13 @@
                 android:orientation="vertical"
                 android:paddingBottom="20dp">
 
-                <FrameLayout
-                    android:layout_width="132dp"
-                    android:layout_height="112dp">
-
-                    <!-- мягкое сиреневое свечение за логотипом -->
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_hero_glow" />
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/heroLogo"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        android:layout_gravity="center"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_launcher"
-                        app:shapeAppearanceOverlay="@style/Shape.App.24" />
-                </FrameLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
                     android:text="Что скачаем?"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="26sp"
+                    android:textSize="30sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -164,7 +144,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="Вставьте ссылку или напишите, что найти на YouTube"
+                    android:text="Ссылка с любого сайта или поиск по YouTube"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
@@ -287,6 +267,56 @@
                     android:maxLines="3" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Что скачивать по умолчанию: видео или только звук (только на стартовом экране) -->
+            <LinearLayout
+                android:id="@+id/heroMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="10dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_segment_pill"
+                    android:orientation="horizontal"
+                    android:padding="4dp">
+
+                    <TextView
+                        android:id="@+id/modeVideo"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_segment_pill_item"
+                        android:clickable="true"
+                        android:drawablePadding="8dp"
+                        android:drawableTint="@color/seg_fg"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="Видео"
+                        android:textColor="@color/seg_fg"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        app:drawableStartCompat="@drawable/ic_video_small" />
+
+                    <TextView
+                        android:id="@+id/modeAudio"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_segment_pill_item"
+                        android:clickable="true"
+                        android:drawablePadding="8dp"
+                        android:drawableTint="@color/seg_fg"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="Только звук"
+                        android:textColor="@color/seg_fg"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        app:drawableStartCompat="@drawable/ic_music" />
+                </LinearLayout>
+            </LinearLayout>
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/fetchBtn"
                 android:layout_width="match_parent"
@@ -297,43 +327,56 @@
                 app:icon="@drawable/ic_search"
                 app:iconGravity="textStart" />
 
-            <!-- Быстрые ссылки на сайты — видны только на стартовом экране -->
+            <!-- Недавние запросы и ссылки — только на стартовом экране -->
             <LinearLayout
                 android:id="@+id/heroFooter"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingTop="22dp">
+                android:paddingTop="24dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Открыть сайт и скопировать ссылку"
-                    android:textAppearance="?attr/textAppearanceLabelMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp">
 
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-16dp"
-                    android:layout_marginEnd="-16dp"
-                    android:layout_marginTop="10dp"
-                    android:clipToPadding="false"
-                    android:fadingEdgeLength="24dp"
-                    android:overScrollMode="never"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:requiresFadingEdge="horizontal"
-                    android:scrollbars="none">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/siteChips"
-                        android:layout_width="wrap_content"
+                    <TextView
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        app:chipSpacingHorizontal="8dp"
-                        app:singleLine="true" />
-                </HorizontalScrollView>
+                        android:layout_weight="1"
+                        android:text="Недавние"
+                        android:textAppearance="?attr/textAppearanceTitleSmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/recentClear"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="36dp"
+                        android:text="Очистить"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/App.Card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:cardCornerRadius="22dp">
+
+                    <LinearLayout
+                        android:id="@+id/recentList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp" />
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
