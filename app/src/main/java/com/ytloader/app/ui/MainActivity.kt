@@ -338,7 +338,7 @@ class MainActivity : AppCompatActivity() {
             })
         )
         val dur = when {
-            i.isLive -> "● LIVE"
+            i.isLive -> "LIVE"
             i.isPlaylist -> "${i.entries.size} видео"
             else -> formatDuration(i.duration)
         }
@@ -416,7 +416,7 @@ class MainActivity : AppCompatActivity() {
             b.clipEndLayout.error = if (en == null || (st != null && en <= st)) "Позже начала" else null
             if (st == null || en == null || en <= st) return
             section = "*$st-$en"
-            quality += " ✂ ${formatDuration(st).ifEmpty { "0:00" }}–${formatDuration(en)}"
+            quality += " · фрагмент ${formatDuration(st).ifEmpty { "0:00" }}–${formatDuration(en)}"
         }
         val tasks = if (i.isPlaylist) {
             i.entries.filter { it.checked }.map { e ->
@@ -823,7 +823,7 @@ class MainActivity : AppCompatActivity() {
         if (prev == null) return
         val fresh = list.filter { it.id in done && it.id !in prev }
         fresh.lastOrNull()?.let { t ->
-            snackbar("✅ Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
+            snackbar("Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
                 .setAction("Открыть") { TaskActions.open(this, t) }
                 .show()
         }
@@ -832,12 +832,12 @@ class MainActivity : AppCompatActivity() {
     private fun showOnboarding() {
         MaterialAlertDialogBuilder(this)
             .setIcon(R.drawable.ic_launcher)
-            .setTitle("Привет! Это Grabbit 🐰")
+            .setTitle("Привет! Это Grabbit")
             .setMessage(
                 "Скачивает видео и музыку с YouTube, Twitch, VK, Rutube и сотен других сайтов.\n\n" +
-                    "• Скопируйте ссылку и нажмите 📋 — или «Поделиться → Grabbit» прямо из приложения сайта\n" +
+                    "• Скопируйте ссылку и нажмите кнопку вставки — или «Поделиться → Grabbit» прямо из приложения сайта\n" +
                     "• Можно написать название — найдём на YouTube\n" +
-                    "• Выберите качество: 🏆 лучшее, 📱 экономно или 🎵 только звук\n" +
+                    "• Выберите качество: лучшее, экономно или только звук\n" +
                     "• Файлы появятся в «Загрузки/Grabbit»\n\n" +
                     "Загрузки идут в фоне — приложение можно свернуть."
             )
@@ -849,6 +849,12 @@ class MainActivity : AppCompatActivity() {
     // ---------- Вкладки ----------
 
     private fun setupTabs() {
+        // клавиатура открыта — прячем нижнее меню, чтобы оно не наезжало на экран
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
+            val ime = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+            b.navCard.visibility = if (ime) View.GONE else View.VISIBLE
+            insets
+        }
         b.bottomNav.setOnItemSelectedListener { showTab(it.itemId); true }
         b.bottomNav.setOnItemReselectedListener {
             if (it.itemId == R.id.nav_home) b.scroll.smoothScrollTo(0, 0) else b.tasksList.smoothScrollToPosition(0)
@@ -880,7 +886,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun snackbar(text: String, len: Int): Snackbar =
-        Snackbar.make(b.root, text, len).setAnchorView(b.bottomNav)
+        Snackbar.make(b.root, text, len).setAnchorView(b.navCard)
 
     private fun snack(text: String) = snackbar(text, Snackbar.LENGTH_SHORT).show()
 

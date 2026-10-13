@@ -72,7 +72,7 @@ class LogsActivity : AppCompatActivity() {
             if (color != null) sb.setSpan(ForegroundColorSpan(color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         b.logText.text = if (sb.isBlank()) {
-            if (errorsOnly) "Ошибок нет 🎉" else "Лог пуст"
+            if (errorsOnly) "Ошибок нет" else "Лог пуст"
         } else sb
         b.scroll.post { b.scroll.fullScroll(View.FOCUS_DOWN) }
     }

@@ -76,7 +76,7 @@ class TaskSheet : BottomSheetDialogFragment() {
             Status.RUNNING -> t.stage.title + partSuffix(t)
             Status.QUEUED -> "В очереди"
             Status.PAUSED -> "На паузе"
-            Status.DONE -> "Готово ✓"
+            Status.DONE -> "Готово"
             Status.ERROR -> "Ошибка"
             Status.CANCELED -> "Отменено"
         }
@@ -89,7 +89,6 @@ class TaskSheet : BottomSheetDialogFragment() {
 
         TaskSteps.apply(b.stepBar, t)
         renderStats(ctx, t)
-        renderSteps(ctx, t)
 
         // Ошибка
         if (t.status == Status.ERROR) {
@@ -165,72 +164,36 @@ class TaskSheet : BottomSheetDialogFragment() {
             }
         }
 
+        // плитки по две в ряд: подпись сверху, крупное значение снизу
         val container = b.stats
         container.removeAllViews()
-        val secondary = MaterialColors.getColor(container, M.attr.colorOnSurfaceVariant)
-        rows.forEach { (k, v) ->
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(3), 0, dp(3))
-            }
-            row.addView(TextView(ctx).apply {
-                text = k; setTextColor(secondary); textSize = 14f
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(TextView(ctx).apply {
-                text = v; textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            container.addView(row)
-        }
-    }
-
-    private fun renderSteps(ctx: Context, t: DownloadTask) {
-        val steps = buildList {
-            add(Stage.CONNECTING to "Подключение и получение данных")
-            when {
-                t.audioOnly -> add(Stage.AUDIO to "Загрузка звука")
-                t.parts > 1 -> { add(Stage.VIDEO to "Загрузка видео"); add(Stage.AUDIO to "Загрузка звука") }
-                else -> add(Stage.VIDEO to "Загрузка")
-            }
-            add(Stage.POSTPROCESS to if (t.audioOnly) "Конвертация и обложка" else "Склейка и обработка")
-            add(Stage.SAVING to "Сохранение в «Загрузки»")
-        }
-        val stageKey = when (t.stage) {
-            Stage.MERGING -> Stage.POSTPROCESS
-            Stage.AUDIO -> if (!t.audioOnly && t.parts <= 1) Stage.VIDEO else Stage.AUDIO
-            else -> t.stage
-        }
-        val currentIdx = when {
-            t.status == Status.DONE || t.stage == Stage.FINISHED -> steps.size
-            t.stage == Stage.WAITING -> -1
-            else -> steps.indexOfFirst { it.first == stageKey }.coerceAtLeast(0)
-        }
-
-        val cDone = MaterialColors.getColor(b.steps, M.attr.colorPrimary)
-        val cErr = MaterialColors.getColor(b.steps, M.attr.colorError)
-        val cIdle = MaterialColors.getColor(b.steps, M.attr.colorOnSurfaceVariant)
-        val cNow = MaterialColors.getColor(b.steps, M.attr.colorOnSurface)
-
-        b.steps.removeAllViews()
-        steps.forEachIndexed { i, (_, label) ->
-            val (mark, color) = when {
-                i < currentIdx -> "✓" to cDone
-                i == currentIdx -> when (t.status) {
-                    Status.RUNNING -> "●" to cNow
-                    Status.PAUSED -> "❚❚" to cIdle
-                    Status.ERROR -> "✕" to cErr
-                    Status.CANCELED -> "✕" to cIdle
-                    else -> "○" to cIdle
+        val label = MaterialColors.getColor(container, M.attr.colorOnSurfaceVariant)
+        rows.chunked(2).forEach { pair ->
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { i, (k, v) ->
+                val tile = com.google.android.material.card.MaterialCardView(ctx).apply {
+                    radius = dp(20).toFloat()
+                    cardElevation = 0f
+                    strokeWidth = 0
+                    setCardBackgroundColor(MaterialColors.getColor(this, M.attr.colorSurfaceContainerHigh))
                 }
-                else -> "○" to cIdle
+                val inner = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                }
+                inner.addView(TextView(ctx).apply { text = k; setTextColor(label); textSize = 12f })
+                inner.addView(TextView(ctx).apply {
+                    text = v; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                tile.addView(inner)
+                row.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i == 0 && pair.size == 2) marginEnd = dp(8)
+                })
             }
-            val extra = if (i == currentIdx && t.status == Status.RUNNING && (stageKey == Stage.VIDEO || stageKey == Stage.AUDIO))
-                "  %.0f%%".format(t.partProgress) else ""
-            b.steps.addView(TextView(ctx).apply {
-                text = "$mark   $label$extra"
-                setTextColor(color)
-                textSize = 14f
-                setPadding(0, dp(4), 0, dp(4))
-                if (i == currentIdx && t.status == Status.RUNNING) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            if (pair.size == 1) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(8) })
+            container.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(8)
             })
         }
     }

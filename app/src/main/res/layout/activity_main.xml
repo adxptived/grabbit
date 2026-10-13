@@ -33,7 +33,7 @@
             android:animateLayoutChanges="true"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:paddingBottom="96dp">
+            android:paddingBottom="120dp">
 
             <!-- Панель общего статуса загрузок -->
             <com.google.android.material.card.MaterialCardView
@@ -46,7 +46,7 @@
                 android:focusable="true"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                app:cardCornerRadius="16dp">
+                app:cardCornerRadius="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -135,7 +135,7 @@
                 android:layout_marginTop="8dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorErrorContainer"
-                app:cardCornerRadius="16dp">
+                app:cardCornerRadius="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -171,7 +171,7 @@
                 android:layout_marginTop="8dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorSecondaryContainer"
-                app:cardCornerRadius="16dp">
+                app:cardCornerRadius="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -192,7 +192,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="📋 Найдена ссылка"
+                            android:text="Найдена ссылка"
                             android:textAppearance="?attr/textAppearanceTitleSmall"
                             android:textColor="?attr/colorOnSecondaryContainer" />
 
@@ -226,7 +226,7 @@
             <!-- Ввод ссылки -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/urlLayout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/App.TextInput"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -282,7 +282,7 @@
                 android:layout_marginTop="12dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorErrorContainer"
-                app:cardCornerRadius="16dp">
+                app:cardCornerRadius="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -342,17 +342,18 @@
             <!-- Приветствие: как пользоваться -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/welcomeCard"
-                style="@style/Widget.Material3.CardView.Outlined"
+                style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                app:cardCornerRadius="20dp">
+                app:cardCornerRadius="28dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/bg_hero"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -377,7 +378,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Что скачаем?"
-                                android:textAppearance="?attr/textAppearanceTitleLarge"
+                                android:textAppearance="?attr/textAppearanceHeadlineMedium"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -394,7 +395,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:lineSpacingExtra="6dp"
-                        android:text="1️⃣  Скопируйте ссылку на видео\n2️⃣  Нажмите 📋 в поле выше — или «Поделиться → Grabbit» в приложении\n3️⃣  Выберите качество и нажмите «Скачать»\n🔎  Можно просто написать название — найдём на YouTube"
+                        android:text="1. Скопируйте ссылку на видео
+2. Нажмите кнопку вставки в поле выше или «Поделиться → Grabbit» в приложении сайта
+3. Выберите качество и нажмите «Скачать»
+
+Можно просто написать название — найдём на YouTube"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                     <TextView
@@ -421,7 +426,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:visibility="gone"
-                app:cardCornerRadius="16dp">
+                app:cardCornerRadius="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -506,7 +511,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginEnd="8dp"
-                                    android:text="✂ Только фрагмент" />
+                                    android:text="Только фрагмент" />
 
                                 <com.google.android.material.chip.Chip
                                     android:id="@+id/openChip"
@@ -528,7 +533,7 @@
 
                             <com.google.android.material.textfield.TextInputLayout
                                 android:id="@+id/clipStartLayout"
-                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
+                                style="@style/App.TextInput.Dense"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginEnd="8dp"
@@ -546,7 +551,7 @@
 
                             <com.google.android.material.textfield.TextInputLayout
                                 android:id="@+id/clipEndLayout"
-                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
+                                style="@style/App.TextInput.Dense"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
@@ -574,7 +579,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="🏆 Лучшее" />
+                                android:text="Лучшее" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/quickEco"
@@ -582,7 +587,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="📱 Экономно" />
+                                android:text="Экономно" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/quickAudio"
@@ -590,7 +595,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="🎵 Звук" />
+                                android:text="Звук" />
                         </com.google.android.material.button.MaterialButtonToggleGroup>
 
                         <TextView
@@ -665,8 +670,8 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/downloadBtn"
                             android:layout_width="match_parent"
-                            android:layout_height="60dp"
-                            android:layout_marginTop="14dp"
+                            android:layout_height="64dp"
+                            android:layout_marginTop="16dp"
                             android:text="Скачать"
                             android:textSize="17sp"
                             app:icon="@drawable/ic_download"
@@ -707,7 +712,7 @@
         android:id="@+id/downloadsPane"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="80dp"
+        android:layout_marginBottom="96dp"
         android:orientation="vertical"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
@@ -804,11 +809,31 @@
                 android:paddingBottom="16dp" />
     </LinearLayout>
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNav"
+    <!-- Плавающее меню-«пилюля» -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/navCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav" />
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="14dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="6dp">
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:background="@android:color/transparent"
+            app:elevation="0dp"
+            app:itemActiveIndicatorStyle="@style/App.NavIndicator"
+            app:itemIconTint="@color/nav_item"
+            app:itemTextColor="@color/nav_label"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/bottom_nav"
+            app:paddingBottomSystemWindowInsets="false"
+            app:paddingTopSystemWindowInsets="false" />
+    </com.google.android.material.card.MaterialCardView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

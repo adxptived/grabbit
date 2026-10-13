@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Светлая тема: светло-серый фон, белые карточки, фиолетовый акцент -->
+<resources>
+    <color name="c_bg">#F3F2F7</color>
+    <color name="c_surface">#F3F2F7</color>
+    <color name="c_card">#FFFFFF</color>
+    <color name="c_card_high">#FFFFFF</color>
+    <color name="c_surface_variant">#E9E6F2</color>
+    <color name="c_primary">#6D4AFF</color>
+    <color name="c_on_primary">#FFFFFF</color>
+    <color name="c_primary_container">#E6DEFF</color>
+    <color name="c_on_primary_container">#22005D</color>
+    <color name="c_secondary_container">#ECE7FB</color>
+    <color name="c_on_secondary_container">#2B1B5A</color>
+    <color name="c_on_surface">#17161C</color>
+    <color name="c_on_surface_variant">#625E70</color>
+    <color name="c_outline">#CBC6D6</color>
+    <color name="c_outline_variant">#E2DEEA</color>
+    <color name="hero_start">#D9CCFF</color>
+    <color name="hero_end">#FFFFFF</color>
+</resources>

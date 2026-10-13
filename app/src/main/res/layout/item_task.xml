@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="@style/Widget.Material3.CardView.Outlined"
+    style="@style/App.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="8dp"
-    app:cardCornerRadius="14dp">
+    app:cardCornerRadius="22dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,13 +23,14 @@
                 android:layout_width="104dp"
                 android:layout_height="58dp">
 
-                <ImageView
+                <com.google.android.material.imageview.ShapeableImageView
                     android:id="@+id/thumb"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="@drawable/thumb_placeholder"
                     android:contentDescription="Превью"
-                    android:scaleType="centerCrop" />
+                    android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/Shape.App.12" />
 
                 <TextView
                     android:id="@+id/stateBadge"
