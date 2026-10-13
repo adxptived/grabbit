@@ -52,6 +52,11 @@
         <item name="textInputStyle">@style/App.TextInput</item>
         <item name="toolbarStyle">@style/App.Toolbar</item>
         <item name="bottomSheetDialogTheme">@style/App.BottomSheetDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.App.Dialog</item>
+        <item name="android:alertDialogTheme">@style/ThemeOverlay.App.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialDialog</item>
+        <item name="popupMenuStyle">@style/App.PopupMenu</item>
+        <item name="android:popupMenuStyle">@style/App.PopupMenu</item>
         <item name="preferenceTheme">@style/App.PreferenceTheme</item>
     </style>
 
@@ -270,6 +275,36 @@
         <item name="android:stateListAnimator">@null</item>
     </style>
     <style name="Shape.App.18" parent="ShapeAppearance.Material3.Corner.Medium"><item name="cornerSize">18dp</item></style>
+
+    <!-- Все окна в стиле приложения -->
+    <style name="ThemeOverlay.App.Dialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="colorPrimary">@color/c_primary</item>
+        <item name="colorAccent">@color/c_primary</item>
+        <item name="colorControlActivated">@color/c_primary</item>
+        <item name="android:textColorPrimary">@color/c_on_surface</item>
+        <item name="android:textColorAlertDialogListItem">@color/c_on_surface</item>
+        <item name="buttonBarPositiveButtonStyle">@style/App.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/App.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/App.DialogButton</item>
+    </style>
+    <style name="App.DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/c_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="ThemeOverlay.App.MaterialDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/dialog_bg</item>
+        <item name="colorSurfaceContainerHigh">@color/dialog_bg</item>
+        <item name="colorPrimary">@color/c_primary</item>
+        <item name="shapeAppearanceOverlay">@style/Shape.App.28</item>
+        <item name="buttonBarPositiveButtonStyle">@style/App.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/App.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/App.DialogButton</item>
+    </style>
+    <style name="App.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
 
     <style name="SectionTitle">
         <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>

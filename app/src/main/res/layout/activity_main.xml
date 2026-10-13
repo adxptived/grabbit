@@ -598,7 +598,7 @@
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:text="Лучшее"
-                                android:textColor="@color/nav_fg"
+                                android:textColor="@color/seg_fg"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
                             <TextView
@@ -613,7 +613,7 @@
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:text="Экономно"
-                                android:textColor="@color/nav_fg"
+                                android:textColor="@color/seg_fg"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
                             <TextView
@@ -626,7 +626,7 @@
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:text="Звук"
-                                android:textColor="@color/nav_fg"
+                                android:textColor="@color/seg_fg"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
