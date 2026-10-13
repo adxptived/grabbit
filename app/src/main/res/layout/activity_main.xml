@@ -9,7 +9,7 @@
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?android:attr/colorBackground"
+        android:background="@android:color/transparent"
         app:elevation="0dp"
         app:liftOnScroll="false">
 
@@ -93,7 +93,7 @@
             <!-- Предупреждение: устаревший yt-dlp -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/engineBanner"
-                style="@style/Widget.Material3.CardView.Filled"
+                style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -129,12 +129,12 @@
             <!-- Найдена ссылка в буфере -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/clipCard"
-                style="@style/Widget.Material3.CardView.Filled"
+                style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSecondaryContainer"
+                app:cardBackgroundColor="@color/glass_fill_strong"
                 app:cardCornerRadius="24dp">
 
                 <LinearLayout
@@ -240,7 +240,7 @@
             <!-- Ошибка с действиями -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/errorCard"
-                style="@style/Widget.Material3.CardView.Filled"
+                style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -381,7 +381,7 @@
             <!-- Карточка видео -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/infoCard"
-                style="@style/Widget.Material3.CardView.Filled"
+                style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -682,14 +682,14 @@
             <!-- Панель общего статуса загрузок -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/statusPanel"
-                style="@style/Widget.Material3.CardView.Filled"
+                style="@style/App.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:clickable="true"
                 android:focusable="true"
                 android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                app:cardBackgroundColor="@color/glass_fill"
                 app:cardCornerRadius="28dp">
 
                 <LinearLayout
@@ -917,9 +917,9 @@
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorPrimaryContainer"
+        app:cardBackgroundColor="@color/glass_fill_strong"
         app:cardCornerRadius="20dp"
-        app:cardElevation="4dp">
+        app:cardElevation="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -955,7 +955,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -965,7 +965,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -974,7 +974,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="18sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -999,9 +999,9 @@
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="14dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardBackgroundColor="@color/glass_fill_strong"
         app:cardCornerRadius="24dp"
-        app:cardElevation="6dp">
+        app:cardElevation="0dp">
 
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomNav"

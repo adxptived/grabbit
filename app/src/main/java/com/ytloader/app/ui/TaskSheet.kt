@@ -174,8 +174,9 @@ class TaskSheet : BottomSheetDialogFragment() {
                 val tile = com.google.android.material.card.MaterialCardView(ctx).apply {
                     radius = dp(20).toFloat()
                     cardElevation = 0f
-                    strokeWidth = 0
-                    setCardBackgroundColor(MaterialColors.getColor(this, M.attr.colorSurfaceContainerHigh))
+                    strokeWidth = dp(1)
+                    strokeColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.glass_stroke)
+                    setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.glass_fill_strong))
                 }
                 val inner = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
