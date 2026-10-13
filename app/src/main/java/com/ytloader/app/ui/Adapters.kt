@@ -154,7 +154,9 @@ class TasksAdapter(
         b.actionBtn.setOnClickListener { onPrimary(t) }
 
         val cancelable = t.isActive || t.status == Status.PAUSED
-        b.secondBtn.setIconResource(if (cancelable) R.drawable.ic_close else R.drawable.ic_more)
+        // у завершённых — только главная кнопка; остальное по долгому нажатию
+        b.secondBtn.visibility = if (cancelable) View.VISIBLE else View.GONE
+        b.secondBtn.setIconResource(R.drawable.ic_close)
         b.secondBtn.contentDescription = if (cancelable) "Отменить" else "Ещё"
         b.secondBtn.setOnClickListener { v -> onSecondary(t, v) }
 
