@@ -172,7 +172,8 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/clipCardOpen"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/App.Button"
+                        android:minHeight="44dp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Открыть" />

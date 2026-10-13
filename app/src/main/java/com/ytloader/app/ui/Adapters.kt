@@ -79,7 +79,7 @@ class TasksAdapter(
         val t = getItem(position)
         val b = h.b
         b.title.text = t.title
-        b.quality.text = "${t.platform} · ${t.quality}"
+        b.quality.text = "${t.platform} · ${t.quality.replace(" ✂", " · фрагмент")}"
         if (b.thumb.tag != t.thumbnail) {
             b.thumb.tag = t.thumbnail
             b.thumb.load(t.thumbnail) { crossfade(true) }
@@ -97,7 +97,7 @@ class TasksAdapter(
             }
             Status.QUEUED -> "Очередь"
             Status.PAUSED -> "Пауза"
-            Status.DONE -> Formats.bytes(t.fileSize)
+            Status.DONE -> (t.savedPath?.substringAfterLast('.')?.uppercase()?.takeIf { it.length in 2..4 } ?: "Готово")
             Status.ERROR -> "Ошибка"
             Status.CANCELED -> "Отменено"
         }
@@ -117,10 +117,8 @@ class TasksAdapter(
             }
             Status.QUEUED -> "Ждёт своей очереди" to ""
             Status.PAUSED -> t.message.ifEmpty { "Пауза" } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
-            Status.DONE -> "Готово" to listOfNotNull(
-                t.savedPath?.substringBeforeLast('/')?.substringAfterLast('/'),
-                if (t.finishedAt > 0 && t.startedAt > 0) "за " + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else null,
-            ).joinToString(" · ")
+            Status.DONE -> listOfNotNull("Готово", t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · ") to
+                (if (t.finishedAt > 0 && t.startedAt > 0) "за " + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else "")
             Status.ERROR -> t.message to ""
             Status.CANCELED -> "Отменено" to ""
         }
