@@ -68,13 +68,8 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        b.toolbar.setOnMenuItemClickListener {
-            when (it.itemId) {
-                R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
-                R.id.action_logs -> startActivity(Intent(this, LogsActivity::class.java))
-            }
-            true
-        }
+        b.logsBtn.setOnClickListener { startActivity(Intent(this, LogsActivity::class.java)) }
+        b.settingsBtn.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
 
         b.urlInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_GO) { fetch(); true } else false
@@ -143,10 +138,11 @@ class MainActivity : AppCompatActivity() {
                 launch {
                     Engine.state.collect { s ->
                         val app = "v${BuildConfig.VERSION_NAME}"
-                        b.toolbar.subtitle = when (s) {
+                        b.headerSubtitle.text = when (s) {
                             is Engine.State.Loading -> "$app · запуск движка…"
                             is Engine.State.Updating -> "$app · обновление yt-dlp…"
                             is Engine.State.Ready -> if (s.version.isNotEmpty()) "$app · yt-dlp ${s.version}" else app
+
                             is Engine.State.Failed -> "$app · ошибка движка — см. логи"
                         }
                         renderEngineBanner(s)
@@ -712,7 +708,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupFriendlyUi() {
         // сайты: открыть, скопировать ссылку и вернуться
         SITES.forEach { (name, url) ->
-            b.siteChips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            b.siteChips.addView(Chip(android.view.ContextThemeWrapper(this, R.style.App_SiteChip), null, 0).apply {
                 text = name
                 setEnsureMinTouchTargetSize(false)
                 setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
