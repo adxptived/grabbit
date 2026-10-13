@@ -49,6 +49,10 @@
         <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
         app:key="retries" app:title="Повторов при ошибке сети" app:defaultValue="10"
         app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+        app:key="force_ipv4" app:title="Только IPv4" app:defaultValue="false"
+        app:summary="Включите, если загрузка долго «подключается»: у некоторых операторов и VPN медленный IPv6"
+        app:iconSpaceReserved="false" />
     </PreferenceScreen>
 
     <PreferenceScreen app:key="tab_file" app:title="Файл" app:iconSpaceReserved="false">

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="brand">#E53935</color>
     <color name="brand_dark">#FF6E6A</color>
     <color name="badge_bg">#CC000000</color>
@@ -32,6 +32,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/light_status</item>
+        <!-- targetSdk 35 включает edge-to-edge принудительно; разметка рассчитана на прежнее поведение -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
 
         <!-- Скругления как в примере: крупные мягкие углы -->
         <item name="shapeAppearanceCornerSmall">@style/Shape.App.12</item>

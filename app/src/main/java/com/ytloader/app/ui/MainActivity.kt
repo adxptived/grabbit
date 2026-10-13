@@ -13,14 +13,13 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.appcompat.widget.PopupMenu
 import coil.load
 import com.google.android.material.chip.Chip
@@ -43,7 +42,6 @@ import com.ytloader.app.R
 import com.ytloader.app.Status
 import com.ytloader.app.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,9 +55,8 @@ class MainActivity : AppCompatActivity() {
     private var info: MediaInfo? = null
     private var options: List<QualityOption> = emptyList()
     private var entriesAdapter: EntriesAdapter? = null
-    private var fetchJob: Job? = null
     private lateinit var tasksAdapter: TasksAdapter
-    private var autoEnqueue = false
+    private val vm: MainViewModel by viewModels()
 
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -145,6 +142,7 @@ class MainActivity : AppCompatActivity() {
                         announceFinished(list)
                     }
                 }
+                launch { vm.screen.collect(::render) }
                 launch {
                     Engine.state.collect { s ->
                         val app = "v${BuildConfig.VERSION_NAME}"
@@ -156,6 +154,7 @@ class MainActivity : AppCompatActivity() {
                             is Engine.State.Failed -> "$app · ошибка движка — см. логи"
                         }
                         renderEngineBanner(s)
+                        if (s is Engine.State.Ready && vm.screen.value is MainViewModel.Screen.Loading) showStatus(null)
                     }
                 }
             }
@@ -180,8 +179,7 @@ class MainActivity : AppCompatActivity() {
         val url = extractUrl(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()) ?: return
         b.urlInput.setText(url)
         intent.action = null
-        autoEnqueue = Prefs.quickShare
-        fetch()
+        fetch(autoEnqueue = Prefs.quickShare)
     }
 
     private fun extractUrl(text: String): String? = Regex("https?://\\S+").find(text)?.value?.trimEnd(')', ']', '.', ',')
@@ -200,7 +198,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Получение информации ----------
 
-    private fun fetch() {
+    private fun fetch(autoEnqueue: Boolean = false) {
         val text = b.urlInput.text?.toString()?.trim().orEmpty()
         val url = extractUrl(text)
         if (url == null) {
@@ -209,54 +207,76 @@ class MainActivity : AppCompatActivity() {
         }
         b.urlLayout.error = null
         hideKeyboard()
-        fetchJob?.cancel()
-        b.searchSection.visibility = View.GONE
-        hideError()
-        b.welcomeCard.visibility = View.GONE
-        b.clipCard.visibility = View.GONE
+        vm.fetch(url, autoEnqueue)
+    }
 
-        // 1) кэш — мгновенно
-        InfoFetcher.cached(url)?.let { showInfo(it); showStatus(null); maybeAutoEnqueue(); return }
+    private fun search(query: String) {
+        b.urlLayout.error = null
+        hideKeyboard()
+        vm.search(query)
+    }
 
-        // 2) мгновенное превью для YouTube, пока yt-dlp получает форматы
-        val ytId = InfoFetcher.youtubeId(url)
-        if (ytId != null) {
-            showPreview("https://i.ytimg.com/vi/$ytId/hqdefault.jpg", "Загружаю…", null, "YouTube")
-            lifecycleScope.launch {
-                val p = withContext(Dispatchers.IO) { InfoFetcher.quickPreview(url) }
-                if (p != null && info == null) {
-                    b.titleText.text = p.first
-                    b.metaText.text = p.second.orEmpty()
-                }
+    /** Экран по состоянию ViewModel. */
+    private fun render(s: MainViewModel.Screen) {
+        val busy = s is MainViewModel.Screen.Loading || s is MainViewModel.Screen.Searching
+        b.fetchBtn.isEnabled = !busy
+        if (s !is MainViewModel.Screen.Failed) hideError()
+        if (s !is MainViewModel.Screen.Results) b.searchSection.visibility = View.GONE
+        if (s !is MainViewModel.Screen.Loaded) b.formatsProgress.visibility = View.GONE
+        when (s) {
+            is MainViewModel.Screen.Idle -> {
+                info = null
+                b.infoCard.visibility = View.GONE
+                b.fetchProgress.visibility = View.GONE
+                showStatus(null)
             }
-        } else {
-            b.infoCard.visibility = View.GONE
-        }
-        b.fetchProgress.visibility = if (ytId == null) View.VISIBLE else View.GONE
-        b.fetchBtn.isEnabled = false
-        showStatus(if (Engine.state.value is Engine.State.Ready) null else "Жду запуска движка…")
-        val started = System.currentTimeMillis()
-
-        fetchJob = lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    Engine.awaitReady()
-                    InfoFetcher.fetch(url)
-                }
-            }
-            b.fetchProgress.visibility = View.GONE
-            b.formatsProgress.visibility = View.GONE
-            b.fetchBtn.isEnabled = true
-            result.onSuccess {
-                showInfo(it); showStatus(null)
-                AppLog.d("UI", "Карточка видео за ${System.currentTimeMillis() - started} мс")
-                maybeAutoEnqueue()
-            }.onFailure {
-                    if (it is kotlinx.coroutines.CancellationException) return@onFailure
-                    AppLog.e("Info", "Не удалось получить информацию: $url", it)
+            is MainViewModel.Screen.Loading -> {
+                b.welcomeCard.visibility = View.GONE
+                b.clipCard.visibility = View.GONE
+                if (s.ytId != null) {
+                    showPreview("https://i.ytimg.com/vi/${s.ytId}/hqdefault.jpg", s.title ?: "Загружаю…", s.author, "YouTube")
+                } else {
+                    info = null
                     b.infoCard.visibility = View.GONE
-                    showError(it.message ?: it.toString())
                 }
+                b.fetchProgress.visibility = if (s.ytId == null) View.VISIBLE else View.GONE
+                showStatus(if (Engine.state.value is Engine.State.Ready) null else "Жду запуска движка…")
+            }
+            is MainViewModel.Screen.Loaded -> {
+                b.fetchProgress.visibility = View.GONE
+                showStatus(null)
+                if (info !== s.info) showInfo(s.info)
+                if (vm.consumeAutoEnqueue() && s.info.isPlaylist == false) enqueue()
+            }
+            is MainViewModel.Screen.Searching -> {
+                info = null
+                b.welcomeCard.visibility = View.GONE
+                b.infoCard.visibility = View.GONE
+                b.fetchProgress.visibility = View.VISIBLE
+                showStatus("Ищу на YouTube: «${s.query}»…")
+            }
+            is MainViewModel.Screen.Results -> {
+                b.fetchProgress.visibility = View.GONE
+                showStatus(null)
+                b.searchTitle.text = "Результаты: «${s.query}»"
+                b.searchSection.reveal()
+                b.welcomeCard.visibility = View.GONE
+                b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
+                b.searchList.adapter = SearchAdapter(s.list) { e ->
+                    b.urlInput.setText(e.url)
+                    fetch()
+                    b.scroll.smoothScrollTo(0, 0)
+                }
+            }
+            is MainViewModel.Screen.NothingFound -> {
+                b.fetchProgress.visibility = View.GONE
+                showStatus("Ничего не найдено — попробуйте другие слова")
+            }
+            is MainViewModel.Screen.Failed -> {
+                b.fetchProgress.visibility = View.GONE
+                b.infoCard.visibility = View.GONE
+                showError(s.raw)
+            }
         }
     }
 
@@ -275,52 +295,6 @@ class MainActivity : AppCompatActivity() {
         b.entriesSection.visibility = View.GONE
         b.downloadBtn.isEnabled = false
         b.downloadBtn.text = "Подождите…"
-    }
-
-    private fun maybeAutoEnqueue() {
-        if (!autoEnqueue) return
-        autoEnqueue = false
-        if (info?.isPlaylist == false) enqueue()
-    }
-
-    // ---------- Поиск по YouTube ----------
-
-    private fun search(query: String) {
-        hideError()
-        b.welcomeCard.visibility = View.GONE
-        b.urlLayout.error = null
-        hideKeyboard()
-        fetchJob?.cancel()
-        info = null
-        b.infoCard.visibility = View.GONE
-        b.searchSection.visibility = View.GONE
-        b.fetchProgress.visibility = View.VISIBLE
-        b.fetchBtn.isEnabled = false
-        showStatus("Ищу на YouTube: «$query»…")
-        fetchJob = lifecycleScope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching { Engine.awaitReady(); InfoFetcher.search(query) }
-            }
-            b.fetchProgress.visibility = View.GONE
-            b.fetchBtn.isEnabled = true
-            r.onSuccess { list ->
-                if (list.isEmpty()) { showStatus("Ничего не найдено — попробуйте другие слова"); refreshWelcome(); return@onSuccess }
-                showStatus(null)
-                b.searchTitle.text = "Результаты: «$query»"
-                b.searchSection.reveal()
-                b.welcomeCard.visibility = View.GONE
-                b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this@MainActivity, R.anim.list_rise)
-                b.searchList.adapter = SearchAdapter(list) { e ->
-                    b.urlInput.setText(e.url)
-                    fetch()
-                    b.scroll.smoothScrollTo(0, 0)
-                }
-            }.onFailure {
-                if (it is kotlinx.coroutines.CancellationException) return@onFailure
-                AppLog.e("Info", "Ошибка поиска «$query»", it)
-                showError(it.message ?: it.toString())
-            }
-        }
     }
 
     private fun showInfo(i: MediaInfo) {
@@ -620,6 +594,8 @@ class MainActivity : AppCompatActivity() {
         lastOfferedClip = url
         b.clipCardUrl.text = url
         b.clipCard.reveal()
+        // скорее всего, ссылку сейчас откроют — начинаем получать информацию заранее
+        vm.prefetch(url)
         b.clipCardOpen.setOnClickListener {
             b.clipCard.visibility = View.GONE
             b.urlInput.setText(url)
@@ -685,25 +661,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Свайп по загрузке — убрать из списка (с возможностью вернуть). */
-    private fun attachSwipe() {
-        val cb = object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
-            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, t: RecyclerView.ViewHolder) = false
-            override fun getSwipeDirs(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int {
-                val t = tasksAdapter.currentList.getOrNull(vh.bindingAdapterPosition) ?: return 0
-                return if (t.isFinished) super.getSwipeDirs(rv, vh) else 0
-            }
-            override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {
-                val t = tasksAdapter.currentList.getOrNull(vh.bindingAdapterPosition) ?: return
-                DownloadRepo.remove(t.id)
-                snackbar("Убрано: ${t.title.take(30)}", Snackbar.LENGTH_LONG)
-                    .setAction("Вернуть") { DownloadRepo.restore(t) }
-                    .show()
-            }
-        }
-        ItemTouchHelper(cb).attachToRecyclerView(b.tasksList)
-    }
-
     // ---------- Дружелюбный интерфейс (2.7) ----------
 
     private val SITES = listOf(
@@ -729,7 +686,11 @@ class MainActivity : AppCompatActivity() {
         b.urlInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
-            override fun afterTextChanged(e: android.text.Editable?) = updateEndIcon()
+            override fun afterTextChanged(e: android.text.Editable?) {
+                updateEndIcon()
+                // ссылку вставили в поле — получаем информацию, пока пользователь тянется к кнопке
+                extractUrl(e?.toString().orEmpty())?.let { vm.prefetch(it, delayMs = 400) }
+            }
         })
         updateEndIcon()
 
@@ -768,14 +729,7 @@ class MainActivity : AppCompatActivity() {
             else {
                 b.urlInput.setText("")
                 b.urlLayout.error = null
-                fetchJob?.cancel()
-                info = null
-                b.infoCard.visibility = View.GONE
-                b.searchSection.visibility = View.GONE
-                b.fetchProgress.visibility = View.GONE
-                b.fetchBtn.isEnabled = true
-                hideError(); showStatus(null)
-                refreshWelcome()
+                vm.clear()
             }
         }
     }
@@ -801,8 +755,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshWelcome() {
-        val nothing = b.infoCard.visibility != View.VISIBLE && b.searchSection.visibility != View.VISIBLE &&
-            b.errorCard.visibility != View.VISIBLE && b.fetchProgress.visibility != View.VISIBLE
         b.welcomeCard.visibility = View.GONE
     }
 

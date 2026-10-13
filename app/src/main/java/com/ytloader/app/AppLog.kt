@@ -4,22 +4,37 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
+import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
-/** Простой файловый лог: filesDir/logs/app.log, ротация при ~1.5 МБ. */
+/**
+ * Файловый лог: filesDir/logs/app.log + предыдущая часть app.log.1.
+ * Запись идёт в отдельном потоке — вызовы с главного потока не ждут диска.
+ * При ~1.5 МБ файл не переписывается, а просто переименовывается в app.log.1.
+ */
 object AppLog {
     private const val MAX_SIZE = 1_500_000L
+    private var dir: File? = null
     private var file: File? = null
+    private var writer: Writer? = null
+    private var written = 0L
     private val fmt = SimpleDateFormat("dd.MM HH:mm:ss.SSS", Locale.US)
 
-    fun init(ctx: Context) {
-        val dir = File(ctx.filesDir, "logs").apply { mkdirs() }
-        file = File(dir, "app.log")
+    private val queue = LinkedBlockingQueue<Runnable>()
+    private val io = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, queue) { r ->
+        Thread(r, "AppLog").apply { isDaemon = true }
     }
 
-    fun logFile(): File? = file
+    fun init(ctx: Context) {
+        val d = File(ctx.filesDir, "logs").apply { mkdirs() }
+        dir = d
+        file = File(d, "app.log")
+    }
 
     fun d(tag: String, msg: String) {
         if (Prefs.verboseLogs) write('D', tag, msg)
@@ -30,32 +45,79 @@ object AppLog {
     fun e(tag: String, msg: String, t: Throwable? = null) =
         write('E', tag, if (t == null) msg else msg + "\n" + Log.getStackTraceString(t))
 
-    @Synchronized
     private fun write(level: Char, tag: String, msg: String) {
         val priority = when (level) {
             'E' -> Log.ERROR; 'W' -> Log.WARN; 'D' -> Log.DEBUG; else -> Log.INFO
         }
         Log.println(priority, "Grabbit/$tag", msg)
+        // время берём сейчас, а не в момент записи на диск
+        val line = "${synchronized(fmt) { fmt.format(Date()) }} $level/$tag: $msg\n"
+        runCatching { io.execute { append(line) } }
+    }
+
+    /** Только из потока [io]. */
+    private fun append(line: String) {
         val f = file ?: return
         try {
-            f.appendText("${fmt.format(Date())} $level/$tag: $msg\n")
-            if (f.length() > MAX_SIZE) rotate(f)
+            val w = writer ?: run {
+                written = if (f.exists()) f.length() else 0L
+                java.io.FileOutputStream(f, true).bufferedWriter(Charsets.UTF_8, 8192)
+            }.also { writer = it }
+            w.write(line)
+            written += line.length
+            if (written > MAX_SIZE) rotate(f)
+            // очередь опустела — сбрасываем на диск; при потоке строк пишем пакетами
+            else if (queue.isEmpty()) w.flush()
         } catch (_: Exception) {
+            runCatching { writer?.close() }
+            writer = null
         }
     }
 
     private fun rotate(f: File) {
-        val keep = tail(f, MAX_SIZE / 2)
-        f.writeText("— лог укорочен —\n$keep")
+        runCatching { writer?.close() }
+        writer = null
+        val old = File(f.parentFile, "app.log.1")
+        old.delete()
+        f.renameTo(old)
+        written = 0
     }
 
-    /** Последние [maxBytes] байт лога. */
-    @Synchronized
-    fun read(maxBytes: Long = 400_000): String {
-        val f = file ?: return ""
-        if (!f.exists()) return ""
-        return tail(f, maxBytes)
+    private fun flushNow() {
+        runCatching { writer?.flush() }
     }
+
+    /** Дождаться записи всего, что уже в очереди (например, перед падением). */
+    fun flush(timeoutMs: Long = 1000) {
+        runCatching { io.submit { flushNow() }.get(timeoutMs, TimeUnit.MILLISECONDS) }
+    }
+
+    /** Последние [maxBytes] байт лога (вместе с предыдущей частью). Не вызывать с главного потока. */
+    fun read(maxBytes: Long = 400_000): String = runCatching {
+        io.submit<String> {
+            flushNow()
+            val f = file ?: return@submit ""
+            val cur = if (f.exists()) tail(f, maxBytes) else ""
+            val rest = maxBytes - cur.length
+            val old = File(f.parentFile, "app.log.1")
+            val prev = if (rest > 1000 && old.exists()) tail(old, rest) else ""
+            prev + cur
+        }.get(10, TimeUnit.SECONDS)
+    }.getOrDefault("")
+
+    /** Файл со всем логом для отправки («Поделиться»). Не вызывать с главного потока. */
+    fun export(): File? = runCatching {
+        io.submit<File?> {
+            flushNow()
+            val d = dir ?: return@submit null
+            val out = File(d, "grabbit-log.txt")
+            out.outputStream().use { o ->
+                File(d, "app.log.1").takeIf { it.exists() }?.inputStream()?.use { it.copyTo(o) }
+                file?.takeIf { it.exists() }?.inputStream()?.use { it.copyTo(o) }
+            }
+            out
+        }.get(10, TimeUnit.SECONDS)
+    }.getOrNull()
 
     private fun tail(f: File, maxBytes: Long): String {
         RandomAccessFile(f, "r").use { raf ->
@@ -69,8 +131,15 @@ object AppLog {
         }
     }
 
-    @Synchronized
     fun clear() {
-        file?.writeText("")
+        runCatching {
+            io.submit {
+                runCatching { writer?.close() }
+                writer = null
+                written = 0
+                file?.writeText("")
+                dir?.let { File(it, "app.log.1").delete() }
+            }.get(5, TimeUnit.SECONDS)
+        }
     }
 }

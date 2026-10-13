@@ -17,6 +17,8 @@
 Обновления ставятся поверх старой версии.
 
 ## Сборка
-Каждый push собирается в GitHub Actions и публикуется в Releases со списком изменений из [CHANGELOG.md](CHANGELOG.md).
+Каждый push собирается и тестируется в GitHub Actions. Релиз в Releases публикуется из `main`, когда в `app/build.gradle.kts` поднята `versionName`, со списком изменений из [CHANGELOG.md](CHANGELOG.md).
+
+Локально: `./gradlew :app:testDebugUnitTest :app:assembleRelease`.
 
 Сайты с DRM-защитой не поддерживаются. Скачивайте только то, на что у вас есть права.
