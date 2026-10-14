@@ -179,6 +179,8 @@ class DownloadService : Service() {
                     message = "Готово", fileSize = size, finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                     speed = "", speedBps = 0, eta = 0,
+                    // добавлено списком ссылок — название узнаём только из готового файла
+                    title = if (it.title == it.url) titleFromFile(file) else it.title,
                 )
             }
             dir.deleteRecursively()
@@ -334,7 +336,9 @@ class DownloadService : Service() {
         addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
-        addOption("-o", dir.absolutePath + "/%(title).120B [%(id)s].%(ext)s")
+        addOption("-o", dir.absolutePath + "/" + Prefs.nameTemplate)
+        // имена без символов, которые не любят SD-карты и Windows (: ? * " < > |)
+        addOption("--windows-filenames")
         addOption("--no-playlist")
         addOption("--no-mtime")
         addOption("--continue")
@@ -580,6 +584,10 @@ class DownloadService : Service() {
         private const val UI_INTERVAL = 350L
         private const val MIN_FREE = 200L * 1024 * 1024
 
+        /** «Песня [dQw4w9WgXcQ].mp4» → «Песня» */
+        fun titleFromFile(f: File): String =
+            f.nameWithoutExtension.replace(Regex("\\s*\\[[\\w-]{6,}]$"), "").trim().ifEmpty { f.nameWithoutExtension }
+
         /** Промежуточный поток перед склейкой: «… [id].f137.mp4» */
         private val INTERMEDIATE_RE = Regex("\\.f\\d+[\\w-]*\\.\\w+$")
 
@@ -677,11 +685,11 @@ class DownloadService : Service() {
             val r = raw.lowercase()
             return when {
                 "sign in to confirm" in r || "not a bot" in r ->
-                    "YouTube просит вход. Загрузите cookies в настройках или обновите движок"
+                    "YouTube просит вход: Настройки → Аккаунт → «Войти в YouTube»"
                 "private video" in r -> "Видео приватное"
-                "subscriber" in r && "only" in r -> "Только для подписчиков — нужны cookies аккаунта"
+                "subscriber" in r && "only" in r -> "Только для подписчиков — войдите в аккаунт: Настройки → Аккаунт"
                 "members-only" in r || "join this channel" in r -> "Только для спонсоров канала"
-                "age" in r && ("restricted" in r || "confirm your age" in r) -> "Ограничение по возрасту — нужны cookies"
+                "age" in r && ("restricted" in r || "confirm your age" in r) -> "Ограничение по возрасту — войдите в YouTube: Настройки → Аккаунт"
                 "aria2c exited" in r -> "Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»"
                 "drm" in r -> "Видео защищено DRM, скачать нельзя"
                 "unsupported url" in r -> "Сайт не поддерживается"

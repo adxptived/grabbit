@@ -20,10 +20,11 @@ android {
     // Постоянный ключ подписи — чтобы новые версии ставились поверх старых
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("keystore/ytloader.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "ytloader-sign"
+            // в CI ключ берётся из секрета KEYSTORE_BASE64 (см. build.yml), локально — из keystore/
+            storeFile = System.getenv("KEYSTORE_FILE")?.ifEmpty { null }?.let { file(it) } ?: rootProject.file("keystore/ytloader.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")?.ifEmpty { null } ?: "ytloader-sign"
             keyAlias = "ytloader"
-            keyPassword = System.getenv("KEYSTORE_PASSWORD") ?: "ytloader-sign"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")?.ifEmpty { null } ?: "ytloader-sign"
         }
     }
 
@@ -96,6 +97,7 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     // готовые профили компиляции библиотек (RecyclerView, Material и др.) — быстрее первый запуск и прокрутка
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // настоящий org.json вместо заглушки из android.jar

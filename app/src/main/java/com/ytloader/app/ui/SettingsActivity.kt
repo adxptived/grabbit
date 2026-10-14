@@ -100,6 +100,27 @@ class SettingsActivity : AppCompatActivity() {
 
 class SettingsFragment : PreferenceFragmentCompat() {
 
+    private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refreshCookies()
+    }
+
+    private val pickTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = requireContext()
+        runCatching {
+            ctx.contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }.onFailure { toast("Не удалось получить доступ к папке"); return@registerForActivityResult }
+        // доступ к прежней папке больше не нужен
+        Prefs.treeUri.takeIf { it.isNotEmpty() && it != uri.toString() }?.let { old ->
+            runCatching { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        }
+        Prefs.treeUri = uri.toString()
+        AppLog.i("Settings", "Папка сохранения: ${com.ytloader.app.Saver.treeLabel(ctx, uri.toString())}")
+        refreshLocation()
+    }
+
     private val pickCookies = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importCookies(uri)
     }
@@ -120,8 +141,29 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("cookies_import")?.setOnPreferenceClickListener {
             pickCookies.launch(arrayOf("text/plain", "*/*")); true
         }
+        findPreference<Preference>("save_location")?.setOnPreferenceClickListener {
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Куда сохранять")
+                .setItems(arrayOf("«Загрузки» (по умолчанию)", "Выбрать папку… (в т.ч. SD-карта)")) { _, which ->
+                    if (which == 0) {
+                        Prefs.treeUri.takeIf { it.isNotEmpty() }?.let { old ->
+                            runCatching { requireContext().contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                        }
+                        Prefs.treeUri = ""
+                        refreshLocation()
+                    } else runCatching { pickTree.launch(null) }.onFailure { toast("Выбор папки недоступен на этом телефоне") }
+                }
+                .show()
+            true
+        }
+
+        findPreference<Preference>("yt_login")?.setOnPreferenceClickListener {
+            login.launch(Intent(requireContext(), LoginActivity::class.java)); true
+        }
         findPreference<Preference>("cookies_clear")?.setOnPreferenceClickListener {
             Prefs.cookiesFile().delete()
+            // и выход из аккаунта во встроенном браузере
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
             AppLog.i("Settings", "Cookies удалены")
             toast("Cookies удалены")
             refreshCookies(); true
@@ -211,6 +253,15 @@ class SettingsFragment : PreferenceFragmentCompat() {
         refreshCookies()
         refreshCacheSize()
         refreshToken()
+        refreshLocation()
+    }
+
+    private fun refreshLocation() {
+        val tree = Prefs.treeUri
+        val label = tree.takeIf { it.isNotEmpty() }?.let { com.ytloader.app.Saver.treeLabel(requireContext(), it) }
+        findPreference<Preference>("save_location")?.summary = label ?: "«Загрузки» / ${Prefs.folder}"
+        // своя папка выбрана — подпапка в «Загрузках» не используется
+        findPreference<Preference>("folder")?.isVisible = label == null
     }
 
     private fun refreshToken() {

@@ -49,6 +49,19 @@ class ParsingTest {
         assertNull(Engine.versionAgeDays("nightly", cal.timeInMillis))
     }
 
+    @Test fun titleFromFileName() {
+        assertEquals("Песня", DownloadService.titleFromFile(java.io.File("/x/Песня [dQw4w9WgXcQ].mp4")))
+        assertEquals("Автор — Песня", DownloadService.titleFromFile(java.io.File("/x/Автор — Песня.m4a")))
+        assertEquals("[abc]", DownloadService.titleFromFile(java.io.File("/x/[abc].mp4")))
+    }
+
+    @Test fun cookiesTxtLines() {
+        val lines = com.ytloader.app.ui.CookiesExport.lines("SID=abc; LOGIN_INFO=x=y==; broken; =v", ".youtube.com", 123)
+        assertEquals(2, lines.size)
+        assertEquals(".youtube.com\tTRUE\t/\tTRUE\t123\tSID\tabc", lines[0])
+        assertEquals("x=y==", lines[1].split('\t')[6])
+    }
+
     @Test fun ytDlpVersionGate() {
         assertTrue(Engine.versionAtLeast("2026.08.19", "2024.08.01"))
         assertTrue(Engine.versionAtLeast("2024.08.01", "2024.08.01"))

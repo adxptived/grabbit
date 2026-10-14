@@ -21,6 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -30,6 +32,21 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - name: Ключ подписи из секретов
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "::notice::Подпись: ключ из секрета KEYSTORE_BASE64"
+          elif [ -f keystore/ytloader.jks ]; then
+            echo "::warning::Секрет KEYSTORE_BASE64 не задан — подпись ключом из репозитория. Добавьте секрет и удалите keystore/ (см. README)"
+          else
+            echo "::error::Нет ключа подписи: добавьте секреты KEYSTORE_BASE64 и KEYSTORE_PASSWORD"
+            exit 1
+          fi
 
       - name: Unit tests
         shell: bash
