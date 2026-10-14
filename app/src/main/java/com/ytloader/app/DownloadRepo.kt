@@ -83,6 +83,9 @@ object DownloadRepo {
     /** История прочитана с диска (до этого список пуст не потому, что загрузок нет) */
     val loaded = _loaded.asStateFlow()
 
+    /** Загрузки, прерванные закрытием приложения (их можно продолжить автоматически) */
+    private val interrupted = HashSet<String>()
+
     private var store: File? = null
     private var scope: CoroutineScope? = null
 
@@ -208,6 +211,30 @@ object DownloadRepo {
     }
 
     fun pauseAll(reason: String = "Пауза") = _tasks.value.filter { it.isActive }.forEach { pause(it.id, reason) }
+    /** Продолжить загрузки, прерванные закрытием приложения. Возвращает их число. */
+    fun resumeInterrupted(): Int {
+        val ids = synchronized(interrupted) { interrupted.toList().also { interrupted.clear() } }
+        var n = 0
+        ids.forEach { id -> if (get(id)?.status == Status.PAUSED) { resume(id); n++ } }
+        if (n > 0) AppLog.i(TAG, "Продолжаю прерванные загрузки: $n")
+        return n
+    }
+
+    /** Вернуть идущую загрузку в очередь (нет сети) — недокачанное сохраняется. */
+    fun requeue(id: String, reason: String) {
+        val t = get(id) ?: return
+        if (t.status != Status.RUNNING) return
+        update(id) { it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = reason, speed = "", speedBps = 0, eta = 0) }
+        killProcess(id)
+    }
+
+    /** Подписать ожидающие в очереди (например, «Жду Wi-Fi»). */
+    fun markQueued(reason: String) {
+        _tasks.value.filter { it.status == Status.QUEUED && it.message != reason }.forEach { t ->
+            update(t.id) { it.copy(message = reason) }
+        }
+    }
+
     fun resumeAll() = _tasks.value.filter { it.status == Status.PAUSED }.forEach { resume(it.id) }
     fun cancelAll() = _tasks.value.filter { it.isActive || it.status == Status.PAUSED }.forEach { cancel(it.id) }
     fun retryFailed() = _tasks.value.filter { it.status == Status.ERROR }.forEach { resume(it.id) }
@@ -274,8 +301,10 @@ object DownloadRepo {
             val list = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::fromJson) }
                 .map {
                     // процесс был убит — такие задачи ставим на паузу, их можно продолжить
-                    if (it.isActive) it.copy(status = Status.PAUSED, message = "Прервано — нажмите «Продолжить»")
-                    else it
+                    if (it.isActive) {
+                        synchronized(interrupted) { interrupted += it.id }
+                        it.copy(status = Status.PAUSED, message = "Прервано — нажмите «Продолжить»")
+                    } else it
                 }
             // пока читали, могли успеть добавить новые загрузки — они остаются в конце
             _tasks.update { cur -> list.filter { l -> cur.none { it.id == l.id } } + cur }

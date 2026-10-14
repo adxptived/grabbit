@@ -26,6 +26,14 @@ object Prefs {
     val preferH264 get() = bool("prefer_h264", true)
     val container get() = str("container", "mp4")
     val audioFormat get() = str("audio_format", "m4a")
+    val nameTemplate get() = str("name_template", "%(title).120B [%(id)s].%(ext)s")
+        .takeIf { it.contains("%(ext)s") } ?: "%(title).120B [%(id)s].%(ext)s"
+
+    /** Папка, выбранная через системный диалог (SD-карта, любая папка); пусто — «Загрузки» */
+    var treeUri: String
+        get() = sp.getString("tree_uri", "") ?: ""
+        set(v) = sp.edit().putString("tree_uri", v).apply()
+
     val folder get() = str("folder", "Grabbit").replace(Regex("[\\\\:*?\"<>|]"), "_")
     val fragments get() = str("fragments", "8").toIntOrNull()?.coerceIn(1, 32) ?: 8
     val rateLimit get() = str("rate_limit", "0")
@@ -33,6 +41,8 @@ object Prefs {
     val retries get() = str("retries", "10")
     val downloader get() = str("downloader", "auto")
     val connections get() = str("connections", "16").toIntOrNull()?.coerceIn(1, 16) ?: 16
+    val wifiOnly get() = bool("wifi_only", false)
+    val autoResume get() = bool("auto_resume", true)
     val forceIpv4 get() = bool("force_ipv4", false)
     val parallel get() = str("parallel", "1").toIntOrNull()?.coerceIn(1, 3) ?: 1
 
@@ -58,6 +68,11 @@ object Prefs {
     var recentJson: String
         get() = sp.getString("recent", "") ?: ""
         set(v) = sp.edit().putString("recent", v).apply()
+
+    /** Сортировка истории загрузок: new, old, name, size */
+    var historySort: String
+        get() = sp.getString("history_sort", "new") ?: "new"
+        set(v) = sp.edit().putString("history_sort", v).apply()
 
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)

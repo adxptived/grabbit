@@ -18,9 +18,17 @@
         app:key="audio_format" app:title="Формат звука"
         app:entries="@array/audio_names" app:entryValues="@array/audio_values"
         app:defaultValue="m4a" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <Preference
+        app:key="save_location" app:title="Куда сохранять"
+        app:iconSpaceReserved="false" />
         <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
         app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="Grabbit"
         app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
+        app:key="name_template" app:title="Имя файла"
+        app:entries="@array/name_template_names" app:entryValues="@array/name_template_values"
+        app:defaultValue="%(title).120B [%(id)s].%(ext)s" app:useSimpleSummaryProvider="true"
+        app:iconSpaceReserved="false" />
         <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
         app:key="parallel" app:title="Одновременных загрузок"
         app:entries="@array/parallel_names" app:entryValues="@array/parallel_values"
@@ -28,6 +36,14 @@
         <SwitchPreferenceCompat
         app:key="no_playlist" app:title="Ссылка на видео из плейлиста — только это видео"
         app:defaultValue="true" app:summary="Выключите, чтобы получать весь плейлист" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+        app:key="wifi_only" app:title="Только по Wi-Fi" app:defaultValue="false"
+        app:summary="По мобильной сети загрузки ждут Wi-Fi и продолжаются сами"
+        app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+        app:key="auto_resume" app:title="Продолжать прерванные" app:defaultValue="true"
+        app:summary="Если приложение закрылось во время загрузки — продолжить при следующем открытии"
+        app:iconSpaceReserved="false" />
     </PreferenceScreen>
 
     <PreferenceScreen app:key="tab_speed" app:title="Скорость" app:iconSpaceReserved="false">
@@ -92,6 +108,10 @@
 
     <PreferenceScreen app:key="tab_account" app:title="Аккаунт" app:iconSpaceReserved="false">
         <Preference
+        app:key="yt_login" app:title="Войти в YouTube"
+        app:summary="Видео 18+, только для спонсоров и при ошибке «Sign in to confirm» — cookies сохранятся сами"
+        app:iconSpaceReserved="false" />
+        <Preference
         app:key="cookies_import" app:title="Загрузить cookies.txt"
         app:summary="Для видео 18+, записей только для подписчиков Twitch и при ошибке «войдите в аккаунт»"
         app:iconSpaceReserved="false" />
@@ -117,6 +137,9 @@
     <PreferenceScreen app:key="tab_about" app:title="О программе" app:iconSpaceReserved="false">
         <Preference app:key="about" app:title="Grabbit" app:iconSpaceReserved="false" />
         <Preference app:key="check_app_now" app:title="Проверить обновления приложения" app:iconSpaceReserved="false" />
+        <Preference app:key="github_token" app:title="Токен GitHub"
+            app:summary="Нужен, чтобы обновляться из закрытого репозитория"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
         app:key="check_app_updates" app:title="Сообщать о новых версиях" app:defaultValue="true" app:iconSpaceReserved="false" />
         <Preference app:key="open_github" app:title="Страница проекта на GitHub" app:summary="Список изменений и все версии" app:iconSpaceReserved="false" />

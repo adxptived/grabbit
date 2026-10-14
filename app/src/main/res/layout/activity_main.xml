@@ -1019,6 +1019,22 @@
                     android:text="Загрузки" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/searchBtn"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Поиск по загрузкам"
+                    app:icon="@drawable/ic_search" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sortBtn"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Сортировка"
+                    app:icon="@drawable/ic_sort" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/clearBtn"
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="wrap_content"
@@ -1026,6 +1042,27 @@
                     android:contentDescription="Действия"
                     app:icon="@drawable/ic_more" />
             </LinearLayout>
+
+            <!-- Поиск по истории загрузок -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/historySearchLayout"
+                style="@style/App.TextInput.Dense"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:hint="Название, сайт или качество"
+                android:visibility="gone"
+                app:endIconMode="clear_text"
+                app:startIconDrawable="@drawable/ic_search">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/historySearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
 
             <HorizontalScrollView
                 android:id="@+id/filterScroll"
