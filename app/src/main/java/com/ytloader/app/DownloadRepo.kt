@@ -79,6 +79,10 @@ object DownloadRepo {
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks = _tasks.asStateFlow()
 
+    private val _loaded = MutableStateFlow(false)
+    /** История прочитана с диска (до этого список пуст не потому, что загрузок нет) */
+    val loaded = _loaded.asStateFlow()
+
     private var store: File? = null
     private var cacheRoot: File? = null
 
@@ -86,17 +90,20 @@ object DownloadRepo {
     fun init(ctx: Context, scope: CoroutineScope) {
         store = File(ctx.filesDir, "downloads.json")
         cacheRoot = File(ctx.cacheDir, "dl")
-        load()
         scope.launch {
-            cleanupTemp()
-            // превью: сохраняем недостающие, удаляем от записей, которых больше нет
-            ThumbCache.prune(_tasks.value.map { it.id }.toSet())
-            ThumbCache.fetchMissing(_tasks.value)
-        }
-        scope.launch {
-            // сохраняем не чаще раза в 2 секунды и только при реальных изменениях
+            // история читается в фоне — запуск приложения её не ждёт
+            load()
+            _loaded.value = true
+            launch {
+                cleanupTemp()
+                // превью: сохраняем недостающие, удаляем от записей, которых больше нет
+                ThumbCache.prune(_tasks.value.map { it.id }.toSet())
+                ThumbCache.fetchMissing(_tasks.value)
+            }
+            // на диск — не чаще раза в 2 секунды и только когда изменилось что-то, что
+            // переживёт перезапуск: проценты идущей загрузки пишутся шагами по 5%
             _tasks.sample(2000)
-                .map { list -> list.map { it.copy(speed = "", speedBps = 0, eta = 0) } }
+                .map { list -> list.map(::persisted) }
                 .distinctUntilChanged()
                 .collect { save(it) }
         }
@@ -124,7 +131,21 @@ object DownloadRepo {
     fun get(id: String) = _tasks.value.find { it.id == id }
 
     fun update(id: String, f: (DownloadTask) -> DownloadTask) {
-        _tasks.update { l -> l.map { if (it.id == id) f(it) else it } }
+        _tasks.update { l ->
+            val i = l.indexOfFirst { it.id == id }
+            if (i < 0) return@update l
+            val old = l[i]
+            val new = f(old)
+            // ничего не поменялось — не будим экран, уведомление и запись на диск
+            if (new == old) l else l.toMutableList().also { it[i] = new }
+        }
+    }
+
+    /** То, что сохраняется на диск: без быстро меняющихся полей идущей загрузки. */
+    private fun persisted(t: DownloadTask): DownloadTask {
+        val base = t.copy(speed = "", speedBps = 0, eta = 0, connections = 0, fragment = "", partProgress = 0f)
+        return if (t.status != Status.RUNNING) base
+        else base.copy(progress = (t.progress / 5f).toInt() * 5f, downloaded = 0, total = 0, message = "")
     }
 
     /** Атомарно берёт следующую задачу из очереди и помечает её как выполняющуюся. */
@@ -246,7 +267,8 @@ object DownloadRepo {
                     if (it.isActive) it.copy(status = Status.PAUSED, message = "Прервано — нажмите «Продолжить»")
                     else it
                 }
-            _tasks.value = list
+            // пока читали, могли успеть добавить новые загрузки — они остаются в конце
+            _tasks.update { cur -> list.filter { l -> cur.none { it.id == l.id } } + cur }
             AppLog.i(TAG, "История загружена: ${list.size} шт.")
         } catch (e: Exception) {
             AppLog.e(TAG, "Не удалось прочитать историю", e)

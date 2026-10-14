@@ -108,6 +108,17 @@ object Engine {
         return (now - cal.timeInMillis) / DAY_MS
     }
 
+    /** Версия yt-dlp не старше [min] (формат ГГГГ.ММ.ДД) — для опций, которых нет в старых версиях. */
+    fun atLeast(min: String): Boolean = versionAtLeast(Prefs.ytdlpVersion, min)
+
+    fun versionAtLeast(version: String, min: String): Boolean {
+        fun parts(v: String) = Regex("^(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2})").find(v)?.groupValues?.drop(1)?.map { it.toInt() }
+        val a = parts(version) ?: return false
+        val b = parts(min) ?: return false
+        for (i in 0..2) if (a[i] != b[i]) return a[i] > b[i]
+        return true
+    }
+
     /** yt-dlp старше 90 дней — сам yt-dlp считает такую версию устаревшей. */
     fun isOutdated(): Boolean {
         // успешная проверка за последние сутки = это и есть последняя версия
