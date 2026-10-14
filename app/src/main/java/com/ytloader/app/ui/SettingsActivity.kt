@@ -140,6 +140,19 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
+        findPreference<Preference>("clear_cache")?.setOnPreferenceClickListener { p ->
+            p.isEnabled = false
+            p.summary = "Очищаю…"
+            lifecycleScope.launch {
+                val ctx = requireContext().applicationContext
+                val freed = withContext(Dispatchers.IO) { runCatching { com.ytloader.app.CacheCleaner.clear(ctx) }.getOrDefault(0L) }
+                p.isEnabled = true
+                toast(if (freed > 0) "Освобождено ${com.ytloader.app.Formats.bytes(freed)}" else "Кэш уже пуст")
+                refreshCacheSize()
+            }
+            true
+        }
+
         findPreference<Preference>("open_logs")?.setOnPreferenceClickListener {
             startActivity(Intent(requireContext(), LogsActivity::class.java)); true
         }
@@ -167,6 +180,17 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
         refreshVersion()
         refreshCookies()
+        refreshCacheSize()
+    }
+
+    private fun refreshCacheSize() {
+        val ctx = context?.applicationContext ?: return
+        lifecycleScope.launch {
+            val size = withContext(Dispatchers.IO) { runCatching { com.ytloader.app.CacheCleaner.size(ctx) }.getOrDefault(0L) }
+            findPreference<Preference>("clear_cache")?.summary =
+                if (size > 0) "Занято ${com.ytloader.app.Formats.bytes(size)}: превью, картинки, данные о видео, недокачанные части ошибок"
+                else "Кэш пуст"
+        }
     }
 
     private fun refreshVersion() {
