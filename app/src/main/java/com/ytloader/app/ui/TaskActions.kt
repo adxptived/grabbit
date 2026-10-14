@@ -32,7 +32,20 @@ object TaskActions {
         }
     }
 
+    /** Видео и музыка — во встроенном плеере, остальное — в другом приложении. */
     fun open(ctx: Context, t: DownloadTask) {
+        val uri = t.resultUri ?: return
+        val mime = t.mime ?: "video/*"
+        if (mime.startsWith("video") || mime.startsWith("audio")) {
+            val art = com.ytloader.app.ThumbCache.file(t.id)?.takeIf { it.exists() }?.let { Uri.fromFile(it).toString() } ?: t.thumbnail
+            runCatching {
+                ctx.startActivity(com.ytloader.app.player.PlayerActivity.intent(ctx, Uri.parse(uri), mime, t.title, t.platform, art))
+            }.onSuccess { return }.onFailure { AppLog.e("UI", "Встроенный плеер не открылся", it) }
+        }
+        openExternal(ctx, t)
+    }
+
+    fun openExternal(ctx: Context, t: DownloadTask) {
         val uri = t.resultUri ?: return
         try {
             ctx.startActivity(
