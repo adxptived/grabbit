@@ -174,6 +174,35 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
             true
         }
+        findPreference<Preference>("github_token")?.setOnPreferenceClickListener { p ->
+            val input = com.google.android.material.textfield.TextInputEditText(requireContext()).apply {
+                hint = "github_pat_…"
+                setText(com.ytloader.app.AppUpdater.token)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            val box = android.widget.FrameLayout(requireContext()).apply {
+                val pad = (20 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad / 2, pad, 0)
+                addView(input)
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Токен GitHub")
+                .setMessage("Для закрытого репозитория: github.com → Settings → Developer settings → Fine-grained tokens, доступ «Contents: Read» к репозиторию с приложением. Токен хранится только на телефоне и не попадает в резервные копии.")
+                .setView(box)
+                .setPositiveButton("Сохранить") { _, _ ->
+                    com.ytloader.app.AppUpdater.token = input.text?.toString().orEmpty()
+                    refreshToken()
+                    toast(if (com.ytloader.app.AppUpdater.token.isEmpty()) "Токен удалён" else "Токен сохранён")
+                }
+                .setNeutralButton("Удалить") { _, _ ->
+                    com.ytloader.app.AppUpdater.token = ""
+                    refreshToken()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+            true
+        }
+
         findPreference<Preference>("open_github")?.setOnPreferenceClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${com.ytloader.app.AppUpdater.REPO}/releases")))
             true
@@ -181,6 +210,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
         refreshVersion()
         refreshCookies()
         refreshCacheSize()
+        refreshToken()
+    }
+
+    private fun refreshToken() {
+        findPreference<Preference>("github_token")?.summary =
+            if (com.ytloader.app.AppUpdater.token.isEmpty()) "Не задан — нужен, чтобы обновляться из закрытого репозитория"
+            else "Задан · ••••" + com.ytloader.app.AppUpdater.token.takeLast(4)
     }
 
     private fun refreshCacheSize() {

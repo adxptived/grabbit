@@ -42,6 +42,7 @@ import com.ytloader.app.R
 import com.ytloader.app.Status
 import com.ytloader.app.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -140,6 +141,8 @@ class MainActivity : AppCompatActivity() {
         b.tasksList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
 
         observe()
+        resumeInterruptedDownloads()
+        offerCrashReport()
         askNotificationPermission()
         handleIntent(intent)
         checkAppUpdate()
@@ -182,6 +185,33 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** Прошлый запуск закончился падением — предлагаем отправить отчёт. */
+    private fun offerCrashReport() {
+        if (!com.ytloader.app.CrashReport.pending()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Grabbit закрылся с ошибкой")
+            .setMessage("Отправьте отчёт разработчику — так ошибку быстрее исправят. В отчёте только описание ошибки, версии и технический лог, без cookies и личных данных.")
+            .setPositiveButton("Отправить") { _, _ ->
+                lifecycleScope.launch {
+                    val text = withContext(Dispatchers.IO) { com.ytloader.app.CrashReport.build() }
+                    com.ytloader.app.CrashReport.dismiss()
+                    runCatching { startActivity(com.ytloader.app.CrashReport.shareIntent(text)) }
+                }
+            }
+            .setNegativeButton("Не отправлять") { _, _ -> com.ytloader.app.CrashReport.dismiss() }
+            .setOnCancelListener { com.ytloader.app.CrashReport.dismiss() }
+            .show()
+    }
+
+    /** Приложение закрылось во время загрузок — продолжаем их, как только история прочитана. */
+    private fun resumeInterruptedDownloads() {
+        if (!Prefs.autoResume) return
+        lifecycleScope.launch {
+            DownloadRepo.loaded.first { it }
+            if (DownloadRepo.resumeInterrupted() > 0) DownloadService.start(this@MainActivity)
         }
     }
 
