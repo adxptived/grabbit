@@ -106,7 +106,8 @@ class MainViewModel : ViewModel() {
         _screen.value = Screen.Searching(query)
         job = viewModelScope.launch {
             try {
-                val list = InfoFetcher.search(query)
+                // поиск ходит в сеть и может запустить yt-dlp — только в фоновом потоке
+                val list = withContext(Dispatchers.IO) { InfoFetcher.search(query) }
                 _screen.value = if (list.isEmpty()) Screen.NothingFound(query) else Screen.Results(query, list)
             } catch (e: CancellationException) {
                 throw e

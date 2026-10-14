@@ -8,7 +8,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-class App : Application() {
+class App : Application(), coil.ImageLoaderFactory {
+
+    /**
+     * Картинки: кэш на диске до 150 МБ и без учёта заголовков сервера —
+     * превью не перекачиваются при каждом открытии списка.
+     */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .respectCacheHeaders(false)
+        .crossfade(true)
+        .diskCache {
+            coil.disk.DiskCache.Builder()
+                .directory(cacheDir.resolve("image_cache"))
+                .maxSizeBytes(150L * 1024 * 1024)
+                .build()
+        }
+        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.2).build() }
+        .build()
+
 
     override fun onCreate() {
         super.onCreate()
@@ -18,6 +35,7 @@ class App : Application() {
         applyTheme(Prefs.theme)
         if (Prefs.dynamicColors) DynamicColors.applyToActivitiesIfAvailable(this)
         Notifications.createChannels(this)
+        ThumbCache.init(this, scope)
         DownloadRepo.init(this, scope)
         InfoFetcher.init(this)
 

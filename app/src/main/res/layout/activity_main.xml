@@ -281,39 +281,65 @@
                     android:orientation="horizontal"
                     android:padding="4dp">
 
-                    <TextView
+                    <LinearLayout
                         android:id="@+id/modeVideo"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_segment_pill_item"
                         android:clickable="true"
-                        android:drawablePadding="8dp"
-                        android:drawableTint="@color/seg_fg"
                         android:focusable="true"
                         android:gravity="center"
-                        android:text="Видео"
-                        android:textColor="@color/seg_fg"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        app:drawableStartCompat="@drawable/ic_video_small" />
+                        android:orientation="horizontal">
 
-                    <TextView
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:duplicateParentState="true"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_video_small"
+                            app:tint="@color/seg_fg" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:duplicateParentState="true"
+                            android:text="Видео"
+                            android:textColor="@color/seg_fg"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
                         android:id="@+id/modeAudio"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_segment_pill_item"
                         android:clickable="true"
-                        android:drawablePadding="8dp"
-                        android:drawableTint="@color/seg_fg"
                         android:focusable="true"
                         android:gravity="center"
-                        android:text="Только звук"
-                        android:textColor="@color/seg_fg"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        app:drawableStartCompat="@drawable/ic_music" />
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:duplicateParentState="true"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_music"
+                            app:tint="@color/seg_fg" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:duplicateParentState="true"
+                            android:text="Только звук"
+                            android:textColor="@color/seg_fg"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 

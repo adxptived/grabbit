@@ -87,7 +87,12 @@ object DownloadRepo {
         store = File(ctx.filesDir, "downloads.json")
         cacheRoot = File(ctx.cacheDir, "dl")
         load()
-        scope.launch { cleanupTemp() }
+        scope.launch {
+            cleanupTemp()
+            // превью: сохраняем недостающие, удаляем от записей, которых больше нет
+            ThumbCache.prune(_tasks.value.map { it.id }.toSet())
+            ThumbCache.fetchMissing(_tasks.value)
+        }
         scope.launch {
             // сохраняем не чаще раза в 2 секунды и только при реальных изменениях
             _tasks.sample(2000)
@@ -107,11 +112,13 @@ object DownloadRepo {
     fun add(list: List<DownloadTask>) {
         _tasks.update { it + list }
         list.forEach { AppLog.i(TAG, "Добавлено: «${it.title}» [${it.quality}] ${it.url}") }
+        ThumbCache.fetchMissing(list)
     }
 
     /** Вернуть удалённую запись (кнопка «Отменить» после свайпа). */
     fun restore(t: DownloadTask) {
         _tasks.update { l -> if (l.any { it.id == t.id }) l else l + t }
+        ThumbCache.fetchMissing(listOf(t))
     }
 
     fun get(id: String) = _tasks.value.find { it.id == id }
@@ -166,6 +173,7 @@ object DownloadRepo {
     fun remove(id: String) {
         cancel(id)
         tempDir(id).deleteRecursively()
+        ThumbCache.delete(id)
         _tasks.update { l -> l.filterNot { it.id == id } }
     }
 
@@ -176,7 +184,7 @@ object DownloadRepo {
 
     fun clearFinished() {
         val removed = _tasks.value.filter { it.isFinished }
-        removed.forEach { tempDir(it.id).deleteRecursively() }
+        removed.forEach { tempDir(it.id).deleteRecursively(); ThumbCache.delete(it.id) }
         _tasks.update { l -> l.filterNot { it.isFinished } }
     }
 
@@ -207,6 +215,16 @@ object DownloadRepo {
             }
         }
         if (freed > 0) AppLog.i(TAG, "Очищены старые недокачанные файлы: ${Formats.bytes(freed)}")
+    }
+
+    /** Недокачанные части, которые уже не продолжить: ошибки, отмены и записи не из списка. */
+    fun staleTempDirs(): List<File> {
+        val root = cacheRoot ?: return emptyList()
+        val byId = _tasks.value.associateBy { it.id }
+        return root.listFiles()?.filter { f ->
+            val t = byId[f.name.removeSuffix(".path")]
+            t == null || t.status == Status.ERROR || t.status == Status.CANCELED || t.status == Status.DONE
+        }.orEmpty()
     }
 
     private const val TEMP_MAX_AGE = 3 * 24 * 60 * 60 * 1000L
