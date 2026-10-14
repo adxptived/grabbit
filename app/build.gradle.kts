@@ -13,8 +13,8 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 30
-        versionName = "4.8"
+        versionCode = 31
+        versionName = "4.9"
     }
 
     // Постоянный ключ подписи — чтобы новые версии ставились поверх старых
@@ -94,6 +94,8 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
+    // готовые профили компиляции библиотек (RecyclerView, Material и др.) — быстрее первый запуск и прокрутка
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
     // настоящий org.json вместо заглушки из android.jar

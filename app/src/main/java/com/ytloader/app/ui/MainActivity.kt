@@ -155,7 +155,8 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     DownloadRepo.tasks.collect { list ->
-                        renderTasks(list)
+                        // список загрузок пересчитываем, только когда его видно
+                        if (currentTab != R.id.nav_home) renderTasks(list)
                         renderPanel(list)
                         announceFinished(list)
                     }
@@ -858,6 +859,8 @@ class MainActivity : AppCompatActivity() {
 
     /** «Скачано: … — Открыть», когда загрузка завершилась, пока приложение открыто. */
     private fun announceFinished(list: List<DownloadTask>) {
+        // история ещё читается с диска — её «готовые» не новые
+        if (!DownloadRepo.loaded.value) return
         val done = list.filter { it.status == Status.DONE }.map { it.id }.toSet()
         val prev = knownDone
         knownDone = done
@@ -991,6 +994,7 @@ class MainActivity : AppCompatActivity() {
     private fun showTab(id: Int) {
         val home = id == R.id.nav_home
         currentTab = id
+        if (!home) renderTasks(DownloadRepo.tasks.value)
         b.navHome.isSelected = home
         b.navDownloads.isSelected = !home
         val show = if (home) b.scroll else b.downloadsPane

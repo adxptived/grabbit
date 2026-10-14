@@ -282,6 +282,8 @@ class DownloadService : Service() {
             addOption("--force-keyframes-at-cuts")
         }
         addOption("--newline")
+        // строка прогресса не чаще двух раз в секунду: меньше работы Python и разбора вывода
+        if (Engine.atLeast("2024.08.01")) addOption("--progress-delta", "0.5")
         // --- скорость ---
         addOption("-N", Prefs.fragments.toString())          // параллельные фрагменты (HLS/DASH: Twitch и др.)
         addOption("--buffer-size", "1M")
@@ -461,11 +463,17 @@ class DownloadService : Service() {
     private fun startTicker() {
         if (ticker?.isActive == true) return
         ticker = scope.launch {
+            var last: String? = null
             while (isActive) {
-                try {
-                    NotificationManagerCompat.from(this@DownloadService)
-                        .notify(Notifications.ID_PROGRESS, Notifications.summary(this@DownloadService))
-                } catch (_: SecurityException) {
+                // пауза, склейка, ожидание — содержимое не меняется, системе не пишем
+                val key = Notifications.summaryKey()
+                if (key != last) {
+                    last = key
+                    try {
+                        NotificationManagerCompat.from(this@DownloadService)
+                            .notify(Notifications.ID_PROGRESS, Notifications.summary(this@DownloadService))
+                    } catch (_: SecurityException) {
+                    }
                 }
                 delay(1000)
             }

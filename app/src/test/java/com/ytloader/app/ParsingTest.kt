@@ -49,6 +49,15 @@ class ParsingTest {
         assertNull(Engine.versionAgeDays("nightly", cal.timeInMillis))
     }
 
+    @Test fun ytDlpVersionGate() {
+        assertTrue(Engine.versionAtLeast("2026.08.19", "2024.08.01"))
+        assertTrue(Engine.versionAtLeast("2024.08.01", "2024.08.01"))
+        assertTrue(Engine.versionAtLeast("2024.10.7", "2024.08.01"))
+        assertFalse(Engine.versionAtLeast("2024.07.30", "2024.08.01"))
+        assertFalse(Engine.versionAtLeast("", "2024.08.01"))
+        assertFalse(Engine.versionAtLeast("nightly", "2024.08.01"))
+    }
+
     @Test fun searchDurationsAndViews() {
         assertEquals(3723L, YtSearch.parseDuration("1:02:03"))
         assertEquals(65L, YtSearch.parseDuration("1:05"))
