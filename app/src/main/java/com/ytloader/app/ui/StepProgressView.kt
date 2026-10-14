@@ -53,23 +53,64 @@ class StepProgressView @JvmOverloads constructor(
     private var pulse = 1f
     private var animator: ValueAnimator? = null
 
+    // всё, что нужно для отрисовки, считаем заранее — в onDraw ничего не создаём
+    private val ascent = text.fontMetrics.ascent
+    private val labelH = text.fontMetrics.let { it.descent - it.ascent }
+    private val boldText = TextPaint(text).apply { typeface = Typeface.DEFAULT_BOLD }
+    private var cut: Array<String> = emptyArray()
+    private var cutWidth = -1f
+
+    /** Показанная доля текущего этапа — плавно догоняет настоящую */
+    private var shown = 0f
+    private var fillAnim: ValueAnimator? = null
+    private var key: Any? = null
+
     var showLabels = true
         set(v) { field = v; requestLayout() }
 
-    fun set(labels: List<String>, current: Int, fraction: Float, mode: Mode) {
+    /**
+     * @param key что показывается (id загрузки): у переиспользованной строки списка
+     *            прогресс не «доезжает» от чужого значения, а встаёт сразу
+     */
+    fun set(labels: List<String>, current: Int, fraction: Float, mode: Mode, key: Any? = null) {
         val changed = labels != this.labels
+        val sameStep = key == this.key && current == this.current && mode == this.mode
         this.labels = labels
+        this.key = key
         this.current = current
         this.fraction = fraction
         this.mode = mode
-        if (changed) requestLayout()
+        if (changed) { cutWidth = -1f; requestLayout() }
         val needPulse = mode == Mode.RUNNING && fraction < 0f
         if (needPulse) startPulse() else stopPulse()
+        // проценты растут — заливка плавно доезжает; новый этап или другая загрузка — сразу
+        if (fraction >= 0f && sameStep && fraction > shown && isAttachedToWindow) {
+            fillAnim?.cancel()
+            fillAnim = ValueAnimator.ofFloat(shown, fraction).apply {
+                duration = 420
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { shown = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        } else {
+            fillAnim?.cancel()
+            shown = fraction
+        }
         invalidate()
     }
 
+    private fun labelsFor(seg: Float): Array<String> {
+        if (seg != cutWidth) {
+            cutWidth = seg
+            cut = Array(labels.size) { i ->
+                TextUtils.ellipsize(labels[i], boldText, seg, TextUtils.TruncateAt.END).toString()
+            }
+        }
+        return cut
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val textH = if (showLabels) (text.fontMetrics.let { it.descent - it.ascent } + 4 * dp) else 0f
+        val textH = if (showLabels) (labelH + 4 * dp) else 0f
         val h = (barH + textH + paddingTop + paddingBottom).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(h, heightMeasureSpec))
     }
@@ -80,6 +121,7 @@ class StepProgressView @JvmOverloads constructor(
         val w = width - paddingLeft - paddingRight
         val seg = (w - gap * (n - 1)) / n
         val top = paddingTop.toFloat()
+        val names = if (showLabels) labelsFor(seg) else cut
         val color = when (mode) {
             Mode.ERROR -> cError
             Mode.PAUSED -> cPaused
@@ -101,7 +143,7 @@ class StepProgressView @JvmOverloads constructor(
                 i == current -> when {
                     mode == Mode.ERROR -> 1f
                     fraction < 0f -> 1f
-                    else -> fraction.coerceIn(0.04f, 1f)
+                    else -> shown.coerceIn(0.04f, 1f)
                 }
                 else -> 0f
             }
@@ -115,15 +157,14 @@ class StepProgressView @JvmOverloads constructor(
             // подпись
             if (showLabels) {
                 val now = i == current && mode != Mode.DONE
-                text.color = when {
+                val p = if (now) boldText else text
+                p.color = when {
                     now && mode == Mode.ERROR -> cError
                     now -> cTextNow
                     i < current || mode == Mode.DONE -> cActive
                     else -> cText
                 }
-                text.typeface = if (now) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                val label = TextUtils.ellipsize(labels.getOrElse(i) { "" }, text, seg, TextUtils.TruncateAt.END).toString()
-                canvas.drawText(label, x + seg / 2, top + barH + 4 * dp - text.fontMetrics.ascent, text)
+                canvas.drawText(names.getOrElse(i) { "" }, x + seg / 2, top + barH + 4 * dp - ascent, p)
             }
         }
     }
@@ -147,7 +188,21 @@ class StepProgressView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         stopPulse()
+        fillAnim?.cancel()
+        shown = fraction
         super.onDetachedFromWindow()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (mode == Mode.RUNNING && fraction < 0f) startPulse()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        // скрытая строка не должна перерисовываться 60 раз в секунду
+        if (visibility != VISIBLE) stopPulse()
+        else if (isAttachedToWindow && mode == Mode.RUNNING && fraction < 0f) startPulse()
     }
 }
 
@@ -167,6 +222,10 @@ object TaskSteps {
     }
 
     fun apply(v: StepProgressView, t: DownloadTask) {
+        applyKeyed(v, t)
+    }
+
+    private fun applyKeyed(v: StepProgressView, t: DownloadTask) {
         val steps = keys(t)
         val key = when (t.stage) {
             Stage.MERGING -> Stage.POSTPROCESS
@@ -187,6 +246,6 @@ object TaskSteps {
             Status.ERROR, Status.CANCELED -> StepProgressView.Mode.ERROR
             Status.QUEUED -> StepProgressView.Mode.IDLE
         }
-        v.set(steps.map { it.second }, idx, if (mode == StepProgressView.Mode.PAUSED) t.partProgress / 100f else fraction, mode)
+        v.set(steps.map { it.second }, idx, if (mode == StepProgressView.Mode.PAUSED) t.partProgress / 100f else fraction, mode, t.id)
     }
 }
