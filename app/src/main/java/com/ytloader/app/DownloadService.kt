@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class DownloadService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + App.crashGuard)
     private val workers = AtomicInteger(0)
     private var ticker: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -71,7 +71,13 @@ class DownloadService : Service() {
 
     private fun startForegroundCompat() {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        ServiceCompat.startForeground(this, Notifications.ID_PROGRESS, Notifications.summary(this), type)
+        try {
+            ServiceCompat.startForeground(this, Notifications.ID_PROGRESS, Notifications.summary(this), type)
+        } catch (e: Exception) {
+            // Android 12+ запрещает запуск из фона, Android 15 — после исчерпания лимита:
+            // не падаем, загрузки остаются в очереди до следующего открытия приложения
+            AppLog.e(TAG, "Система не разрешила фоновую работу", e)
+        }
     }
 
     private suspend fun workerLoop() {

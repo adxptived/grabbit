@@ -14,6 +14,8 @@ import com.ytloader.app.DownloadService
 import com.ytloader.app.DownloadTask
 import com.ytloader.app.Status
 import java.io.File
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Действия над загрузкой — общие для списка и экрана подробностей. */
 object TaskActions {
@@ -61,6 +63,19 @@ object TaskActions {
 
     /** Удаляет файл с телефона и запись из списка. */
     fun deleteFile(ctx: Context, t: DownloadTask) {
+        val app = ctx.applicationContext
+        DownloadRepo.remove(t.id)
+        // удаление файла (обращение к медиатеке) — в фоне, интерфейс не ждёт
+        com.ytloader.app.App.scope.launch {
+            val ok = deleteNow(app, t)
+            AppLog.i("UI", "Удалён файл «${t.title}»: ${if (ok) "да" else "не найден"}")
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                toast(app, if (ok) "Файл удалён" else "Запись убрана (файл не найден)")
+            }
+        }
+    }
+
+    private fun deleteNow(ctx: Context, t: DownloadTask): Boolean {
         var ok = false
         try {
             val uri = t.resultUri?.let(Uri::parse)
@@ -71,9 +86,7 @@ object TaskActions {
         } catch (e: Exception) {
             AppLog.e("UI", "Не удалось удалить файл", e)
         }
-        DownloadRepo.remove(t.id)
-        AppLog.i("UI", "Удалён файл «${t.title}»: ${if (ok) "да" else "не найден"}")
-        toast(ctx, if (ok) "Файл удалён" else "Запись убрана (файл не найден)")
+        return ok
     }
 
     private fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()

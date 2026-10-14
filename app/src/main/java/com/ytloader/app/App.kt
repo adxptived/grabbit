@@ -53,6 +53,12 @@ class App : Application(), coil.ImageLoaderFactory {
         })
 
         Thread.setDefaultUncaughtExceptionHandler(CrashLogger(Thread.getDefaultUncaughtExceptionHandler()))
+        if (BuildConfig.DEBUG) {
+            // отладочная сборка подсвечивает в логах работу с диском и сетью на главном потоке
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build()
+            )
+        }
 
         AppLog.i(
             "App",
@@ -69,7 +75,12 @@ class App : Application(), coil.ImageLoaderFactory {
         /** Пользователь сейчас в приложении. */
         val isForeground get() = started > 0
 
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        /** Ошибка в фоновой задаче пишется в лог, а не роняет приложение. */
+        val crashGuard = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            AppLog.e("App", "Ошибка в фоновой задаче", e)
+        }
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + crashGuard)
 
         fun applyTheme(value: String) {
             AppCompatDelegate.setDefaultNightMode(
