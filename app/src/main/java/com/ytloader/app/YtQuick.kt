@@ -63,7 +63,7 @@ object YtQuick {
             each(arr) { f ->
                 val mime = f.optString("mimeType")              // video/mp4; codecs="avc1.640028"
                 val type = mime.substringBefore(';')
-                val codecs = mime.substringAfter("codecs=\\"", "").substringBefore('"').split(',').map { it.trim() }
+                val codecs = mime.substringAfter("codecs=\"", "").substringBefore('"').split(',').map { it.trim() }
                 val size = f.optString("contentLength").toLongOrNull()
                     ?: (f.optLong("bitrate") * duration / 8).takeIf { it > 0 } ?: 0L
                 when {
