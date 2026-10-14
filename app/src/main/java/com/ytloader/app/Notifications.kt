@@ -114,13 +114,10 @@ object Notifications {
         if (!nm.areNotificationsEnabled()) return
         val mime = task.mime ?: "video/*"
         val intent = if (ok && task.resultUri != null) {
-            // видео и музыка открываются во встроенном плеере
-            val open = if (mime.startsWith("video") || mime.startsWith("audio"))
-                com.ytloader.app.player.PlayerActivity.intent(ctx, Uri.parse(task.resultUri), mime, task.title, task.platform, task.thumbnail)
-            else Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(task.resultUri), mime)
             PendingIntent.getActivity(
                 ctx, task.id.hashCode(),
-                open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(task.resultUri), mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE
             )
         } else openAppIntent(ctx)

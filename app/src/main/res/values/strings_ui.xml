@@ -24,7 +24,6 @@
     <string name="adapter_1f_mln_prosm" formatted="false">%.1f млн просм.</string>
     <string name="adapter_0f_tys_prosm" formatted="false">%.0f тыс. просм.</string>
     <string name="adapter_prosm">%1$s просм.</string>
-    <string name="dl_otkryt_v_drugom_prilozhenii">Открыть в другом приложении</string>
     <string name="dl_podelitsya">Поделиться</string>
     <string name="dl_podrobnee">Подробнее</string>
     <string name="dl_skopirovat_ssylku">Скопировать ссылку</string>
@@ -218,4 +217,6 @@
     <string name="notif_zapusk_dvizhka">Запуск движка…</string>
     <string name="notif_v_ocheredi">в очереди: %1$s</string>
     <string name="notif_oshibka_zagruzki">Ошибка загрузки</string>
+    <string name="settings_tab_app">Приложение</string>
+    <string name="settings_tab_pro">Для опытных</string>
 </resources>

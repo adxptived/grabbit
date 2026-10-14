@@ -64,6 +64,20 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
                 val cur = _screen.value
                 if (cur is Screen.Loading && cur.url == url) _screen.value = cur.copy(title = p.first, author = p.second)
             }
+            // YouTube: качества одним прямым запросом — карточка готова, пока yt-dlp ещё думает;
+            // его полный ответ потом тихо подменит данные (для быстрого старта загрузки)
+            if (ytId != null) launch {
+                val q = withContext(Dispatchers.IO) {
+                    runCatching { com.ytloader.app.YtQuick.info(ytId) }
+                        .onFailure { AppLog.d("Info", "Быстрые качества не получены: ${it.message}") }
+                        .getOrNull()
+                } ?: return@launch
+                val cur = _screen.value
+                if (cur is Screen.Loading && cur.url == url) {
+                    AppLog.d("UI", "Качества напрямую за ${System.currentTimeMillis() - started} мс")
+                    _screen.value = Screen.Loaded(q)
+                }
+            }
             try {
                 val info = obtain(url).await()
                 AppLog.d("UI", "Карточка видео за ${System.currentTimeMillis() - started} мс")
@@ -71,8 +85,14 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                AppLog.e("Info", "Не удалось получить информацию: $url", e)
-                _screen.value = Screen.Failed(e.message ?: e.toString())
+                val cur = _screen.value
+                if (cur is Screen.Loaded && cur.info.url.contains(ytIdOrEmpty(url))) {
+                    // карточка уже показана по быстрому ответу — оставляем её, загрузка проанализирует ссылку сама
+                    AppLog.w("Info", "yt-dlp не получил данные, оставляю быстрые качества: ${e.message?.lineSequence()?.lastOrNull { it.isNotBlank() }}")
+                } else {
+                    AppLog.e("Info", "Не удалось получить информацию: $url", e)
+                    _screen.value = Screen.Failed(e.message ?: e.toString())
+                }
             }
         }
     }
@@ -139,6 +159,8 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
         saved.get<String>(KEY_URL)?.let { fetch(it) }
             ?: saved.get<String>(KEY_QUERY)?.let { search(it) }
     }
+
+    private fun ytIdOrEmpty(url: String) = InfoFetcher.youtubeId(url) ?: "\u0000"
 
     private companion object {
         const val KEY_URL = "url"
