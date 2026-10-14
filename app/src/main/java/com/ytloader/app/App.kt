@@ -29,6 +29,7 @@ class App : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         Prefs.init(this)
         AppLog.init(this)
         CrashReport.init(this)
@@ -73,6 +74,9 @@ class App : Application(), coil.ImageLoaderFactory {
     }
 
     companion object {
+        lateinit var instance: App
+            private set
+
         @Volatile private var started = 0
 
         /** Пользователь сейчас в приложении. */

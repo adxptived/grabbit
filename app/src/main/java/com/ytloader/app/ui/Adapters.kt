@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -89,18 +91,18 @@ class TasksAdapter(
         // Значок на превью
         b.stateBadge.text = when (t.status) {
             Status.RUNNING -> when (t.stage) {
-                Stage.VIDEO -> if (t.parts > 1) "Видео ${t.part.coerceAtLeast(1)}/${t.parts}" else "%.0f%%".format(t.progress)
-                Stage.AUDIO -> if (t.parts > 1) "Звук ${t.part}/${t.parts}" else "Звук"
-                Stage.MERGING -> "Склейка"
-                Stage.POSTPROCESS -> "Обработка"
-                Stage.SAVING -> "Сохранение"
-                else -> "Старт"
+                Stage.VIDEO -> if (t.parts > 1) str(R.string.adapter_video, t.part.coerceAtLeast(1), t.parts) else "%.0f%%".format(t.progress)
+                Stage.AUDIO -> if (t.parts > 1) str(R.string.adapter_zvuk, t.part, t.parts) else str(R.string.adapter_zvuk_2)
+                Stage.MERGING -> str(R.string.adapter_skleyka)
+                Stage.POSTPROCESS -> str(R.string.adapter_obrabotka)
+                Stage.SAVING -> str(R.string.adapter_sohranenie)
+                else -> str(R.string.adapter_start)
             }
-            Status.QUEUED -> "Очередь"
-            Status.PAUSED -> "Пауза"
-            Status.DONE -> (t.savedPath?.substringAfterLast('.')?.uppercase()?.takeIf { it.length in 2..4 } ?: "Готово")
-            Status.ERROR -> "Ошибка"
-            Status.CANCELED -> "Отменено"
+            Status.QUEUED -> str(R.string.adapter_ochered)
+            Status.PAUSED -> str(R.string.adapter_pauza)
+            Status.DONE -> (t.savedPath?.substringAfterLast('.')?.uppercase()?.takeIf { it.length in 2..4 } ?: str(R.string.adapter_gotovo))
+            Status.ERROR -> str(R.string.adapter_oshibka)
+            Status.CANCELED -> str(R.string.adapter_otmeneno)
         }
 
         // Строка статуса + детали справа
@@ -116,12 +118,12 @@ class TasksAdapter(
                 }
                 else -> t.message to ""
             }
-            Status.QUEUED -> "Ждёт своей очереди" to ""
-            Status.PAUSED -> t.message.ifEmpty { "Пауза" } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
-            Status.DONE -> listOfNotNull("Готово", t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · ") to
-                (if (t.finishedAt > 0 && t.startedAt > 0) "за " + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else "")
+            Status.QUEUED -> str(R.string.adapter_zhdet_svoey_ocheredi) to ""
+            Status.PAUSED -> t.message.ifEmpty { str(R.string.adapter_pauza) } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
+            Status.DONE -> listOfNotNull(str(R.string.adapter_gotovo), t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · ") to
+                (if (t.finishedAt > 0 && t.startedAt > 0) str(R.string.adapter_za) + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else "")
             Status.ERROR -> t.message to ""
-            Status.CANCELED -> "Отменено" to ""
+            Status.CANCELED -> str(R.string.adapter_otmeneno) to ""
         }
         b.status.text = status
         b.details.text = details
@@ -143,10 +145,10 @@ class TasksAdapter(
 
         // Кнопки
         val (icon, desc) = when (t.status) {
-            Status.QUEUED, Status.RUNNING -> R.drawable.ic_pause to "Пауза"
-            Status.PAUSED -> R.drawable.ic_play to "Продолжить"
-            Status.DONE -> R.drawable.ic_play to "Открыть"
-            Status.ERROR, Status.CANCELED -> R.drawable.ic_retry to "Повторить"
+            Status.QUEUED, Status.RUNNING -> R.drawable.ic_pause to str(R.string.adapter_pauza)
+            Status.PAUSED -> R.drawable.ic_play to str(R.string.adapter_prodolzhit)
+            Status.DONE -> R.drawable.ic_play to str(R.string.adapter_otkryt)
+            Status.ERROR, Status.CANCELED -> R.drawable.ic_retry to str(R.string.adapter_povtorit)
         }
         b.actionBtn.setIconResource(icon)
         b.actionBtn.contentDescription = desc
@@ -156,7 +158,7 @@ class TasksAdapter(
         // у завершённых — только главная кнопка; остальное по долгому нажатию
         b.secondBtn.visibility = if (cancelable) View.VISIBLE else View.GONE
         b.secondBtn.setIconResource(R.drawable.ic_close)
-        b.secondBtn.contentDescription = if (cancelable) "Отменить" else "Ещё"
+        b.secondBtn.contentDescription = if (cancelable) str(R.string.adapter_otmenit) else str(R.string.adapter_esche)
         b.secondBtn.setOnClickListener { v -> onSecondary(t, v) }
 
         b.root.setOnClickListener { onClick(t) }
@@ -208,8 +210,8 @@ class SearchAdapter(
 }
 
 fun shortViews(v: Long): String = when {
-    v >= 1_000_000_000 -> "%.1f млрд просм.".format(v / 1e9)
-    v >= 1_000_000 -> "%.1f млн просм.".format(v / 1e6)
-    v >= 1_000 -> "%.0f тыс. просм.".format(v / 1e3)
-    else -> "$v просм."
+    v >= 1_000_000_000 -> str(R.string.adapter_1f_mlrd_prosm).format(v / 1e9)
+    v >= 1_000_000 -> str(R.string.adapter_1f_mln_prosm).format(v / 1e6)
+    v >= 1_000 -> str(R.string.adapter_0f_tys_prosm).format(v / 1e3)
+    else -> str(R.string.adapter_prosm, v)
 }

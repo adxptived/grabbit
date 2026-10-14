@@ -1,5 +1,9 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.R
+
+import com.ytloader.app.str
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -53,10 +57,10 @@ object TaskActions {
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             )
         } catch (e: ActivityNotFoundException) {
-            toast(ctx, "Нет приложения для открытия. Файл: ${t.savedPath}")
+            toast(ctx, str(R.string.task_net_prilozheniya_dlya_otkrytiya, t.savedPath))
         } catch (e: Exception) {
             AppLog.e("UI", "Не удалось открыть файл", e)
-            toast(ctx, "Файл не найден — возможно, удалён")
+            toast(ctx, str(R.string.task_fayl_ne_nayden_vozmozhno))
         }
     }
 
@@ -65,13 +69,13 @@ object TaskActions {
         val send = Intent(Intent.ACTION_SEND).setType(t.mime ?: "video/*")
             .putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(send, "Поделиться"))
+        ctx.startActivity(Intent.createChooser(send, str(R.string.dl_podelitsya)))
     }
 
     fun copyLink(ctx: Context, t: DownloadTask) {
         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("url", t.url))
-        toast(ctx, "Ссылка скопирована")
+        toast(ctx, str(R.string.task_ssylka_skopirovana))
     }
 
     /** Удаляет файл с телефона и запись из списка. */
@@ -83,7 +87,7 @@ object TaskActions {
             val ok = deleteNow(app, t)
             AppLog.i("UI", "Удалён файл «${t.title}»: ${if (ok) "да" else "не найден"}")
             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                toast(app, if (ok) "Файл удалён" else "Запись убрана (файл не найден)")
+                toast(app, if (ok) str(R.string.task_fayl_udalen) else str(R.string.task_zapis_ubrana_fayl_ne))
             }
         }
     }

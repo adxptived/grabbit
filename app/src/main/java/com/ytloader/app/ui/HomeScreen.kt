@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.Manifest
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.content.ClipboardManager
@@ -62,7 +64,7 @@ internal fun MainActivity.pasteFromClipboard() {
     }.getOrNull().orEmpty()
     val urls = extractUrls(text)
     if (urls.isEmpty()) {
-        snack("В буфере обмена нет ссылки")
+        snack(str(R.string.home_v_bufere_obmena_net))
     } else {
         b.urlInput.setText(urls.joinToString(" "))
         fetch()
@@ -77,7 +79,7 @@ internal fun MainActivity.fetch(autoEnqueue: Boolean = false) {
     extractUrls(text).takeIf { it.size > 1 }?.let { askBatch(it); return }
     val url = extractUrl(text)
     if (url == null) {
-        if (text.length >= 2) search(text) else b.urlLayout.error = "Вставьте ссылку или напишите, что найти"
+        if (text.length >= 2) search(text) else b.urlLayout.error = str(R.string.home_vstavte_ssylku_ili_napishite)
         return
     }
     b.urlLayout.error = null
@@ -94,27 +96,27 @@ internal fun MainActivity.askBatch(urls: List<String>) {
     var choice = if (Prefs.startMode == "audio") 1 else 0
     MaterialAlertDialogBuilder(this)
         // у диалога со списком вариантов не бывает текста — всё нужное в заголовке
-        .setTitle("Скачать ${urls.size} ${plural(urls.size, "ссылку", "ссылки", "ссылок")}?")
-        .setSingleChoiceItems(arrayOf("Видео в лучшем качестве", "Только звук (${Prefs.audioFormat.uppercase()})"), choice) { _, w -> choice = w }
-        .setPositiveButton("Скачать все") { _, _ ->
+        .setTitle(str(R.string.home_skachat, urls.size, plural(urls.size, "ссылку", "ссылки", "ссылок")))
+        .setSingleChoiceItems(arrayOf(str(R.string.home_video_v_luchshem_kachestve), str(R.string.home_tolko_zvuk, Prefs.audioFormat.uppercase())), choice) { _, w -> choice = w }
+        .setPositiveButton(str(R.string.home_skachat_vse)) { _, _ ->
             val o = if (choice == 1) audio else best
             val tasks = urls.map { u ->
                 DownloadTask(
                     url = u, title = u, thumbnail = null, platform = hostPlatform(u),
-                    quality = if (o.audioOnly) "Звук ${Prefs.audioFormat.uppercase()}" else o.label,
+                    quality = if (o.audioOnly) str(R.string.home_zvuk, Prefs.audioFormat.uppercase()) else o.label,
                     selector = o.selector, audioOnly = o.audioOnly,
                 )
             }.filter { t -> DownloadRepo.tasks.value.none { it.url == t.url && it.isActive } }
-            if (tasks.isEmpty()) { snack("Эти ссылки уже скачиваются"); return@setPositiveButton }
+            if (tasks.isEmpty()) { snack(str(R.string.home_eti_ssylki_uzhe_skachivayutsya)); return@setPositiveButton }
             DownloadRepo.add(tasks)
             urls.forEach { com.ytloader.app.Recents.addLink(it, null) }
             DownloadService.start(this)
             b.urlInput.setText("")
-            snackbar("В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
-                .setAction("Смотреть") { openTab(R.id.nav_downloads) }
+            snackbar(str(R.string.home_v_ochered_dobavleno, tasks.size), Snackbar.LENGTH_LONG)
+                .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
                 .show()
         }
-        .setNegativeButton("Отмена", null)
+        .setNegativeButton(str(R.string.dl_otmena), null)
         .show()
 }
 
@@ -135,7 +137,7 @@ internal fun MainActivity.hostPlatform(url: String): String {
         "vk" in h -> "VK"
         "rutube" in h -> "Rutube"
         "tiktok" in h -> "TikTok"
-        else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }.ifEmpty { "Видео" }
+        else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }.ifEmpty { str(R.string.home_video) }
     }
 }
 
@@ -171,13 +173,13 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
             b.welcomeCard.visibility = View.GONE
             b.clipCard.visibility = View.GONE
             if (s.ytId != null) {
-                showPreview("https://i.ytimg.com/vi/${s.ytId}/hqdefault.jpg", s.title ?: "Загружаю…", s.author, "YouTube")
+                showPreview("https://i.ytimg.com/vi/${s.ytId}/hqdefault.jpg", s.title ?: str(R.string.home_zagruzhayu), s.author, "YouTube")
             } else {
                 info = null
                 b.infoCard.visibility = View.GONE
             }
             b.fetchProgress.visibility = if (s.ytId == null) View.VISIBLE else View.GONE
-            showStatus(if (Engine.state.value is Engine.State.Ready) null else "Жду запуска движка…")
+            showStatus(if (Engine.state.value is Engine.State.Ready) null else str(R.string.dl_zhdu_zapuska_dvizhka))
         }
         is MainViewModel.Screen.Loaded -> {
             com.ytloader.app.Recents.addLink(s.info.url, s.info.title)
@@ -191,12 +193,12 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
             b.welcomeCard.visibility = View.GONE
             b.infoCard.visibility = View.GONE
             b.fetchProgress.visibility = View.VISIBLE
-            showStatus("Ищу на YouTube: «${s.query}»…")
+            showStatus(str(R.string.home_ischu_na_youtube, s.query))
         }
         is MainViewModel.Screen.Results -> {
             b.fetchProgress.visibility = View.GONE
             showStatus(null)
-            b.searchTitle.text = "Результаты: «${s.query}»"
+            b.searchTitle.text = str(R.string.home_rezultaty, s.query)
             b.searchSection.reveal()
             b.welcomeCard.visibility = View.GONE
             b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
@@ -208,7 +210,7 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
         }
         is MainViewModel.Screen.NothingFound -> {
             b.fetchProgress.visibility = View.GONE
-            showStatus("Ничего не найдено — попробуйте другие слова")
+            showStatus(str(R.string.home_nichego_ne_naydeno_poprobuyte))
         }
         is MainViewModel.Screen.Failed -> {
             b.fetchProgress.visibility = View.GONE
@@ -228,11 +230,11 @@ internal fun MainActivity.showPreview(thumb: String, title: String, meta: String
     b.platformBadge.text = platform
     b.durationBadge.visibility = View.GONE
     b.qualityGroup.removeAllViews()
-    b.qualityHint.text = "Получаю доступные качества…"
+    b.qualityHint.text = str(R.string.home_poluchayu_dostupnye_kachestva)
     b.formatsProgress.visibility = View.VISIBLE
     b.entriesSection.visibility = View.GONE
     b.downloadBtn.isEnabled = false
-    b.downloadBtn.text = "Подождите…"
+    b.downloadBtn.text = str(R.string.home_podozhdite)
 }
 
 internal fun MainActivity.showInfo(i: MediaInfo) {
@@ -258,7 +260,7 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     )
     val dur = when {
         i.isLive -> "LIVE"
-        i.isPlaylist -> "${i.entries.size} видео"
+        i.isPlaylist -> str(R.string.home_video_2, i.entries.size)
         else -> formatDuration(i.duration)
     }
     b.durationBadge.text = dur
@@ -304,7 +306,7 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
         b.entriesSection.visibility = View.GONE
         entriesAdapter = null
     }
-    if (i.isLive) showStatus("Это прямой эфир. Скачается с текущего момента — лучше дождаться записи (VOD).")
+    if (i.isLive) showStatus(str(R.string.home_eto_pryamoy_efir_skachaetsya))
     updateDownloadButton()
 }
 
@@ -321,12 +323,12 @@ internal fun MainActivity.updateDownloadButton() {
     val i = info ?: return
     if (i.isPlaylist) {
         val n = i.entries.count { it.checked }
-        b.entriesTitle.text = "Эпизоды · выбрано $n из ${i.entries.size}"
-        b.selectAllBtn.text = if (i.entries.all { it.checked }) "Снять все" else "Выбрать все"
-        b.downloadBtn.text = if (n > 0) "Скачать ($n)" else "Ничего не выбрано"
+        b.entriesTitle.text = str(R.string.home_epizody_vybrano_iz, n, i.entries.size)
+        b.selectAllBtn.text = if (i.entries.all { it.checked }) str(R.string.home_snyat_vse) else str(R.string.home_vybrat_vse)
+        b.downloadBtn.text = if (n > 0) str(R.string.home_skachat_2, n) else str(R.string.home_nichego_ne_vybrano)
         b.downloadBtn.isEnabled = n > 0
     } else {
-        b.downloadBtn.text = "Скачать"
+        b.downloadBtn.text = str(R.string.home_skachat_3)
         b.downloadBtn.isEnabled = true
     }
 }
@@ -335,17 +337,17 @@ internal fun MainActivity.updateDownloadButton() {
 
 internal fun MainActivity.enqueue() {
     val i = info ?: return
-    val o = selectedOption() ?: run { snack("Выберите качество"); return }
-    var quality = if (o.audioOnly) "Звук ${o.sub.substringBefore(" ·")}" else o.label
+    val o = selectedOption() ?: run { snack(str(R.string.home_vyberite_kachestvo)); return }
+    var quality = if (o.audioOnly) str(R.string.home_zvuk, o.sub.substringBefore(" ·")) else o.label
     var section: String? = null
     if (!i.isPlaylist && b.clipChip.isChecked) {
         val st = parseTime(b.clipStart.text?.toString().orEmpty())
         val en = parseTime(b.clipEnd.text?.toString().orEmpty())
-        b.clipStartLayout.error = if (st == null) "Формат мм:сс" else null
-        b.clipEndLayout.error = if (en == null || (st != null && en <= st)) "Позже начала" else null
+        b.clipStartLayout.error = if (st == null) str(R.string.home_format_mm_ss) else null
+        b.clipEndLayout.error = if (en == null || (st != null && en <= st)) str(R.string.home_pozzhe_nachala) else null
         if (st == null || en == null || en <= st) return
         section = "*$st-$en"
-        quality += " · фрагмент ${formatDuration(st).ifEmpty { "0:00" }}–${formatDuration(en)}"
+        quality += str(R.string.home_fragment, formatDuration(st).ifEmpty { "0:00" }, formatDuration(en))
     }
     val tasks = if (i.isPlaylist) {
         i.entries.filter { it.checked }.map { e ->
@@ -366,12 +368,12 @@ internal fun MainActivity.enqueue() {
     val dup = tasks.size == 1 && DownloadRepo.tasks.value.any {
         it.url == tasks[0].url && it.selector == tasks[0].selector && it.section == tasks[0].section && it.isActive
     }
-    if (dup) { snack("Это видео уже скачивается"); return }
+    if (dup) { snack(str(R.string.home_eto_video_uzhe_skachivaetsya)); return }
     DownloadRepo.add(tasks)
     DownloadService.start(this)
     b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-    snackbar(if (tasks.size == 1) "Загрузка началась" else "В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
-        .setAction("Смотреть") { openTab(R.id.nav_downloads) }
+    snackbar(if (tasks.size == 1) str(R.string.home_zagruzka_nachalas) else str(R.string.home_v_ochered_dobavleno, tasks.size), Snackbar.LENGTH_LONG)
+        .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
         .show()
 }
 
@@ -389,10 +391,10 @@ internal fun MainActivity.saveCover() {
         if (id != null) { add("https://i.ytimg.com/vi/$id/maxresdefault.jpg"); add("https://i.ytimg.com/vi/$id/sddefault.jpg") }
         i.thumbnail?.let { add(it) }
     }
-    snack("Сохраняю обложку…")
+    snack(str(R.string.home_sohranyayu_oblozhku))
     lifecycleScope.launch {
         val r = withContext(Dispatchers.IO) { runCatching { Saver.saveImage(this@saveCover, Saver.fetchImage(urls), i.title) } }
-        r.onSuccess { snack("Обложка сохранена: $it") }
+        r.onSuccess { snack(str(R.string.home_oblozhka_sohranena, it)) }
             .onFailure { AppLog.e("UI", "Обложка", it); snack("Не удалось сохранить обложку") }
     }
 }
@@ -400,7 +402,7 @@ internal fun MainActivity.saveCover() {
 internal fun MainActivity.updateEndIcon() {
     val empty = b.urlInput.text.isNullOrEmpty()
     b.urlLayout.setEndIconDrawable(if (empty) R.drawable.ic_paste else R.drawable.ic_close)
-    b.urlLayout.endIconContentDescription = if (empty) "Вставить" else "Очистить"
+    b.urlLayout.endIconContentDescription = if (empty) str(R.string.home_vstavit) else str(R.string.home_ochistit)
     b.urlLayout.setEndIconOnClickListener {
         if (b.urlInput.text.isNullOrEmpty()) pasteFromClipboard()
         else {
@@ -495,11 +497,11 @@ internal fun MainActivity.renderRecents() {
 internal fun MainActivity.showError(raw: String) {
     val r = raw.lowercase()
     b.errorTitle.text = when {
-        "unsupported url" in r -> "Этот сайт не поддерживается"
-        "unable to resolve host" in r || "timed out" in r || "network" in r -> "Нет связи с сайтом"
-        else -> "Не получилось открыть видео"
+        "unsupported url" in r -> str(R.string.home_etot_sayt_ne_podderzhivaetsya)
+        "unable to resolve host" in r || "timed out" in r || "network" in r -> str(R.string.home_net_svyazi_s_saytom)
+        else -> str(R.string.home_ne_poluchilos_otkryt_video)
     }
-    b.errorText.text = DownloadService.humanError(raw).removePrefix("Ошибка: ")
+    b.errorText.text = DownloadService.humanError(raw).removePrefix(str(R.string.home_oshibka))
     b.errUpdate.visibility = if ("403" in r || "sign in" in r || "older than" in r || "unsupported url" in r || "unable to extract" in r)
         View.VISIBLE else View.GONE
     b.errorCard.reveal()
@@ -512,8 +514,8 @@ internal fun MainActivity.hideError() {
 }
 
 internal fun MainActivity.formatViews(v: Long): String = when {
-    v >= 1_000_000_000 -> "%.1f млрд просмотров".format(v / 1e9)
-    v >= 1_000_000 -> "%.1f млн просмотров".format(v / 1e6)
-    v >= 1_000 -> "%.0f тыс. просмотров".format(v / 1e3)
-    else -> "$v просмотров"
+    v >= 1_000_000_000 -> str(R.string.home_1f_mlrd_prosmotrov).format(v / 1e9)
+    v >= 1_000_000 -> str(R.string.home_1f_mln_prosmotrov).format(v / 1e6)
+    v >= 1_000 -> str(R.string.home_0f_tys_prosmotrov).format(v / 1e3)
+    else -> str(R.string.home_prosmotrov, v)
 }

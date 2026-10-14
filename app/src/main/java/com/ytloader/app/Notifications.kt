@@ -20,10 +20,10 @@ object Notifications {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CH_PROGRESS, "Ход загрузки", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CH_PROGRESS, str(R.string.notif_hod_zagruzki), NotificationManager.IMPORTANCE_LOW)
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_DONE, "Загрузка завершена", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CH_DONE, str(R.string.notif_zagruzka_zavershena), NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
 
@@ -57,24 +57,24 @@ object Notifications {
 
         val title = when {
             running.size == 1 -> running[0].title
-            running.size > 1 -> "Загружается: ${running.size}"
-            queued > 0 -> "Подготовка…"
+            running.size > 1 -> str(R.string.dl_zagruzhaetsya, running.size)
+            queued > 0 -> str(R.string.notif_podgotovka)
             else -> "Grabbit"
         }
         val text = when {
             running.size == 1 -> taskLine(running[0])
             running.size > 1 -> listOfNotNull("$avg%", DownloadService.speedText(speed).ifEmpty { null }).joinToString(" · ")
-            else -> "Запуск движка…"
+            else -> str(R.string.notif_zapusk_dvizhka)
         }
         val style = NotificationCompat.InboxStyle()
         running.take(5).forEach { style.addLine("${it.title.take(40)} — ${taskLine(it)}") }
-        if (queued > 0) style.setSummaryText("в очереди: $queued")
+        if (queued > 0) style.setSummaryText(str(R.string.notif_v_ocheredi, queued))
 
         return NotificationCompat.Builder(ctx, CH_PROGRESS)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText(if (queued > 0) "в очереди: $queued" else null)
+            .setSubText(if (queued > 0) str(R.string.notif_v_ocheredi, queued) else null)
             .setStyle(if (running.size > 1) style else null)
             .setProgress(100, avg.coerceIn(0, 100), busy)
             .setOngoing(true)
@@ -82,8 +82,8 @@ object Notifications {
             .setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppIntent(ctx))
-            .addAction(R.drawable.ic_pause, "Пауза", serviceIntent(ctx, DownloadService.ACTION_PAUSE_ALL, 1))
-            .addAction(R.drawable.ic_close, "Отменить всё", serviceIntent(ctx, DownloadService.ACTION_CANCEL_ALL, 2))
+            .addAction(R.drawable.ic_pause, str(R.string.adapter_pauza), serviceIntent(ctx, DownloadService.ACTION_PAUSE_ALL, 1))
+            .addAction(R.drawable.ic_close, str(R.string.dl_otmenit_vse), serviceIntent(ctx, DownloadService.ACTION_CANCEL_ALL, 2))
             .build()
     }
 
@@ -91,7 +91,7 @@ object Notifications {
     fun taskLine(t: DownloadTask): String = when (t.stage) {
         Stage.VIDEO, Stage.AUDIO -> listOfNotNull(
             "%.0f%%".format(t.progress),
-            if (t.parts > 1) (if (t.stage == Stage.VIDEO) "видео" else "звук") else null,
+            if (t.parts > 1) (if (t.stage == Stage.VIDEO) str(R.string.sheet_video) else str(R.string.sheet_zvuk)) else null,
             DownloadService.speedText(t.speedBps).ifEmpty { null },
             DownloadService.etaText(t.eta).ifEmpty { null }?.let { "~$it" },
         ).joinToString(" · ")
@@ -126,7 +126,7 @@ object Notifications {
         } else openAppIntent(ctx)
         val n = NotificationCompat.Builder(ctx, CH_DONE)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(if (ok) "Скачано" else "Ошибка загрузки")
+            .setContentTitle(if (ok) str(R.string.sheet_skachano) else str(R.string.notif_oshibka_zagruzki))
             .setContentText(task.title)
             .setAutoCancel(true)
             .setContentIntent(intent)

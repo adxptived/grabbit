@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -78,7 +80,7 @@ class LogsActivity : AppCompatActivity() {
             if (color != null) sb.setSpan(ForegroundColorSpan(color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         b.logText.text = if (sb.isBlank()) {
-            if (errorsOnly) "Ошибок нет" else "Лог пуст"
+            if (errorsOnly) str(R.string.logs_oshibok_net) else str(R.string.logs_log_pust)
         } else sb
         b.scroll.post { b.scroll.fullScroll(View.FOCUS_DOWN) }
     }
@@ -86,31 +88,31 @@ class LogsActivity : AppCompatActivity() {
     private fun copy() {
         val text = raw.takeLast(60_000)
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("logs", text))
-        Toast.makeText(this, "Логи скопированы", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, str(R.string.logs_logi_skopirovany), Toast.LENGTH_SHORT).show()
     }
 
     private fun share() {
         lifecycleScope.launch {
             val f = withContext(Dispatchers.IO) { AppLog.export() }
             if (f == null || f.length() == 0L) {
-                Toast.makeText(this@LogsActivity, "Лог пуст", Toast.LENGTH_SHORT).show(); return@launch
+                Toast.makeText(this@LogsActivity, str(R.string.logs_log_pust), Toast.LENGTH_SHORT).show(); return@launch
             }
             val uri = FileProvider.getUriForFile(this@LogsActivity, "$packageName.files", f)
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, "Grabbit — логи")
+                .putExtra(Intent.EXTRA_SUBJECT, str(R.string.logs_grabbit_logi))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(send, "Отправить логи"))
+            startActivity(Intent.createChooser(send, str(R.string.logs_otpravit_logi)))
         }
     }
 
     private fun confirmClear() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Очистить логи?")
-            .setPositiveButton("Очистить") { _, _ ->
+            .setTitle(str(R.string.logs_ochistit_logi))
+            .setPositiveButton(str(R.string.home_ochistit)) { _, _ ->
                 lifecycleScope.launch { withContext(Dispatchers.IO) { AppLog.clear() }; load() }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(str(R.string.dl_otmena), null)
             .show()
     }
 
