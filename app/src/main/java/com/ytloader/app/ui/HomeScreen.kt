@@ -56,7 +56,7 @@ internal fun MainActivity.extractUrls(text: String): List<String> =
     Regex("https?://\\S+").findAll(text).map { it.value.trimEnd(')', ']', '.', ',', ';') }.distinct().toList()
 
 internal fun MainActivity.pasteFromClipboard() {
-    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
     val text = runCatching {
         cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
     }.getOrNull().orEmpty()
@@ -149,7 +149,7 @@ internal fun MainActivity.search(query: String) {
 /** Экран по состоянию ViewModel. */
 internal fun MainActivity.render(s: MainViewModel.Screen) {
     // возвращаемся на стартовый экран — «Недавние» могли пополниться
-    if (s is MainViewModel.Screen.Idle && ::hero.isInitialized && !hero.isCentered) renderRecents()
+    if (s is MainViewModel.Screen.Idle && heroReady && !hero.isCentered) renderRecents()
     // пустой экран — блок ввода по центру; есть что показать — блок уезжает наверх
     val wasCentered = hero.isCentered
     hero.setCentered(s is MainViewModel.Screen.Idle || s is MainViewModel.Screen.NothingFound)
@@ -488,7 +488,7 @@ internal fun MainActivity.renderRecents() {
             setBackgroundColor(ContextCompat.getColor(context, R.color.glass_stroke))
         })
     }
-    if (::hero.isInitialized) hero.setHidden(b.heroFooter, items.isEmpty())
+    if (heroReady) hero.setHidden(b.heroFooter, items.isEmpty())
     else b.heroFooter.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
 }
 

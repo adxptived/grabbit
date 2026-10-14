@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var tasksAdapter: TasksAdapter
     internal val vm: MainViewModel by viewModels()
     internal lateinit var hero: HeroController
+    internal val heroReady get() = ::hero.isInitialized
 
     internal val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
