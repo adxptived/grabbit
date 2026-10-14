@@ -108,6 +108,9 @@
         <SwitchPreferenceCompat
         app:key="verbose_logs" app:title="Подробные логи" app:summary="Записывать весь вывод yt-dlp"
         app:defaultValue="false" app:iconSpaceReserved="false" />
+        <Preference app:key="clear_cache" app:title="Очистить кэш"
+            app:summary="Превью, картинки, данные о видео и недокачанные части ошибок"
+            app:iconSpaceReserved="false" />
         <Preference app:key="open_logs" app:title="Открыть логи" app:iconSpaceReserved="false" />
     </PreferenceScreen>
 

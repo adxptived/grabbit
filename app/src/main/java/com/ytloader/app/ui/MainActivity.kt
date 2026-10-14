@@ -889,7 +889,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Мини-панель загрузки ----------
 
-    private var miniThumbUrl: String? = null
+    private var miniThumbUrl: Any? = null
 
     private fun renderMiniBar(list: List<DownloadTask>) {
         val running = list.filter { it.status == Status.RUNNING }
@@ -905,9 +905,10 @@ class MainActivity : AppCompatActivity() {
         } else if (!show) b.miniBar.visibility = View.GONE
         if (!show) return
         val t = running.firstOrNull() ?: list.first { it.status == Status.QUEUED }
-        if (miniThumbUrl != t.thumbnail) {
-            miniThumbUrl = t.thumbnail
-            b.miniThumb.load(t.thumbnail) { crossfade(true) }
+        val thumb = com.ytloader.app.ThumbCache.model(t)
+        if (miniThumbUrl != thumb) {
+            miniThumbUrl = thumb
+            b.miniThumb.load(thumb) { crossfade(true) }
         }
         b.miniTitle.text = if (running.size > 1) "Загружается: ${running.size}" else t.title
         val extra = (running.size - 1 + queued).takeIf { it > 0 && running.size <= 1 }?.let { " · ещё $it" }.orEmpty()

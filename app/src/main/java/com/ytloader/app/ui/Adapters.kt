@@ -80,9 +80,10 @@ class TasksAdapter(
         val b = h.b
         b.title.text = t.title
         b.quality.text = "${t.platform} · ${t.quality.replace(" ✂", " · фрагмент")}"
-        if (b.thumb.tag != t.thumbnail) {
-            b.thumb.tag = t.thumbnail
-            b.thumb.load(t.thumbnail) { crossfade(true) }
+        val thumb = com.ytloader.app.ThumbCache.model(t)
+        if (b.thumb.tag != thumb) {
+            b.thumb.tag = thumb
+            b.thumb.load(thumb) { crossfade(true) }
         }
 
         // Значок на превью

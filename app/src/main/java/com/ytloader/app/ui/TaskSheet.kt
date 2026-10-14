@@ -38,7 +38,7 @@ class TaskSheet : BottomSheetDialogFragment() {
     private var _b: SheetTaskBinding? = null
     private val b get() = _b!!
     private val taskId get() = requireArguments().getString(ARG_ID)!!
-    private var lastThumb: String? = null
+    private var lastThumb: Any? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _b = SheetTaskBinding.inflate(inflater, container, false)
@@ -64,9 +64,10 @@ class TaskSheet : BottomSheetDialogFragment() {
         val t = DownloadRepo.get(taskId) ?: run { dismissAllowingStateLoss(); return }
         val ctx = requireContext()
 
-        if (lastThumb != t.thumbnail) {
-            lastThumb = t.thumbnail
-            b.thumb.load(t.thumbnail) { crossfade(true) }
+        val thumb = com.ytloader.app.ThumbCache.model(t)
+        if (lastThumb != thumb) {
+            lastThumb = thumb
+            b.thumb.load(thumb) { crossfade(true) }
         }
         b.title.text = t.title
         b.meta.text = listOf(t.platform, t.quality, DATE.format(Date(t.createdAt))).joinToString(" · ")
