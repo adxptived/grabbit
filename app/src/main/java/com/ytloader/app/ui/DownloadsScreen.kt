@@ -60,7 +60,6 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     val m = pm.menu
     if (t.status == Status.DONE) {
         m.add(0, 1, 0, str(R.string.adapter_otkryt))
-        m.add(0, 8, 0, str(R.string.dl_otkryt_v_drugom_prilozhenii))
         m.add(0, 2, 0, str(R.string.dl_podelitsya))
     }
     m.add(0, 3, 0, str(R.string.dl_podrobnee))
@@ -71,7 +70,6 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     pm.setOnMenuItemClickListener {
         when (it.itemId) {
             1 -> TaskActions.open(this, t)
-            8 -> TaskActions.openExternal(this, t)
             2 -> TaskActions.share(this, t)
             3 -> TaskSheet.newInstance(t.id).show(supportFragmentManager, "task")
             4 -> TaskActions.copyLink(this, t)
