@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 32
         versionName = "4.10"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Постоянный ключ подписи — чтобы новые версии ставились поверх старых
@@ -104,6 +105,10 @@ dependencies {
     implementation("androidx.media3:media3-session:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     // настоящий org.json вместо заглушки из android.jar
     testImplementation("org.json:json:20240303")
 }
