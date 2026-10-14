@@ -185,7 +185,21 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
             com.ytloader.app.Recents.addLink(s.info.url, s.info.title)
             b.fetchProgress.visibility = View.GONE
             showStatus(null)
-            if (info !== s.info) showInfo(s.info)
+            if (info !== s.info) {
+                val cur = info
+                if (cur != null && cur.url == s.info.url && heightsOf(cur) == heightsOf(s.info)) {
+                    // пришёл полный ответ yt-dlp для той же карточки — выбор пользователя не трогаем
+                    info = s.info
+                } else {
+                    val keep = selectedOption()?.let { it.audioOnly to it.height }
+                    showInfo(s.info)
+                    // список качеств уточнился — оставляем то же качество, если оно есть
+                    if (cur?.url == s.info.url && keep != null) {
+                        val idx = options.indexOfFirst { it.audioOnly == keep.first && it.height == keep.second }
+                        if (idx >= 0) (b.qualityGroup.getChildAt(idx) as? com.google.android.material.chip.Chip)?.isChecked = true
+                    }
+                }
+            }
             if (vm.consumeAutoEnqueue() && s.info.isPlaylist == false) enqueue()
         }
         is MainViewModel.Screen.Searching -> {
@@ -519,3 +533,6 @@ internal fun MainActivity.formatViews(v: Long): String = when {
     v >= 1_000 -> str(R.string.home_0f_tys_prosmotrov).format(v / 1e3)
     else -> str(R.string.home_prosmotrov, v)
 }
+
+/** Набор высот видео — по нему понятно, изменился ли список качеств. */
+internal fun heightsOf(i: MediaInfo): Set<Int> = i.formats.map { it.height }.toSet()

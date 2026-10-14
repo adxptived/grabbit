@@ -49,6 +49,32 @@ class ParsingTest {
         assertNull(Engine.versionAgeDays("nightly", cal.timeInMillis))
     }
 
+    @Test fun quickYoutubeFormats() {
+        val json = """
+        {"playabilityStatus":{"status":"OK"},
+         "videoDetails":{"title":"Клип","author":"Канал","lengthSeconds":"200","viewCount":"1234",
+           "thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/a.jpg"},{"url":"https://i.ytimg.com/b.jpg"}]}},
+         "streamingData":{
+           "formats":[{"mimeType":"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"","height":360,"fps":30,"bitrate":500000}],
+           "adaptiveFormats":[
+             {"mimeType":"video/mp4; codecs=\"avc1.640028\"","height":1080,"fps":60,"contentLength":"50000000"},
+             {"mimeType":"video/webm; codecs=\"vp9\"","height":2160,"fps":30,"contentLength":"200000000"},
+             {"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","contentLength":"3000000"},
+             {"mimeType":"audio/webm; codecs=\"opus\"","contentLength":"2500000"}]}}
+        """
+        val i = YtQuick.parse(JSONObject(json), "abcdefghijk")!!
+        assertEquals("Клип", i.title)
+        assertEquals("Канал", i.uploader)
+        assertEquals(200L, i.duration)
+        assertEquals(3_000_000L, i.audioSize)
+        assertEquals(setOf(360, 1080, 2160), i.formats.map { it.height }.toSet())
+        val hd = i.formats.first { it.height == 1080 }
+        assertEquals("avc1.640028", hd.vcodec); assertEquals("none", hd.acodec); assertEquals(60, hd.fps)
+        assertEquals("mp4a.40.2", i.formats.first { it.height == 360 }.acodec)
+        assertEquals("https://i.ytimg.com/b.jpg", i.thumbnail)
+        assertNull(YtQuick.parse(JSONObject("""{"playabilityStatus":{"status":"LOGIN_REQUIRED"}}"""), "x"))
+    }
+
     @Test fun titleFromFileName() {
         assertEquals("Песня", DownloadService.titleFromFile(java.io.File("/x/Песня [dQw4w9WgXcQ].mp4")))
         assertEquals("Автор — Песня", DownloadService.titleFromFile(java.io.File("/x/Автор — Песня.m4a")))
