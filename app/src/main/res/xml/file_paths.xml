@@ -2,5 +2,6 @@
 <!-- Только то, чем приложение действительно делится: логи и файлы в «Загрузках» (Android 9 и ниже) -->
 <paths>
     <files-path name="logs" path="logs/" />
+    <cache-path name="updates" path="updates/" />
     <external-path name="downloads" path="Download/" />
 </paths>

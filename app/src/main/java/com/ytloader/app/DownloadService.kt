@@ -58,6 +58,7 @@ class DownloadService : Service() {
         if (DownloadRepo.hasQueued()) {
             acquireWakeLock()
             startTicker()
+            watchNetwork()
             val want = Prefs.parallel
             while (workers.get() < want) {
                 workers.incrementAndGet()
@@ -93,6 +94,15 @@ class DownloadService : Service() {
                 return
             }
             while (true) {
+                // нет сети или включено «Только по Wi-Fi» — очередь ждёт, а не падает с ошибкой
+                NetworkGate.waitReason()?.let { reason ->
+                    if (!DownloadRepo.hasQueued()) return
+                    DownloadRepo.markQueued(reason)
+                    AppLog.i(TAG, reason)
+                    NetworkGate.awaitAllowed()
+                    DownloadRepo.markQueued("В очереди")
+                    AppLog.i(TAG, "Сеть появилась — продолжаю")
+                }
                 val task = DownloadRepo.claimNext() ?: break
                 runTask(task)
             }
@@ -172,6 +182,7 @@ class DownloadService : Service() {
                 )
             }
             dir.deleteRecursively()
+            netRetries.remove(id)
             if (isYt && client != Prefs.ytClient) {
                 AppLog.i(TAG, "Запоминаю рабочий клиент YouTube: ${client.ifEmpty { "по умолчанию" }}")
                 Prefs.ytClient = client
@@ -220,6 +231,22 @@ class DownloadService : Service() {
                     return runTask(task, forceNative, afterUpdate = true, noInfoJson = true, clientIdx = clientIdx + 1)
                 }
             }
+            // обрыв сети: недокачанное сохраняется, загрузка ждёт сеть и продолжается сама
+            if (isNetworkError(raw)) {
+                val n = (netRetries[id] ?: 0) + 1
+                if (n <= 5 || !NetworkGate.allowed()) {
+                    netRetries[id] = n
+                    val reason = NetworkGate.waitReason() ?: "Обрыв связи — повторяю…"
+                    AppLog.w(TAG, "Сетевая ошибка ($n): ${raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(200)} — $reason")
+                    DownloadRepo.update(id) {
+                        it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = reason, speed = "", speedBps = 0, eta = 0)
+                    }
+                    // пауза перед повтором при живой сети, чтобы не долбить сайт
+                    if (NetworkGate.allowed()) Thread.sleep(n * 3000L)
+                    return
+                }
+            }
+            netRetries.remove(id)
             AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
             fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
         } finally {
@@ -251,11 +278,42 @@ class DownloadService : Service() {
         return merged.maxByOrNull { it.length() }
     }
 
+    /** Загрузку остановили снаружи: пауза, отмена или возврат в очередь из-за сети. */
     private fun stoppedByUser(id: String): Boolean {
         val st = DownloadRepo.get(id)?.status
         if (st == Status.PAUSED) AppLog.i(TAG, "Поставлено на паузу")
         if (st == Status.CANCELED) AppLog.i(TAG, "Прервано пользователем")
-        return st == Status.PAUSED || st == Status.CANCELED || st == null
+        if (st == Status.QUEUED) AppLog.i(TAG, "Возвращено в очередь: ${DownloadRepo.get(id)?.message}")
+        return st == Status.PAUSED || st == Status.CANCELED || st == Status.QUEUED || st == null
+    }
+
+    private var netWatcher: Job? = null
+
+    /** Пропала сеть (или осталась только мобильная при «Только по Wi-Fi») — идущие загрузки встают в очередь. */
+    private fun watchNetwork() {
+        if (netWatcher?.isActive == true) return
+        netWatcher = scope.launch {
+            NetworkGate.state.collect { n ->
+                val reason = NetworkGate.waitReason(n) ?: return@collect
+                DownloadRepo.tasks.value.filter { it.status == Status.RUNNING && it.stage != Stage.SAVING }.forEach {
+                    AppLog.w(TAG, "$reason: «${it.title}» ждёт")
+                    DownloadRepo.requeue(it.id, reason)
+                }
+            }
+        }
+    }
+
+    /** Сколько раз загрузка уже вставала в очередь из-за сетевой ошибки. */
+    private val netRetries = ConcurrentHashMap<String, Int>()
+
+    private fun isNetworkError(raw: String): Boolean {
+        val r = raw.lowercase()
+        return listOf(
+            "unable to resolve host", "network is unreachable", "timed out", "connection reset",
+            "connection refused", "connection aborted", "temporary failure in name resolution",
+            "failed to resolve", "no address associated", "software caused connection abort",
+            "remote end closed connection", "incompleteread", "errno 101", "errno 104", "errno 110",
+        ).any { it in r }
     }
 
     private fun fail(task: DownloadTask, msg: String, raw: String) {

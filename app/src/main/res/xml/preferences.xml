@@ -28,6 +28,14 @@
         <SwitchPreferenceCompat
         app:key="no_playlist" app:title="Ссылка на видео из плейлиста — только это видео"
         app:defaultValue="true" app:summary="Выключите, чтобы получать весь плейлист" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+        app:key="wifi_only" app:title="Только по Wi-Fi" app:defaultValue="false"
+        app:summary="По мобильной сети загрузки ждут Wi-Fi и продолжаются сами"
+        app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+        app:key="auto_resume" app:title="Продолжать прерванные" app:defaultValue="true"
+        app:summary="Если приложение закрылось во время загрузки — продолжить при следующем открытии"
+        app:iconSpaceReserved="false" />
     </PreferenceScreen>
 
     <PreferenceScreen app:key="tab_speed" app:title="Скорость" app:iconSpaceReserved="false">
@@ -117,6 +125,9 @@
     <PreferenceScreen app:key="tab_about" app:title="О программе" app:iconSpaceReserved="false">
         <Preference app:key="about" app:title="Grabbit" app:iconSpaceReserved="false" />
         <Preference app:key="check_app_now" app:title="Проверить обновления приложения" app:iconSpaceReserved="false" />
+        <Preference app:key="github_token" app:title="Токен GitHub"
+            app:summary="Нужен, чтобы обновляться из закрытого репозитория"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
         app:key="check_app_updates" app:title="Сообщать о новых версиях" app:defaultValue="true" app:iconSpaceReserved="false" />
         <Preference app:key="open_github" app:title="Страница проекта на GitHub" app:summary="Список изменений и все версии" app:iconSpaceReserved="false" />

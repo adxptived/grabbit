@@ -33,6 +33,8 @@ object Prefs {
     val retries get() = str("retries", "10")
     val downloader get() = str("downloader", "auto")
     val connections get() = str("connections", "16").toIntOrNull()?.coerceIn(1, 16) ?: 16
+    val wifiOnly get() = bool("wifi_only", false)
+    val autoResume get() = bool("auto_resume", true)
     val forceIpv4 get() = bool("force_ipv4", false)
     val parallel get() = str("parallel", "1").toIntOrNull()?.coerceIn(1, 3) ?: 1
 
