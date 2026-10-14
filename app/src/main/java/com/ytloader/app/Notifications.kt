@@ -40,6 +40,11 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    /** Отпечаток содержимого сводного уведомления: если не изменился — уведомление не перестраиваем. */
+    fun summaryKey(): String = DownloadRepo.tasks.value
+        .filter { it.status == Status.RUNNING || it.status == Status.QUEUED }
+        .joinToString("|") { "${it.id}:${it.status}:${it.stage}:${it.progress.toInt()}:${it.speedBps / 102_400}:${it.eta}:${it.message}" }
+
     /** Сводное уведомление о всех активных загрузках. */
     fun summary(ctx: Context): android.app.Notification {
         val all = DownloadRepo.tasks.value

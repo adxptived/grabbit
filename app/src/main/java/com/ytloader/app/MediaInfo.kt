@@ -91,11 +91,13 @@ object InfoFetcher {
     private var infoDir: java.io.File? = null
 
     fun init(ctx: android.content.Context) {
-        infoDir = java.io.File(ctx.cacheDir, "info").apply {
-            mkdirs()
-            // старые файлы (ссылки на видео живут несколько часов) удаляем
-            listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > INFO_TTL }?.forEach { it.delete() }
-        }
+        val dir = java.io.File(ctx.cacheDir, "info")
+        infoDir = dir
+        // старые файлы (ссылки на видео живут несколько часов) удаляем в фоне — запуск не ждёт
+        Thread({
+            dir.mkdirs()
+            dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > INFO_TTL }?.forEach { it.delete() }
+        }, "info-cleanup").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     const val INFO_TTL = 3 * 60 * 60 * 1000L
