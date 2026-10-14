@@ -84,11 +84,20 @@ object DownloadRepo {
     val loaded = _loaded.asStateFlow()
 
     private var store: File? = null
+    private var scope: CoroutineScope? = null
+
+    /** Удаление файлов (бывают гигабайты) — не на главном потоке. */
+    private fun deleteInBackground(vararg files: File) {
+        val s = scope
+        if (s == null) files.forEach { it.deleteRecursively() }
+        else s.launch(kotlinx.coroutines.Dispatchers.IO) { files.forEach { it.deleteRecursively() } }
+    }
     private var cacheRoot: File? = null
 
     @OptIn(FlowPreview::class)
     fun init(ctx: Context, scope: CoroutineScope) {
         store = File(ctx.filesDir, "downloads.json")
+        this.scope = scope
         cacheRoot = File(ctx.cacheDir, "dl")
         scope.launch {
             // история читается в фоне — запуск приложения её не ждёт
@@ -187,13 +196,13 @@ object DownloadRepo {
         val t = get(id) ?: return
         if (t.status == Status.DONE || t.status == Status.CANCELED) return
         update(id) { it.copy(status = Status.CANCELED, message = "Отменено", speed = "", speedBps = 0, eta = 0) }
-        if (t.status == Status.RUNNING) killProcess(id) else tempDir(id).deleteRecursively()
+        if (t.status == Status.RUNNING) killProcess(id) else deleteInBackground(tempDir(id))
         AppLog.i(TAG, "Отменено: «${t.title}»")
     }
 
     fun remove(id: String) {
         cancel(id)
-        tempDir(id).deleteRecursively()
+        deleteInBackground(tempDir(id))
         ThumbCache.delete(id)
         _tasks.update { l -> l.filterNot { it.id == id } }
     }
@@ -205,7 +214,8 @@ object DownloadRepo {
 
     fun clearFinished() {
         val removed = _tasks.value.filter { it.isFinished }
-        removed.forEach { tempDir(it.id).deleteRecursively(); ThumbCache.delete(it.id) }
+        deleteInBackground(*removed.map { tempDir(it.id) }.toTypedArray())
+        removed.forEach { ThumbCache.delete(it.id) }
         _tasks.update { l -> l.filterNot { it.isFinished } }
     }
 
