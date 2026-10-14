@@ -22,7 +22,8 @@ import kotlinx.coroutines.withContext
  * Состояние главного экрана: карточка видео и поиск. Живёт дольше Activity,
  * поэтому поворот экрана не прерывает загрузку информации.
  */
-class MainViewModel : ViewModel() {
+class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : ViewModel() {
+
 
     sealed interface Screen {
         data object Idle : Screen
@@ -46,6 +47,8 @@ class MainViewModel : ViewModel() {
     private val inflight = HashMap<String, Deferred<MediaInfo>>()
 
     fun fetch(url: String, autoEnqueue: Boolean = false) {
+        saved[KEY_URL] = url
+        saved.remove<String>(KEY_QUERY)
         this.autoEnqueue = autoEnqueue
         job?.cancel()
         // 1) кэш — мгновенно
@@ -101,6 +104,8 @@ class MainViewModel : ViewModel() {
     }
 
     fun search(query: String) {
+        saved[KEY_QUERY] = query
+        saved.remove<String>(KEY_URL)
         autoEnqueue = false
         job?.cancel()
         _screen.value = Screen.Searching(query)
@@ -119,6 +124,8 @@ class MainViewModel : ViewModel() {
     }
 
     fun clear() {
+        saved.remove<String>(KEY_URL)
+        saved.remove<String>(KEY_QUERY)
         autoEnqueue = false
         job?.cancel()
         _screen.value = Screen.Idle
@@ -126,4 +133,15 @@ class MainViewModel : ViewModel() {
 
     /** true один раз после загрузки карточки, если её нужно сразу поставить в очередь. */
     fun consumeAutoEnqueue(): Boolean = autoEnqueue.also { autoEnqueue = false }
+
+    init {
+        // система выгрузила приложение из памяти — возвращаем открытое видео или поиск
+        saved.get<String>(KEY_URL)?.let { fetch(it) }
+            ?: saved.get<String>(KEY_QUERY)?.let { search(it) }
+    }
+
+    private companion object {
+        const val KEY_URL = "url"
+        const val KEY_QUERY = "query"
+    }
 }
