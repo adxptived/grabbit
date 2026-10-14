@@ -574,6 +574,7 @@ class MainActivity : AppCompatActivity() {
         val m = pm.menu
         if (t.status == Status.DONE) {
             m.add(0, 1, 0, "Открыть")
+            m.add(0, 8, 0, "Открыть в другом приложении")
             m.add(0, 2, 0, "Поделиться")
         }
         m.add(0, 3, 0, "Подробнее")
@@ -584,6 +585,7 @@ class MainActivity : AppCompatActivity() {
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> TaskActions.open(this, t)
+                8 -> TaskActions.openExternal(this, t)
                 2 -> TaskActions.share(this, t)
                 3 -> TaskSheet.newInstance(t.id).show(supportFragmentManager, "task")
                 4 -> TaskActions.copyLink(this, t)
