@@ -29,12 +29,16 @@ class App : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         Prefs.init(this)
         AppLog.init(this)
+        CrashReport.init(this)
+        AppUpdater.init(this)
         Engine.initFiles(this)
         applyTheme(Prefs.theme)
         if (Prefs.dynamicColors) DynamicColors.applyToActivitiesIfAvailable(this)
         Notifications.createChannels(this)
+        NetworkGate.init(this)
         ThumbCache.init(this, scope)
         DownloadRepo.init(this, scope)
         InfoFetcher.init(this)
@@ -70,6 +74,9 @@ class App : Application(), coil.ImageLoaderFactory {
     }
 
     companion object {
+        lateinit var instance: App
+            private set
+
         @Volatile private var started = 0
 
         /** Пользователь сейчас в приложении. */
@@ -97,6 +104,7 @@ class App : Application(), coil.ImageLoaderFactory {
     private class CrashLogger(private val next: Thread.UncaughtExceptionHandler?) :
         Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
+            CrashReport.record(t, e)
             AppLog.e("CRASH", "Падение в потоке ${t.name}", e)
             AppLog.flush()
             next?.uncaughtException(t, e)

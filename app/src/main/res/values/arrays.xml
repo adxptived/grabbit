@@ -34,4 +34,19 @@
     <string-array name="downloader_values"><item>auto</item><item>aria2c</item><item>native</item></string-array>
     <string-array name="conn_names"><item>4</item><item>8</item><item>16 (максимум)</item></string-array>
     <string-array name="conn_values"><item>4</item><item>8</item><item>16</item></string-array>
+    <!-- шаблоны имени файла yt-dlp -->
+    <string-array name="name_template_names">
+        <item>Название [id]</item>
+        <item>Название</item>
+        <item>Автор — Название</item>
+        <item>Дата — Название</item>
+        <item>Автор — Дата — Название</item>
+    </string-array>
+    <string-array name="name_template_values" translatable="false">
+        <item>%(title).120B [%(id)s].%(ext)s</item>
+        <item>%(title).150B.%(ext)s</item>
+        <item>%(uploader,channel|Неизвестный автор).60B — %(title).120B.%(ext)s</item>
+        <item>%(upload_date>%Y-%m-%d|без даты)s — %(title).120B.%(ext)s</item>
+        <item>%(uploader,channel|Неизвестный автор).60B — %(upload_date>%Y-%m-%d|без даты)s — %(title).100B.%(ext)s</item>
+    </string-array>
 </resources>

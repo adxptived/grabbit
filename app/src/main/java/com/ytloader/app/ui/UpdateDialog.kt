@@ -1,5 +1,9 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.R
+
+import com.ytloader.app.str
+
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ytloader.app.AppUpdater
@@ -15,14 +19,14 @@ object UpdateDialog {
             .take(12)
             .joinToString("\n") { it.replace("**", "").replace(Regex("^[-*]\\s*"), "• ") }
         MaterialAlertDialogBuilder(a)
-            .setTitle("Доступна версия ${rel.version}")
-            .setMessage("У вас ${BuildConfig.VERSION_NAME}.\n\n$notes")
-            .setPositiveButton("Обновить") { _, _ ->
+            .setTitle(str(R.string.settings_dostupna_versiya, rel.version))
+            .setMessage(str(R.string.update_u_vas_n_n, BuildConfig.VERSION_NAME, notes))
+            .setPositiveButton(str(R.string.update_obnovit)) { _, _ ->
                 AppUpdater.downloadAndInstall(a, rel)
-                android.widget.Toast.makeText(a, "Скачиваю обновление — установка откроется автоматически", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(a, str(R.string.update_skachivayu_obnovlenie_ustanovka_otkroetsya), android.widget.Toast.LENGTH_LONG).show()
             }
-            .setNeutralButton("Пропустить") { _, _ -> Prefs.skippedVersion = rel.version }
-            .setNegativeButton("Позже", null)
+            .setNeutralButton(str(R.string.update_propustit)) { _, _ -> Prefs.skippedVersion = rel.version }
+            .setNegativeButton(str(R.string.update_pozzhe), null)
             .show()
     }
 }

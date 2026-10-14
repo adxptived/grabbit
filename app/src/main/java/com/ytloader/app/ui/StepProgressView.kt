@@ -1,5 +1,9 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.R
+
+import com.ytloader.app.str
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -210,15 +214,15 @@ class StepProgressView @JvmOverloads constructor(
 object TaskSteps {
 
     private fun keys(t: DownloadTask): List<Pair<Stage, String>> = buildList {
-        add(Stage.CONNECTING to "Старт")
+        add(Stage.CONNECTING to str(R.string.adapter_start))
         when {
-            t.audioOnly -> add(Stage.AUDIO to "Звук")
-            t.section != null -> add(Stage.VIDEO to "Фрагмент")
-            t.parts > 1 -> { add(Stage.VIDEO to "Видео"); add(Stage.AUDIO to "Звук") }
-            else -> add(Stage.VIDEO to "Загрузка")
+            t.audioOnly -> add(Stage.AUDIO to str(R.string.adapter_zvuk_2))
+            t.section != null -> add(Stage.VIDEO to str(R.string.step_fragment))
+            t.parts > 1 -> { add(Stage.VIDEO to str(R.string.home_video)); add(Stage.AUDIO to str(R.string.adapter_zvuk_2)) }
+            else -> add(Stage.VIDEO to str(R.string.settings_zagruzka))
         }
-        add(Stage.POSTPROCESS to "Обработка")
-        add(Stage.SAVING to "Готово")
+        add(Stage.POSTPROCESS to str(R.string.adapter_obrabotka))
+        add(Stage.SAVING to str(R.string.adapter_gotovo))
     }
 
     fun apply(v: StepProgressView, t: DownloadTask) {

@@ -58,6 +58,7 @@ class DownloadService : Service() {
         if (DownloadRepo.hasQueued()) {
             acquireWakeLock()
             startTicker()
+            watchNetwork()
             val want = Prefs.parallel
             while (workers.get() < want) {
                 workers.incrementAndGet()
@@ -93,6 +94,15 @@ class DownloadService : Service() {
                 return
             }
             while (true) {
+                // нет сети или включено «Только по Wi-Fi» — очередь ждёт, а не падает с ошибкой
+                NetworkGate.waitReason()?.let { reason ->
+                    if (!DownloadRepo.hasQueued()) return
+                    DownloadRepo.markQueued(reason)
+                    AppLog.i(TAG, reason)
+                    NetworkGate.awaitAllowed()
+                    DownloadRepo.markQueued("В очереди")
+                    AppLog.i(TAG, "Сеть появилась — продолжаю")
+                }
                 val task = DownloadRepo.claimNext() ?: break
                 runTask(task)
             }
@@ -169,9 +179,12 @@ class DownloadService : Service() {
                     message = "Готово", fileSize = size, finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                     speed = "", speedBps = 0, eta = 0,
+                    // добавлено списком ссылок — название узнаём только из готового файла
+                    title = if (it.title == it.url) titleFromFile(file) else it.title,
                 )
             }
             dir.deleteRecursively()
+            netRetries.remove(id)
             if (isYt && client != Prefs.ytClient) {
                 AppLog.i(TAG, "Запоминаю рабочий клиент YouTube: ${client.ifEmpty { "по умолчанию" }}")
                 Prefs.ytClient = client
@@ -220,6 +233,22 @@ class DownloadService : Service() {
                     return runTask(task, forceNative, afterUpdate = true, noInfoJson = true, clientIdx = clientIdx + 1)
                 }
             }
+            // обрыв сети: недокачанное сохраняется, загрузка ждёт сеть и продолжается сама
+            if (isNetworkError(raw)) {
+                val n = (netRetries[id] ?: 0) + 1
+                if (n <= 5 || !NetworkGate.allowed()) {
+                    netRetries[id] = n
+                    val reason = NetworkGate.waitReason() ?: "Обрыв связи — повторяю…"
+                    AppLog.w(TAG, "Сетевая ошибка ($n): ${raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(200)} — $reason")
+                    DownloadRepo.update(id) {
+                        it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = reason, speed = "", speedBps = 0, eta = 0)
+                    }
+                    // пауза перед повтором при живой сети, чтобы не долбить сайт
+                    if (NetworkGate.allowed()) Thread.sleep(n * 3000L)
+                    return
+                }
+            }
+            netRetries.remove(id)
             AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
             fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
         } finally {
@@ -251,11 +280,42 @@ class DownloadService : Service() {
         return merged.maxByOrNull { it.length() }
     }
 
+    /** Загрузку остановили снаружи: пауза, отмена или возврат в очередь из-за сети. */
     private fun stoppedByUser(id: String): Boolean {
         val st = DownloadRepo.get(id)?.status
         if (st == Status.PAUSED) AppLog.i(TAG, "Поставлено на паузу")
         if (st == Status.CANCELED) AppLog.i(TAG, "Прервано пользователем")
-        return st == Status.PAUSED || st == Status.CANCELED || st == null
+        if (st == Status.QUEUED) AppLog.i(TAG, "Возвращено в очередь: ${DownloadRepo.get(id)?.message}")
+        return st == Status.PAUSED || st == Status.CANCELED || st == Status.QUEUED || st == null
+    }
+
+    private var netWatcher: Job? = null
+
+    /** Пропала сеть (или осталась только мобильная при «Только по Wi-Fi») — идущие загрузки встают в очередь. */
+    private fun watchNetwork() {
+        if (netWatcher?.isActive == true) return
+        netWatcher = scope.launch {
+            NetworkGate.state.collect { n ->
+                val reason = NetworkGate.waitReason(n) ?: return@collect
+                DownloadRepo.tasks.value.filter { it.status == Status.RUNNING && it.stage != Stage.SAVING }.forEach {
+                    AppLog.w(TAG, "$reason: «${it.title}» ждёт")
+                    DownloadRepo.requeue(it.id, reason)
+                }
+            }
+        }
+    }
+
+    /** Сколько раз загрузка уже вставала в очередь из-за сетевой ошибки. */
+    private val netRetries = ConcurrentHashMap<String, Int>()
+
+    private fun isNetworkError(raw: String): Boolean {
+        val r = raw.lowercase()
+        return listOf(
+            "unable to resolve host", "network is unreachable", "timed out", "connection reset",
+            "connection refused", "connection aborted", "temporary failure in name resolution",
+            "failed to resolve", "no address associated", "software caused connection abort",
+            "remote end closed connection", "incompleteread", "errno 101", "errno 104", "errno 110",
+        ).any { it in r }
     }
 
     private fun fail(task: DownloadTask, msg: String, raw: String) {
@@ -276,7 +336,9 @@ class DownloadService : Service() {
         addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
-        addOption("-o", dir.absolutePath + "/%(title).120B [%(id)s].%(ext)s")
+        addOption("-o", dir.absolutePath + "/" + Prefs.nameTemplate)
+        // имена без символов, которые не любят SD-карты и Windows (: ? * " < > |)
+        addOption("--windows-filenames")
         addOption("--no-playlist")
         addOption("--no-mtime")
         addOption("--continue")
@@ -522,6 +584,10 @@ class DownloadService : Service() {
         private const val UI_INTERVAL = 350L
         private const val MIN_FREE = 200L * 1024 * 1024
 
+        /** «Песня [dQw4w9WgXcQ].mp4» → «Песня» */
+        fun titleFromFile(f: File): String =
+            f.nameWithoutExtension.replace(Regex("\\s*\\[[\\w-]{6,}]$"), "").trim().ifEmpty { f.nameWithoutExtension }
+
         /** Промежуточный поток перед склейкой: «… [id].f137.mp4» */
         private val INTERMEDIATE_RE = Regex("\\.f\\d+[\\w-]*\\.\\w+$")
 
@@ -619,11 +685,11 @@ class DownloadService : Service() {
             val r = raw.lowercase()
             return when {
                 "sign in to confirm" in r || "not a bot" in r ->
-                    "YouTube просит вход. Загрузите cookies в настройках или обновите движок"
+                    "YouTube просит вход: Настройки → Аккаунт → «Войти в YouTube»"
                 "private video" in r -> "Видео приватное"
-                "subscriber" in r && "only" in r -> "Только для подписчиков — нужны cookies аккаунта"
+                "subscriber" in r && "only" in r -> "Только для подписчиков — войдите в аккаунт: Настройки → Аккаунт"
                 "members-only" in r || "join this channel" in r -> "Только для спонсоров канала"
-                "age" in r && ("restricted" in r || "confirm your age" in r) -> "Ограничение по возрасту — нужны cookies"
+                "age" in r && ("restricted" in r || "confirm your age" in r) -> "Ограничение по возрасту — войдите в YouTube: Настройки → Аккаунт"
                 "aria2c exited" in r -> "Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»"
                 "drm" in r -> "Видео защищено DRM, скачать нельзя"
                 "unsupported url" in r -> "Сайт не поддерживается"

@@ -25,8 +25,16 @@ object Saver {
             }
 
     fun save(ctx: Context, src: File): SavedFile {
-        val folder = Prefs.folder
         val mime = mimeOf(src)
+        // своя папка (SD-карта и т.п.) — через системный доступ к документам
+        Prefs.treeUri.takeIf { it.isNotEmpty() }?.let { tree ->
+            try {
+                return saveToTree(ctx, Uri.parse(tree), src, mime)
+            } catch (e: Exception) {
+                AppLog.e("Saver", "Не удалось сохранить в выбранную папку — сохраняю в «Загрузки»", e)
+            }
+        }
+        val folder = Prefs.folder
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = ctx.contentResolver
             val values = ContentValues().apply {
@@ -53,13 +61,48 @@ object Saver {
             @Suppress("DEPRECATION")
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
             dir.mkdirs()
-            val dst = File(dir, src.name)
+            val dst = uniqueFile(dir, src.name)
             java.io.FileOutputStream(dst).channel.use { out -> fastCopy(src, out) }
             MediaScannerConnection.scanFile(ctx, arrayOf(dst.absolutePath), arrayOf(mime), null)
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", dst)
             SavedFile(uri, dst.absolutePath, mime)
         }
     }
+
+    /** Имя, которое ещё не занято: «видео.mp4» → «видео (1).mp4» */
+    private fun uniqueFile(dir: File, name: String): File {
+        var f = File(dir, name)
+        var i = 1
+        val base = name.substringBeforeLast('.')
+        val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        while (f.exists()) f = File(dir, "$base (${i++})$ext")
+        return f
+    }
+
+    private fun saveToTree(ctx: Context, tree: Uri, src: File, mime: String): SavedFile {
+        val dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)
+            ?.takeIf { it.canWrite() } ?: error("Нет доступа к выбранной папке — выберите её заново в настройках")
+        val doc = dir.createFile(mime, src.name) ?: error("Не удалось создать файл в выбранной папке")
+        try {
+            ctx.contentResolver.openFileDescriptor(doc.uri, "w")!!.use { pfd ->
+                java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out) }
+            }
+        } catch (e: Exception) {
+            doc.delete()
+            throw e
+        }
+        return SavedFile(doc.uri, "${dir.name ?: "Папка"}/${doc.name ?: src.name}", mime)
+    }
+
+    /** Понятное имя выбранной папки для настроек. */
+    fun treeLabel(ctx: Context, tree: String): String? = runCatching {
+        val d = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, Uri.parse(tree)) ?: return null
+        val id = android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(tree))
+        // «primary:Movies/Grabbit» → «Память телефона/Movies/Grabbit», «1234-ABCD:Video» → «SD-карта/Video»
+        val (vol, path) = id.substringBefore(':') to id.substringAfter(':', "")
+        val volName = if (vol == "primary") "Память телефона" else "SD-карта"
+        if (path.isEmpty()) volName else "$volName/$path".ifEmpty { d.name }
+    }.getOrNull()
 
     /** Копирование через FileChannel — заметно быстрее потокового для больших видео. */
     private fun fastCopy(src: File, out: java.nio.channels.FileChannel) {
