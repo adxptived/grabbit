@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -35,11 +37,11 @@ class LoginActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val d = resources.displayMetrics.density
         toolbar = MaterialToolbar(this).apply {
-            title = "Вход в YouTube"
-            subtitle = "Войдите в аккаунт Google"
+            title = str(R.string.login_vhod_v_youtube)
+            subtitle = str(R.string.login_voydite_v_akkaunt_google)
             setNavigationIcon(R.drawable.ic_close)
             setNavigationOnClickListener { finish() }
-            menu.add(0, 1, 0, "Готово").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
+            menu.add(0, 1, 0, str(R.string.adapter_gotovo)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
             setOnMenuItemClickListener { if (it.itemId == 1) { saveAndFinish(manual = true); true } else false }
         }
         val progress = LinearProgressIndicator(this).apply { isIndeterminate = false; max = 100 }
@@ -102,7 +104,7 @@ class LoginActivity : AppCompatActivity() {
             listOf("https://www.youtube.com" to ".youtube.com", "https://accounts.google.com" to ".google.com"),
         )
         if (!isLoggedIn()) {
-            if (manual) Toast.makeText(this, "Вход ещё не выполнен", Toast.LENGTH_SHORT).show()
+            if (manual) Toast.makeText(this, str(R.string.login_vhod_esche_ne_vypolnen), Toast.LENGTH_SHORT).show()
             return
         }
         saved = true
@@ -110,7 +112,7 @@ class LoginActivity : AppCompatActivity() {
         Prefs.cookiesFile().writeText(text)
         val n = text.lines().count { it.isNotBlank() && !it.startsWith("#") }
         AppLog.i("Login", "Вход в YouTube выполнен, сохранено cookies: $n")
-        Toast.makeText(this, "Вход выполнен — cookies сохранены", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, str(R.string.login_vhod_vypolnen_cookies_sohraneny), Toast.LENGTH_SHORT).show()
         setResult(RESULT_OK)
         finish()
     }
@@ -129,7 +131,7 @@ object CookiesExport {
         val seen = HashSet<String>()
         return buildString {
             appendLine("# Netscape HTTP Cookie File")
-            appendLine("# Grabbit: вход в YouTube")
+            appendLine(str(R.string.login_grabbit_vhod_v_youtube))
             for ((url, domain) in sites) {
                 val raw = cm.getCookie(url) ?: continue
                 lines(raw, domain, expires).forEach { if (seen.add(it.substringBefore('\t') + it.split('\t').getOrNull(5))) appendLine(it) }

@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -75,11 +77,11 @@ class TaskSheet : BottomSheetDialogFragment() {
         // Заголовок статуса
         b.stage.text = when (t.status) {
             Status.RUNNING -> t.stage.title + partSuffix(t)
-            Status.QUEUED -> "В очереди"
-            Status.PAUSED -> "На паузе"
-            Status.DONE -> "Готово"
-            Status.ERROR -> "Ошибка"
-            Status.CANCELED -> "Отменено"
+            Status.QUEUED -> str(R.string.dl_v_ocheredi)
+            Status.PAUSED -> str(R.string.sheet_na_pauze)
+            Status.DONE -> str(R.string.adapter_gotovo)
+            Status.ERROR -> str(R.string.adapter_oshibka)
+            Status.CANCELED -> str(R.string.adapter_otmeneno)
         }
         b.percent.text = if (t.status == Status.DONE) "100%" else "%.0f%%".format(t.progress)
 
@@ -99,7 +101,7 @@ class TaskSheet : BottomSheetDialogFragment() {
             b.copyErrorBtn.setOnClickListener {
                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                     .setPrimaryClip(ClipData.newPlainText("error", "${t.url}\n${t.error}"))
-                android.widget.Toast.makeText(ctx, "Скопировано", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(ctx, str(R.string.sheet_skopirovano), android.widget.Toast.LENGTH_SHORT).show()
             }
         } else b.errorCard.visibility = View.GONE
 
@@ -109,26 +111,26 @@ class TaskSheet : BottomSheetDialogFragment() {
         // Кнопки
         when (t.status) {
             Status.RUNNING, Status.QUEUED -> {
-                b.primaryBtn.set("Пауза", R.drawable.ic_pause) { TaskActions.primary(ctx, t) }
-                b.secondaryBtn.set("Отменить", R.drawable.ic_close) { DownloadRepo.cancel(t.id) }
+                b.primaryBtn.set(str(R.string.adapter_pauza), R.drawable.ic_pause) { TaskActions.primary(ctx, t) }
+                b.secondaryBtn.set(str(R.string.adapter_otmenit), R.drawable.ic_close) { DownloadRepo.cancel(t.id) }
             }
             Status.PAUSED -> {
-                b.primaryBtn.set("Продолжить", R.drawable.ic_play) { TaskActions.primary(ctx, t) }
-                b.secondaryBtn.set("Отменить", R.drawable.ic_close) { DownloadRepo.cancel(t.id) }
+                b.primaryBtn.set(str(R.string.adapter_prodolzhit), R.drawable.ic_play) { TaskActions.primary(ctx, t) }
+                b.secondaryBtn.set(str(R.string.adapter_otmenit), R.drawable.ic_close) { DownloadRepo.cancel(t.id) }
             }
             Status.DONE -> {
-                b.primaryBtn.set("Открыть", R.drawable.ic_play) { TaskActions.open(ctx, t) }
-                b.secondaryBtn.set("Поделиться", R.drawable.ic_share) { TaskActions.share(ctx, t) }
+                b.primaryBtn.set(str(R.string.adapter_otkryt), R.drawable.ic_play) { TaskActions.open(ctx, t) }
+                b.secondaryBtn.set(str(R.string.dl_podelitsya), R.drawable.ic_share) { TaskActions.share(ctx, t) }
             }
             Status.ERROR, Status.CANCELED -> {
-                b.primaryBtn.set("Повторить", R.drawable.ic_retry) { TaskActions.primary(ctx, t) }
-                b.secondaryBtn.set("Убрать", R.drawable.ic_delete) { DownloadRepo.remove(t.id); dismiss() }
+                b.primaryBtn.set(str(R.string.adapter_povtorit), R.drawable.ic_retry) { TaskActions.primary(ctx, t) }
+                b.secondaryBtn.set(str(R.string.sheet_ubrat), R.drawable.ic_delete) { DownloadRepo.remove(t.id); dismiss() }
             }
         }
     }
 
     private fun partSuffix(t: DownloadTask) =
-        if (t.parts > 1 && (t.stage == Stage.VIDEO || t.stage == Stage.AUDIO)) " (${t.part.coerceAtLeast(1)} из ${t.parts})" else ""
+        if (t.parts > 1 && (t.stage == Stage.VIDEO || t.stage == Stage.AUDIO)) str(R.string.sheet_iz, t.part.coerceAtLeast(1), t.parts) else ""
 
     private fun renderStats(ctx: Context, t: DownloadTask) {
         val rows = mutableListOf<Pair<String, String>>()
@@ -140,28 +142,28 @@ class TaskSheet : BottomSheetDialogFragment() {
         }
         when (t.status) {
             Status.RUNNING -> {
-                if (t.total > 0) rows += "Скачано" to "${Formats.bytes(t.downloaded)} из ${Formats.bytes(t.total)}"
-                if (t.parts > 1) rows += "Поток" to (if (t.stage == Stage.AUDIO) "звук" else "видео") + " · %.0f%%".format(t.partProgress)
-                rows += "Скорость" to DownloadService.speedText(t.speedBps).ifEmpty { "—" }
-                rows += "Осталось" to DownloadService.etaText(t.eta).ifEmpty { "—" }
-                if (t.fragment.isNotEmpty()) rows += "Фрагменты" to t.fragment
-                if (t.connections > 0) rows += "Соединений" to "${t.connections} (aria2c)"
-                rows += "Прошло" to DownloadService.durationText(elapsed)
+                if (t.total > 0) rows += str(R.string.sheet_skachano) to str(R.string.sheet_iz_2, Formats.bytes(t.downloaded), Formats.bytes(t.total))
+                if (t.parts > 1) rows += str(R.string.sheet_potok) to (if (t.stage == Stage.AUDIO) str(R.string.sheet_zvuk) else str(R.string.sheet_video)) + " · %.0f%%".format(t.partProgress)
+                rows += str(R.string.settings_skorost) to DownloadService.speedText(t.speedBps).ifEmpty { "—" }
+                rows += str(R.string.sheet_ostalos) to DownloadService.etaText(t.eta).ifEmpty { "—" }
+                if (t.fragment.isNotEmpty()) rows += str(R.string.sheet_fragmenty) to t.fragment
+                if (t.connections > 0) rows += str(R.string.sheet_soedineniy) to "${t.connections} (aria2c)"
+                rows += str(R.string.sheet_proshlo) to DownloadService.durationText(elapsed)
             }
             Status.DONE -> {
-                rows += "Размер файла" to Formats.bytes(t.fileSize)
-                rows += "Заняло" to DownloadService.durationText(elapsed)
-                if (elapsed > 0 && t.fileSize > 0) rows += "Средняя скорость" to DownloadService.speedText(t.fileSize / elapsed)
-                if (t.finishedAt > 0) rows += "Завершено" to DATE.format(Date(t.finishedAt))
+                rows += str(R.string.sheet_razmer_fayla) to Formats.bytes(t.fileSize)
+                rows += str(R.string.sheet_zanyalo) to DownloadService.durationText(elapsed)
+                if (elapsed > 0 && t.fileSize > 0) rows += str(R.string.sheet_srednyaya_skorost) to DownloadService.speedText(t.fileSize / elapsed)
+                if (t.finishedAt > 0) rows += str(R.string.sheet_zaversheno) to DATE.format(Date(t.finishedAt))
             }
             Status.PAUSED, Status.ERROR, Status.CANCELED -> {
-                if (t.progress > 0) rows += "Было скачано" to "%.0f%%".format(t.progress)
-                if (t.total > 0) rows += "Размер потока" to Formats.bytes(t.total)
-                if (elapsed > 0) rows += "Прошло" to DownloadService.durationText(elapsed)
+                if (t.progress > 0) rows += str(R.string.sheet_bylo_skachano) to "%.0f%%".format(t.progress)
+                if (t.total > 0) rows += str(R.string.sheet_razmer_potoka) to Formats.bytes(t.total)
+                if (elapsed > 0) rows += str(R.string.sheet_proshlo) to DownloadService.durationText(elapsed)
             }
             Status.QUEUED -> {
                 val pos = DownloadRepo.tasks.value.filter { it.status == Status.QUEUED }.indexOfFirst { it.id == t.id } + 1
-                rows += "Место в очереди" to "$pos"
+                rows += str(R.string.sheet_mesto_v_ocheredi) to "$pos"
             }
         }
 

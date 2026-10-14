@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.Manifest
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.content.ClipboardManager
@@ -57,15 +59,15 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     val pm = PopupMenu(this, anchor)
     val m = pm.menu
     if (t.status == Status.DONE) {
-        m.add(0, 1, 0, "Открыть")
-        m.add(0, 8, 0, "Открыть в другом приложении")
-        m.add(0, 2, 0, "Поделиться")
+        m.add(0, 1, 0, str(R.string.adapter_otkryt))
+        m.add(0, 8, 0, str(R.string.dl_otkryt_v_drugom_prilozhenii))
+        m.add(0, 2, 0, str(R.string.dl_podelitsya))
     }
-    m.add(0, 3, 0, "Подробнее")
-    m.add(0, 4, 0, "Скопировать ссылку")
-    m.add(0, 5, 0, "Скачать снова")
-    m.add(0, 6, 0, "Убрать из списка")
-    if (t.status == Status.DONE) m.add(0, 7, 0, "Удалить файл с телефона")
+    m.add(0, 3, 0, str(R.string.dl_podrobnee))
+    m.add(0, 4, 0, str(R.string.dl_skopirovat_ssylku))
+    m.add(0, 5, 0, str(R.string.dl_skachat_snova))
+    m.add(0, 6, 0, str(R.string.dl_ubrat_iz_spiska))
+    if (t.status == Status.DONE) m.add(0, 7, 0, str(R.string.dl_udalit_fayl_s_telefona))
     pm.setOnMenuItemClickListener {
         when (it.itemId) {
             1 -> TaskActions.open(this, t)
@@ -76,7 +78,7 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
             5 -> {
                 DownloadRepo.add(listOf(t.copy(
                     id = java.util.UUID.randomUUID().toString(), status = Status.QUEUED, stage = com.ytloader.app.Stage.WAITING,
-                    progress = 0f, partProgress = 0f, part = 0, message = "В очереди", error = null,
+                    progress = 0f, partProgress = 0f, part = 0, message = str(R.string.dl_v_ocheredi), error = null,
                     createdAt = System.currentTimeMillis(), startedAt = 0, finishedAt = 0,
                     resultUri = null, savedPath = null, fileSize = 0, downloaded = 0, total = 0,
                 )))
@@ -84,10 +86,10 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
             }
             6 -> DownloadRepo.remove(t.id)
             7 -> MaterialAlertDialogBuilder(this)
-                .setTitle("Удалить файл?")
+                .setTitle(str(R.string.dl_udalit_fayl))
                 .setMessage(t.savedPath)
-                .setPositiveButton("Удалить") { _, _ -> TaskActions.deleteFile(this, t) }
-                .setNegativeButton("Отмена", null)
+                .setPositiveButton(str(R.string.dl_udalit)) { _, _ -> TaskActions.deleteFile(this, t) }
+                .setNegativeButton(str(R.string.dl_otmena), null)
                 .show()
         }
         true
@@ -99,12 +101,12 @@ internal fun MainActivity.showListMenu(anchor: View) {
     val list = DownloadRepo.tasks.value
     val pm = PopupMenu(this, anchor)
     val m = pm.menu
-    if (list.any { it.isActive }) m.add(0, 1, 0, "Поставить всё на паузу")
-    if (list.any { it.status == Status.PAUSED }) m.add(0, 2, 0, "Продолжить все")
-    if (list.any { it.status == Status.ERROR }) m.add(0, 3, 0, "Повторить с ошибками")
-    if (list.any { it.isFinished }) m.add(0, 4, 0, "Очистить завершённые")
-    if (list.any { it.isActive || it.status == Status.PAUSED }) m.add(0, 5, 0, "Отменить всё")
-    if (m.size() == 0) m.add(0, 0, 0, "Список пуст").isEnabled = false
+    if (list.any { it.isActive }) m.add(0, 1, 0, str(R.string.dl_postavit_vse_na_pauzu))
+    if (list.any { it.status == Status.PAUSED }) m.add(0, 2, 0, str(R.string.dl_prodolzhit_vse))
+    if (list.any { it.status == Status.ERROR }) m.add(0, 3, 0, str(R.string.dl_povtorit_s_oshibkami))
+    if (list.any { it.isFinished }) m.add(0, 4, 0, str(R.string.dl_ochistit_zavershennye))
+    if (list.any { it.isActive || it.status == Status.PAUSED }) m.add(0, 5, 0, str(R.string.dl_otmenit_vse))
+    if (m.size() == 0) m.add(0, 0, 0, str(R.string.dl_spisok_pust)).isEnabled = false
     pm.setOnMenuItemClickListener {
         when (it.itemId) {
             1 -> DownloadRepo.pauseAll()
@@ -122,9 +124,9 @@ internal fun MainActivity.renderTasks(list: List<DownloadTask>) {
     val active = list.count { it.isActive || it.status == Status.PAUSED }
     val done = list.count { it.status == Status.DONE }
     val failed = list.count { it.status == Status.ERROR || it.status == Status.CANCELED }
-    b.fActive.text = if (active > 0) "Активные · $active" else "Активные"
-    b.fDone.text = if (done > 0) "Готовые · $done" else "Готовые"
-    b.fFailed.text = if (failed > 0) "Ошибки · $failed" else "Ошибки"
+    b.fActive.text = if (active > 0) str(R.string.dl_aktivnye, active) else str(R.string.dl_aktivnye_2)
+    b.fDone.text = if (done > 0) str(R.string.dl_gotovye, done) else str(R.string.dl_gotovye_2)
+    b.fFailed.text = if (failed > 0) str(R.string.dl_oshibki, failed) else str(R.string.dl_oshibki_2)
     b.filterGroup.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
 
     val q = historyQuery
@@ -147,10 +149,10 @@ internal fun MainActivity.renderTasks(list: List<DownloadTask>) {
     }
     tasksAdapter.submitList(filtered.sortedWith(cmp))
     b.emptyBox.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-    b.emptyText.text = if (list.isNotEmpty() && q.isNotEmpty()) "По запросу «$q» ничего нет"
+    b.emptyText.text = if (list.isNotEmpty() && q.isNotEmpty()) str(R.string.dl_po_zaprosu_nichego_net, q)
     else if (list.isEmpty())
-        "Здесь появятся ваши загрузки. В YouTube или Twitch нажмите «Поделиться» → Grabbit"
-    else "В этой категории ничего нет"
+        str(R.string.dl_zdes_poyavyatsya_vashi_zagruzki)
+    else str(R.string.dl_v_etoy_kategorii_nichego)
 }
 
 // ---------- Поиск и сортировка истории ----------
@@ -178,7 +180,7 @@ internal fun MainActivity.setupHistoryTools() {
     })
     b.historySearch.setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
     b.sortBtn.setOnClickListener { v ->
-        val items = listOf("new" to "Сначала новые", "old" to "Сначала старые", "name" to "По названию", "size" to "По размеру")
+        val items = listOf("new" to str(R.string.dl_snachala_novye), "old" to str(R.string.dl_snachala_starye), "name" to str(R.string.dl_po_nazvaniyu), "size" to str(R.string.dl_po_razmeru))
         val pm = PopupMenu(this, v)
         items.forEachIndexed { i, (key, title) ->
             pm.menu.add(0, i, i, title).apply { isCheckable = true; isChecked = Prefs.historySort == key }
@@ -209,19 +211,19 @@ internal fun MainActivity.renderPanel(list: List<DownloadTask>) {
     val active = running.size + queued
     if (active == 0 && paused == 0) {
         b.statusPanel.visibility = View.GONE
-        b.downloadsTitle.text = "Загрузки"
+        b.downloadsTitle.text = str(R.string.dl_zagruzki)
         return
     }
     b.statusPanel.visibility = View.VISIBLE
-    b.downloadsTitle.text = if (active > 0) "Загрузки · активно $active" else "Загрузки"
+    b.downloadsTitle.text = if (active > 0) str(R.string.dl_zagruzki_aktivno, active) else str(R.string.dl_zagruzki)
 
     if (active == 0) {
-        b.panelTitle.text = "На паузе: $paused"
-        b.panelSub.text = "Нажмите «Продолжить», чтобы докачать"
+        b.panelTitle.text = str(R.string.dl_na_pauze, paused)
+        b.panelSub.text = str(R.string.dl_nazhmite_prodolzhit_chtoby_dokachat)
         b.panelPercent.text = ""
         b.panelProgress.setMode(false)
         b.panelProgress.setProgressCompat(list.filter { it.status == Status.PAUSED }.map { it.progress }.average().toInt(), false)
-        b.panelPauseBtn.text = "Продолжить"
+        b.panelPauseBtn.text = str(R.string.adapter_prodolzhit)
         b.panelPauseBtn.setIconResource(R.drawable.ic_play)
         b.panelPauseBtn.setOnClickListener { DownloadRepo.resumeAll(); DownloadService.start(this) }
         return
@@ -231,26 +233,26 @@ internal fun MainActivity.renderPanel(list: List<DownloadTask>) {
     val speed = running.sumOf { it.speedBps }
     val eta = running.maxOfOrNull { it.eta } ?: 0L
     b.panelTitle.text = buildString {
-        append(if (running.size == 1) running[0].title.take(40) else "Загружается: ${running.size}")
-        if (queued > 0) append(" · ещё $queued")
+        append(if (running.size == 1) running[0].title.take(40) else str(R.string.dl_zagruzhaetsya, running.size))
+        if (queued > 0) append(str(R.string.dl_esche, queued))
     }
     b.panelSub.text = when {
-        running.isEmpty() -> if (Engine.state.value is Engine.State.Ready) "Запуск…" else "Жду запуска движка…"
+        running.isEmpty() -> if (Engine.state.value is Engine.State.Ready) str(R.string.dl_zapusk) else str(R.string.dl_zhdu_zapuska_dvizhka)
         running.size == 1 -> listOfNotNull(
             running[0].stage.title + if (running[0].parts > 1 && running[0].part > 0) " ${running[0].part}/${running[0].parts}" else "",
             DownloadService.speedText(speed).ifEmpty { null },
-            DownloadService.etaText(eta).ifEmpty { null }?.let { "осталось ~$it" },
+            DownloadService.etaText(eta).ifEmpty { null }?.let { str(R.string.dl_ostalos, it) },
         ).joinToString(" · ")
         else -> listOfNotNull(
             DownloadService.speedText(speed).ifEmpty { null },
-            DownloadService.etaText(eta).ifEmpty { null }?.let { "осталось ~$it" },
-        ).joinToString(" · ").ifEmpty { "Подключение…" }
+            DownloadService.etaText(eta).ifEmpty { null }?.let { str(R.string.dl_ostalos, it) },
+        ).joinToString(" · ").ifEmpty { str(R.string.dl_podklyuchenie) }
     }
     b.panelPercent.text = if (avg > 0) "%.0f%%".format(avg) else ""
     val busy = avg <= 0f
     b.panelProgress.setMode(busy)
     if (!busy) b.panelProgress.setProgressCompat(avg.toInt(), true)
-    b.panelPauseBtn.text = "Пауза"
+    b.panelPauseBtn.text = str(R.string.adapter_pauza)
     b.panelPauseBtn.setIconResource(R.drawable.ic_pause)
     b.panelPauseBtn.setOnClickListener { DownloadRepo.pauseAll() }
 }
@@ -267,8 +269,8 @@ internal fun MainActivity.announceFinished(list: List<DownloadTask>) {
     if (prev == null) return
     val fresh = list.filter { it.id in done && it.id !in prev }
     fresh.lastOrNull()?.let { t ->
-        snackbar("Скачано: ${t.title.take(40)}", Snackbar.LENGTH_LONG)
-            .setAction("Открыть") { TaskActions.open(this, t) }
+        snackbar(str(R.string.dl_skachano, t.title.take(40)), Snackbar.LENGTH_LONG)
+            .setAction(str(R.string.adapter_otkryt)) { TaskActions.open(this, t) }
             .show()
     }
 }
@@ -292,8 +294,8 @@ internal fun MainActivity.renderMiniBar(list: List<DownloadTask>) {
         miniThumbUrl = thumb
         b.miniThumb.load(thumb) { crossfade(true) }
     }
-    b.miniTitle.text = if (running.size > 1) "Загружается: ${running.size}" else t.title
-    val extra = (running.size - 1 + queued).takeIf { it > 0 && running.size <= 1 }?.let { " · ещё $it" }.orEmpty()
+    b.miniTitle.text = if (running.size > 1) str(R.string.dl_zagruzhaetsya, running.size) else t.title
+    val extra = (running.size - 1 + queued).takeIf { it > 0 && running.size <= 1 }?.let { str(R.string.dl_esche, it) }.orEmpty()
     b.miniSub.text = com.ytloader.app.Notifications.taskLine(t) + extra
     val avg = if (running.isEmpty()) 0f else running.map { it.progress }.average().toFloat()
     b.miniPercent.text = if (avg > 0) "%.0f%%".format(avg) else ""

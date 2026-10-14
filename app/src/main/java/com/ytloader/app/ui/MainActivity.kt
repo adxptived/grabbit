@@ -1,5 +1,7 @@
 package com.ytloader.app.ui
 
+import com.ytloader.app.str
+
 import android.Manifest
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.content.ClipboardManager
@@ -89,9 +91,9 @@ class MainActivity : AppCompatActivity() {
         b.emptyFindBtn.setOnClickListener { openTab(R.id.nav_home); b.urlInput.requestFocus() }
         b.panelCancelBtn.setOnClickListener {
             MaterialAlertDialogBuilder(this)
-                .setTitle("Отменить все загрузки?")
-                .setPositiveButton("Отменить всё") { _, _ -> DownloadRepo.cancelAll() }
-                .setNegativeButton("Нет", null)
+                .setTitle(str(R.string.main_otmenit_vse_zagruzki))
+                .setPositiveButton(str(R.string.dl_otmenit_vse)) { _, _ -> DownloadRepo.cancelAll() }
+                .setNegativeButton(str(R.string.main_net), null)
                 .show()
         }
         b.selectAllBtn.setOnClickListener {
@@ -184,11 +186,11 @@ class MainActivity : AppCompatActivity() {
                     Engine.state.collect { s ->
                         val app = "v${BuildConfig.VERSION_NAME}"
                         b.headerSubtitle.text = when (s) {
-                            is Engine.State.Loading -> "$app · запуск движка…"
-                            is Engine.State.Updating -> "$app · обновление yt-dlp…"
+                            is Engine.State.Loading -> str(R.string.main_zapusk_dvizhka, app)
+                            is Engine.State.Updating -> str(R.string.main_obnovlenie_yt_dlp, app)
                             is Engine.State.Ready -> if (s.version.isNotEmpty()) "$app · yt-dlp ${s.version}" else app
 
-                            is Engine.State.Failed -> "$app · ошибка движка — см. логи"
+                            is Engine.State.Failed -> str(R.string.main_oshibka_dvizhka_sm_logi, app)
                         }
                         renderEngineBanner(s)
                         if (s is Engine.State.Ready && vm.screen.value is MainViewModel.Screen.Loading) showStatus(null)
@@ -202,16 +204,16 @@ class MainActivity : AppCompatActivity() {
     internal fun offerCrashReport() {
         if (!com.ytloader.app.CrashReport.pending()) return
         MaterialAlertDialogBuilder(this)
-            .setTitle("Grabbit закрылся с ошибкой")
-            .setMessage("Отправьте отчёт разработчику — так ошибку быстрее исправят. В отчёте только описание ошибки, версии и технический лог, без cookies и личных данных.")
-            .setPositiveButton("Отправить") { _, _ ->
+            .setTitle(str(R.string.main_grabbit_zakrylsya_s_oshibkoy))
+            .setMessage(str(R.string.main_otpravte_otchet_razrabotchiku_tak))
+            .setPositiveButton(str(R.string.main_otpravit)) { _, _ ->
                 lifecycleScope.launch {
                     val text = withContext(Dispatchers.IO) { com.ytloader.app.CrashReport.build() }
                     com.ytloader.app.CrashReport.dismiss()
                     runCatching { startActivity(com.ytloader.app.CrashReport.shareIntent(text)) }
                 }
             }
-            .setNegativeButton("Не отправлять") { _, _ -> com.ytloader.app.CrashReport.dismiss() }
+            .setNegativeButton(str(R.string.main_ne_otpravlyat)) { _, _ -> com.ytloader.app.CrashReport.dismiss() }
             .setOnCancelListener { com.ytloader.app.CrashReport.dismiss() }
             .show()
     }
@@ -284,21 +286,21 @@ class MainActivity : AppCompatActivity() {
         b.engineBanner.visibility = if (outdated || failed) View.VISIBLE else View.GONE
         b.engineUpdateBtn.isEnabled = s !is Engine.State.Updating
         b.engineBannerText.text = when {
-            failed -> "Движок не запустился. Откройте логи или переустановите приложение."
-            outdated -> "yt-dlp ${Prefs.ytdlpVersion} устарел (${Engine.versionAgeDays()} дн.). YouTube может выдавать ошибку 403 — обновите."
+            failed -> str(R.string.main_dvizhok_ne_zapustilsya_otkroyte)
+            outdated -> str(R.string.main_yt_dlp_ustarel_dn, Prefs.ytdlpVersion, Engine.versionAgeDays())
             else -> ""
         }
     }
 
     internal fun updateEngine() {
         b.engineUpdateBtn.isEnabled = false
-        b.engineBannerText.text = "Обновляю yt-dlp… (до минуты)"
+        b.engineBannerText.text = str(R.string.main_obnovlyayu_yt_dlp_do)
         lifecycleScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Engine.update(applicationContext) } }
             b.engineUpdateBtn.isEnabled = true
             r.onSuccess { snack(it); renderEngineBanner(Engine.state.value) }
                 .onFailure {
-                    b.engineBannerText.text = "Не удалось обновить: ${DownloadService.humanError(it.message ?: "")}"
+                    b.engineBannerText.text = str(R.string.main_ne_udalos_obnovit, DownloadService.humanError(it.message ?: ""))
                 }
         }
     }
@@ -367,16 +369,16 @@ class MainActivity : AppCompatActivity() {
     internal fun showOnboarding() {
         MaterialAlertDialogBuilder(this)
             .setIcon(R.drawable.ic_launcher)
-            .setTitle("Привет! Это Grabbit")
+            .setTitle(str(R.string.main_privet_eto_grabbit))
             .setMessage(
-                "Скачивает видео и музыку с YouTube, Twitch, VK, Rutube и сотен других сайтов.\n\n" +
-                    "• Скопируйте ссылку и нажмите кнопку вставки — или «Поделиться → Grabbit» прямо из приложения сайта\n" +
-                    "• Можно написать название — найдём на YouTube\n" +
-                    "• Выберите качество: лучшее, экономно или только звук\n" +
-                    "• Файлы появятся в «Загрузки/Grabbit»\n\n" +
-                    "Загрузки идут в фоне — приложение можно свернуть."
+                str(R.string.main_skachivaet_video_i_muzyku) +
+                    str(R.string.main_skopiruyte_ssylku_i_nazhmite) +
+                    str(R.string.main_mozhno_napisat_nazvanie_naydem) +
+                    str(R.string.main_vyberite_kachestvo_luchshee_ekonomno) +
+                    str(R.string.main_fayly_poyavyatsya_v_zagruzki) +
+                    str(R.string.main_zagruzki_idut_v_fone)
             )
-            .setPositiveButton("Начать") { _, _ -> Prefs.onboarded = true }
+            .setPositiveButton(str(R.string.main_nachat)) { _, _ -> Prefs.onboarded = true }
             .setOnCancelListener { Prefs.onboarded = true }
             .show()
     }
