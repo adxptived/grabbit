@@ -16,5 +16,3 @@
 # Понятные стектрейсы в логах приложения
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
-
-# Media3: сессия ищет сервис по имени класса из манифеста — R8 сам сохраняет его, правила не нужны

@@ -38,36 +38,51 @@ class SettingsActivity : AppCompatActivity() {
         b.toolbar.setNavigationOnClickListener { finish() }
 
         // вкладки = разделы настроек (PreferenceScreen в preferences.xml)
-        val d = resources.displayMetrics.density
         TABS.forEachIndexed { i, (_, title) ->
             val tab = android.widget.TextView(this).apply {
                 text = title
                 gravity = android.view.Gravity.CENTER
                 textSize = 14f
+                maxLines = 1
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(androidx.core.content.ContextCompat.getColorStateList(this@SettingsActivity, R.color.seg_fg))
-                setBackgroundResource(R.drawable.bg_tab_pill)
-                setPadding((18 * d).toInt(), 0, (18 * d).toInt(), 0)
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { selectTab(i, true) }
+                setOnClickListener {
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    selectTab(i, true)
+                }
             }
-            b.tabRow.addView(tab, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, (40 * d).toInt()
-            ).apply { if (i > 0) marginStart = (8 * d).toInt() })
+            b.tabRow.addView(tab, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         }
-        val start = savedInstanceState?.getInt("tab") ?: 0
-        selectTab(start, false, replace = savedInstanceState == null)
+        val start = (savedInstanceState?.getInt("tab") ?: 0).coerceIn(0, TABS.lastIndex)
+        // подсветка встаёт под выбранную вкладку, как только известна ширина панели
+        b.tabRow.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or_, _ ->
+            if (r - l != or_ - ol) placeIndicator(current, animate = false)
+        }
+        selectTab(start, animate = false, replace = savedInstanceState == null)
     }
 
     private var current = 0
 
+    private fun placeIndicator(pos: Int, animate: Boolean) {
+        val w = b.tabRow.width / TABS.size
+        if (w <= 0) return
+        val ind = b.tabIndicator
+        if (ind.layoutParams.width != w) ind.layoutParams = ind.layoutParams.apply { width = w }
+        val x = (w * pos).toFloat()
+        ind.animate().cancel()
+        if (animate) ind.animate().translationX(x).setDuration(320).setInterpolator(EASE).start()
+        else ind.translationX = x
+    }
+
     private fun selectTab(pos: Int, animate: Boolean, replace: Boolean = true) {
+        if (animate && pos == current) return
+        val forward = pos > current
         current = pos
         for (i in 0 until b.tabRow.childCount) b.tabRow.getChildAt(i).isSelected = i == pos
-        val v = b.tabRow.getChildAt(pos)
-        v.post { b.tabScroll.smoothScrollTo((v.left - (b.tabScroll.width - v.width) / 2).coerceAtLeast(0), 0) }
-        if (replace) show(pos, animate)
+        placeIndicator(pos, animate)
+        if (replace) show(pos, animate, forward)
     }
 
     private lateinit var b: ActivitySettingsBinding
@@ -77,30 +92,70 @@ class SettingsActivity : AppCompatActivity() {
         outState.putInt("tab", current)
     }
 
-    private fun show(pos: Int, animate: Boolean) {
+    private fun show(pos: Int, animate: Boolean, forward: Boolean) {
         val f = SettingsFragment().apply {
-            arguments = androidx.core.os.bundleOf(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to TABS[pos].first)
+            arguments = androidx.core.os.bundleOf(
+                PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to TABS[pos].first,
+                SettingsFragment.ARG_ANIMATE to animate,
+            )
         }
         supportFragmentManager.beginTransaction().apply {
-            if (animate) setCustomAnimations(R.anim.fade_in, R.anim.fade_out)
+            // содержимое въезжает с той стороны, куда переключили
+            if (animate) setCustomAnimations(
+                if (forward) R.anim.settings_in_right else R.anim.settings_in_left,
+                if (forward) R.anim.settings_out_left else R.anim.settings_out_right,
+            )
+            setReorderingAllowed(true)
             replace(R.id.container, f)
         }.commit()
     }
 
+    // свайп влево/вправо по настройкам — соседняя вкладка
+    private val swipe by lazy {
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val s = e1 ?: return false
+                val dx = e2.x - s.x
+                val dy = e2.y - s.y
+                val d = resources.displayMetrics.density
+                if (kotlin.math.abs(dx) < 80 * d || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.8f || kotlin.math.abs(vx) < 500) return false
+                val next = (current + if (dx < 0) 1 else -1).coerceIn(0, TABS.lastIndex)
+                if (next == current) return false
+                selectTab(next, true)
+                return true
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        swipe.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     companion object {
+        private val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
         val TABS = listOf(
-            "tab_download" to str(R.string.settings_zagruzka),
-            "tab_speed" to str(R.string.settings_skorost),
-            "tab_file" to str(R.string.settings_fayl),
-            "tab_look" to str(R.string.settings_vid),
-            "tab_account" to str(R.string.settings_akkaunt),
-            "tab_engine" to str(R.string.settings_dvizhok),
-            "tab_about" to str(R.string.settings_o_programme),
+            "tab_main" to str(R.string.settings_zagruzka),
+            "tab_app" to str(R.string.settings_tab_app),
+            "tab_pro" to str(R.string.settings_tab_pro),
         )
     }
 }
 
 class SettingsFragment : PreferenceFragmentCompat() {
+
+    companion object {
+        const val ARG_ANIMATE = "animate"
+    }
+
+    override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        // при переключении вкладки пункты появляются друг за другом
+        if (arguments?.getBoolean(ARG_ANIMATE) == true && savedInstanceState == null) {
+            listView.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.list_rise)
+        }
+        listView.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+    }
 
     private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refreshCookies()
