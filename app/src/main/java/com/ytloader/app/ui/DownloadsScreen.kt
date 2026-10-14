@@ -161,7 +161,7 @@ internal fun MainActivity.setupHistoryTools() {
         if (open) {
             b.historySearchLayout.reveal()
             b.historySearch.requestFocus()
-            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(b.historySearch, 0)
+            (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(b.historySearch, 0)
         } else {
             b.historySearch.setText("")
             b.historySearchLayout.visibility = View.GONE
