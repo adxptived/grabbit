@@ -1,0 +1,519 @@
+package com.ytloader.app.ui
+
+import android.Manifest
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.appcompat.widget.PopupMenu
+import coil.load
+import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.ytloader.app.AppLog
+import com.ytloader.app.AppUpdater
+import com.ytloader.app.BuildConfig
+import com.ytloader.app.Saver
+import com.ytloader.app.DownloadRepo
+import com.ytloader.app.DownloadService
+import com.ytloader.app.DownloadTask
+import com.ytloader.app.Engine
+import com.ytloader.app.Formats
+import com.ytloader.app.InfoFetcher
+import com.ytloader.app.MediaInfo
+import com.ytloader.app.Prefs
+import com.ytloader.app.QualityOption
+import com.ytloader.app.R
+import com.ytloader.app.Status
+import com.ytloader.app.databinding.ActivityMainBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Главная вкладка: ввод ссылки и поиск, карточка видео, выбор качества,
+// стартовый экран («Видео / Только звук», «Недавние»). Состояние — в MainActivity и MainViewModel.
+
+internal fun MainActivity.extractUrl(text: String): String? = extractUrls(text).firstOrNull()
+
+/** Все ссылки из текста (по одной на видео, без повторов). */
+internal fun MainActivity.extractUrls(text: String): List<String> =
+    Regex("https?://\\S+").findAll(text).map { it.value.trimEnd(')', ']', '.', ',', ';') }.distinct().toList()
+
+internal fun MainActivity.pasteFromClipboard() {
+    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+    val text = runCatching {
+        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+    }.getOrNull().orEmpty()
+    val urls = extractUrls(text)
+    if (urls.isEmpty()) {
+        snack("В буфере обмена нет ссылки")
+    } else {
+        b.urlInput.setText(urls.joinToString(" "))
+        fetch()
+    }
+}
+
+// ---------- Получение информации ----------
+
+internal fun MainActivity.fetch(autoEnqueue: Boolean = false) {
+    val text = b.urlInput.text?.toString()?.trim().orEmpty()
+    // несколько ссылок сразу — в очередь одним действием
+    extractUrls(text).takeIf { it.size > 1 }?.let { askBatch(it); return }
+    val url = extractUrl(text)
+    if (url == null) {
+        if (text.length >= 2) search(text) else b.urlLayout.error = "Вставьте ссылку или напишите, что найти"
+        return
+    }
+    b.urlLayout.error = null
+    hideKeyboard()
+    vm.fetch(url, autoEnqueue)
+}
+
+/** Несколько ссылок: выбрать видео или звук и поставить всё в очередь. */
+internal fun MainActivity.askBatch(urls: List<String>) {
+    hideKeyboard()
+    val presets = Formats.presets()
+    val best = presets.first { !it.audioOnly }
+    val audio = presets.first { it.audioOnly }
+    var choice = if (Prefs.startMode == "audio") 1 else 0
+    MaterialAlertDialogBuilder(this)
+        // у диалога со списком вариантов не бывает текста — всё нужное в заголовке
+        .setTitle("Скачать ${urls.size} ${plural(urls.size, "ссылку", "ссылки", "ссылок")}?")
+        .setSingleChoiceItems(arrayOf("Видео в лучшем качестве", "Только звук (${Prefs.audioFormat.uppercase()})"), choice) { _, w -> choice = w }
+        .setPositiveButton("Скачать все") { _, _ ->
+            val o = if (choice == 1) audio else best
+            val tasks = urls.map { u ->
+                DownloadTask(
+                    url = u, title = u, thumbnail = null, platform = hostPlatform(u),
+                    quality = if (o.audioOnly) "Звук ${Prefs.audioFormat.uppercase()}" else o.label,
+                    selector = o.selector, audioOnly = o.audioOnly,
+                )
+            }.filter { t -> DownloadRepo.tasks.value.none { it.url == t.url && it.isActive } }
+            if (tasks.isEmpty()) { snack("Эти ссылки уже скачиваются"); return@setPositiveButton }
+            DownloadRepo.add(tasks)
+            urls.forEach { com.ytloader.app.Recents.addLink(it, null) }
+            DownloadService.start(this)
+            b.urlInput.setText("")
+            snackbar("В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
+                .setAction("Смотреть") { openTab(R.id.nav_downloads) }
+                .show()
+        }
+        .setNegativeButton("Отмена", null)
+        .show()
+}
+
+internal fun MainActivity.plural(n: Int, one: String, few: String, many: String): String {
+    val m10 = n % 10; val m100 = n % 100
+    return when {
+        m10 == 1 && m100 != 11 -> one
+        m10 in 2..4 && m100 !in 12..14 -> few
+        else -> many
+    }
+}
+
+internal fun MainActivity.hostPlatform(url: String): String {
+    val h = Uri.parse(url).host.orEmpty().lowercase()
+    return when {
+        "youtu" in h -> "YouTube"
+        "twitch" in h -> "Twitch"
+        "vk" in h -> "VK"
+        "rutube" in h -> "Rutube"
+        "tiktok" in h -> "TikTok"
+        else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }.ifEmpty { "Видео" }
+    }
+}
+
+internal fun MainActivity.search(query: String) {
+    b.urlLayout.error = null
+    hideKeyboard()
+    com.ytloader.app.Recents.addSearch(query)
+    vm.search(query)
+}
+
+/** Экран по состоянию ViewModel. */
+internal fun MainActivity.render(s: MainViewModel.Screen) {
+    // возвращаемся на стартовый экран — «Недавние» могли пополниться
+    if (s is MainViewModel.Screen.Idle && ::hero.isInitialized && !hero.isCentered) renderRecents()
+    // пустой экран — блок ввода по центру; есть что показать — блок уезжает наверх
+    val wasCentered = hero.isCentered
+    hero.setCentered(s is MainViewModel.Screen.Idle || s is MainViewModel.Screen.NothingFound)
+    // содержимое появляется чуть позже, когда блок уже поехал вверх
+    revealDelay = if (wasCentered && !hero.isCentered) 160L else 0L
+    val busy = s is MainViewModel.Screen.Loading || s is MainViewModel.Screen.Searching
+    b.fetchBtn.isEnabled = !busy
+    if (s !is MainViewModel.Screen.Failed) hideError()
+    if (s !is MainViewModel.Screen.Results) b.searchSection.visibility = View.GONE
+    if (s !is MainViewModel.Screen.Loaded) b.formatsProgress.visibility = View.GONE
+    when (s) {
+        is MainViewModel.Screen.Idle -> {
+            info = null
+            b.infoCard.visibility = View.GONE
+            b.fetchProgress.visibility = View.GONE
+            showStatus(null)
+        }
+        is MainViewModel.Screen.Loading -> {
+            b.welcomeCard.visibility = View.GONE
+            b.clipCard.visibility = View.GONE
+            if (s.ytId != null) {
+                showPreview("https://i.ytimg.com/vi/${s.ytId}/hqdefault.jpg", s.title ?: "Загружаю…", s.author, "YouTube")
+            } else {
+                info = null
+                b.infoCard.visibility = View.GONE
+            }
+            b.fetchProgress.visibility = if (s.ytId == null) View.VISIBLE else View.GONE
+            showStatus(if (Engine.state.value is Engine.State.Ready) null else "Жду запуска движка…")
+        }
+        is MainViewModel.Screen.Loaded -> {
+            com.ytloader.app.Recents.addLink(s.info.url, s.info.title)
+            b.fetchProgress.visibility = View.GONE
+            showStatus(null)
+            if (info !== s.info) showInfo(s.info)
+            if (vm.consumeAutoEnqueue() && s.info.isPlaylist == false) enqueue()
+        }
+        is MainViewModel.Screen.Searching -> {
+            info = null
+            b.welcomeCard.visibility = View.GONE
+            b.infoCard.visibility = View.GONE
+            b.fetchProgress.visibility = View.VISIBLE
+            showStatus("Ищу на YouTube: «${s.query}»…")
+        }
+        is MainViewModel.Screen.Results -> {
+            b.fetchProgress.visibility = View.GONE
+            showStatus(null)
+            b.searchTitle.text = "Результаты: «${s.query}»"
+            b.searchSection.reveal()
+            b.welcomeCard.visibility = View.GONE
+            b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
+            b.searchList.adapter = SearchAdapter(s.list) { e ->
+                b.urlInput.setText(e.url)
+                fetch()
+                b.scroll.smoothScrollTo(0, 0)
+            }
+        }
+        is MainViewModel.Screen.NothingFound -> {
+            b.fetchProgress.visibility = View.GONE
+            showStatus("Ничего не найдено — попробуйте другие слова")
+        }
+        is MainViewModel.Screen.Failed -> {
+            b.fetchProgress.visibility = View.GONE
+            b.infoCard.visibility = View.GONE
+            showError(s.raw)
+        }
+    }
+}
+
+/** Превью сразу после вставки ссылки, до ответа yt-dlp. */
+internal fun MainActivity.showPreview(thumb: String, title: String, meta: String?, platform: String) {
+    info = null
+    b.infoCard.reveal()
+    b.thumb.load(thumb) { crossfade(true) }
+    b.titleText.text = title
+    b.metaText.text = meta.orEmpty()
+    b.platformBadge.text = platform
+    b.durationBadge.visibility = View.GONE
+    b.qualityGroup.removeAllViews()
+    b.qualityHint.text = "Получаю доступные качества…"
+    b.formatsProgress.visibility = View.VISIBLE
+    b.entriesSection.visibility = View.GONE
+    b.downloadBtn.isEnabled = false
+    b.downloadBtn.text = "Подождите…"
+}
+
+internal fun MainActivity.showInfo(i: MediaInfo) {
+    info = i
+    b.welcomeCard.visibility = View.GONE
+    hideError()
+    b.infoCard.reveal()
+    b.formatsProgress.visibility = View.GONE
+    b.clipChip.visibility = if (i.isPlaylist || i.isLive) View.GONE else View.VISIBLE
+    b.clipChip.isChecked = false
+    b.clipEnd.setText(if (i.duration > 0) formatDuration(i.duration) else "")
+    b.clipStart.setText("0:00")
+    b.thumb.load(i.thumbnail) { crossfade(true) }
+    b.titleText.text = i.title
+
+    b.platformBadge.text = i.platform
+    b.platformBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(
+        ContextCompat.getColor(this, when (i.platform) {
+            "Twitch" -> R.color.twitch
+            "YouTube" -> R.color.youtube
+            else -> R.color.badge_bg
+        })
+    )
+    val dur = when {
+        i.isLive -> "LIVE"
+        i.isPlaylist -> "${i.entries.size} видео"
+        else -> formatDuration(i.duration)
+    }
+    b.durationBadge.text = dur
+    b.durationBadge.visibility = if (dur.isEmpty()) View.GONE else View.VISIBLE
+
+    b.metaText.text = listOfNotNull(
+        i.uploader,
+        i.views.takeIf { it > 0 }?.let { formatViews(it) },
+        i.uploadDate?.takeIf { it.length == 8 }?.let { "${it.substring(6, 8)}.${it.substring(4, 6)}.${it.substring(0, 4)}" },
+    ).joinToString(" · ")
+
+    options = if (i.isPlaylist) Formats.presets() else Formats.forVideo(i)
+    b.qualityGroup.removeAllViews()
+    options.forEachIndexed { idx, o ->
+        val chip = (android.view.LayoutInflater.from(b.qualityGroup.context).inflate(R.layout.chip_pill, b.qualityGroup, false) as Chip).apply {
+            id = View.generateViewId()
+            text = o.label
+            isCheckable = true
+            tag = idx
+            setEnsureMinTouchTargetSize(false)
+        }
+        b.qualityGroup.addView(chip)
+    }
+    // на стартовом экране выбран «Только звук» — сразу предлагаем звук
+    val startIdx = if (Prefs.startMode == "audio") options.indexOfFirst { it.audioOnly }.takeIf { it >= 0 } else null
+    (b.qualityGroup.getChildAt(startIdx ?: Formats.defaultIndex(options)) as? Chip)?.isChecked = true
+    updateQualityHint()
+    syncQuickGroup()
+
+    if (i.isPlaylist && i.entries.isNotEmpty()) {
+        b.entriesSection.visibility = View.VISIBLE
+        entriesAdapter = EntriesAdapter(i.entries) { updateDownloadButton() }
+        b.entriesList.adapter = entriesAdapter
+        // длинный плейлист: список своей высоты со своей прокруткой, чтобы строки
+        // переиспользовались, а не создавались все сотни сразу внутри общей прокрутки
+        val many = i.entries.size > 8
+        b.entriesList.isNestedScrollingEnabled = many
+        b.entriesList.layoutParams = b.entriesList.layoutParams.apply {
+            height = if (many) (resources.displayMetrics.heightPixels * 0.55f).toInt()
+            else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+    } else {
+        b.entriesSection.visibility = View.GONE
+        entriesAdapter = null
+    }
+    if (i.isLive) showStatus("Это прямой эфир. Скачается с текущего момента — лучше дождаться записи (VOD).")
+    updateDownloadButton()
+}
+
+internal fun MainActivity.selectedOption(): QualityOption? {
+    val chip = b.qualityGroup.findViewById<Chip>(b.qualityGroup.checkedChipId) ?: return null
+    return options.getOrNull(chip.tag as Int)
+}
+
+internal fun MainActivity.updateQualityHint() {
+    b.qualityHint.text = selectedOption()?.sub.orEmpty()
+}
+
+internal fun MainActivity.updateDownloadButton() {
+    val i = info ?: return
+    if (i.isPlaylist) {
+        val n = i.entries.count { it.checked }
+        b.entriesTitle.text = "Эпизоды · выбрано $n из ${i.entries.size}"
+        b.selectAllBtn.text = if (i.entries.all { it.checked }) "Снять все" else "Выбрать все"
+        b.downloadBtn.text = if (n > 0) "Скачать ($n)" else "Ничего не выбрано"
+        b.downloadBtn.isEnabled = n > 0
+    } else {
+        b.downloadBtn.text = "Скачать"
+        b.downloadBtn.isEnabled = true
+    }
+}
+
+// ---------- Загрузка ----------
+
+internal fun MainActivity.enqueue() {
+    val i = info ?: return
+    val o = selectedOption() ?: run { snack("Выберите качество"); return }
+    var quality = if (o.audioOnly) "Звук ${o.sub.substringBefore(" ·")}" else o.label
+    var section: String? = null
+    if (!i.isPlaylist && b.clipChip.isChecked) {
+        val st = parseTime(b.clipStart.text?.toString().orEmpty())
+        val en = parseTime(b.clipEnd.text?.toString().orEmpty())
+        b.clipStartLayout.error = if (st == null) "Формат мм:сс" else null
+        b.clipEndLayout.error = if (en == null || (st != null && en <= st)) "Позже начала" else null
+        if (st == null || en == null || en <= st) return
+        section = "*$st-$en"
+        quality += " · фрагмент ${formatDuration(st).ifEmpty { "0:00" }}–${formatDuration(en)}"
+    }
+    val tasks = if (i.isPlaylist) {
+        i.entries.filter { it.checked }.map { e ->
+            DownloadTask(
+                url = e.url, title = e.title, thumbnail = e.thumbnail ?: i.thumbnail,
+                platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly
+            )
+        }
+    } else listOf(
+        DownloadTask(
+            url = i.url, title = i.title, thumbnail = i.thumbnail,
+            platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly,
+            section = section,
+            infoJson = i.infoJson,
+        )
+    )
+    if (tasks.isEmpty()) return
+    val dup = tasks.size == 1 && DownloadRepo.tasks.value.any {
+        it.url == tasks[0].url && it.selector == tasks[0].selector && it.section == tasks[0].section && it.isActive
+    }
+    if (dup) { snack("Это видео уже скачивается"); return }
+    DownloadRepo.add(tasks)
+    DownloadService.start(this)
+    b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    snackbar(if (tasks.size == 1) "Загрузка началась" else "В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
+        .setAction("Смотреть") { openTab(R.id.nav_downloads) }
+        .show()
+}
+
+/** «1:23», «01:02:03» или «83» → секунды. */
+internal fun MainActivity.parseTime(t: String): Long? {
+    val parts = t.trim().split(':')
+    if (parts.isEmpty() || parts.size > 3 || parts.any { it.isEmpty() || it.toLongOrNull() == null }) return null
+    return parts.fold(0L) { acc, p -> acc * 60 + p.toLong() }
+}
+
+internal fun MainActivity.saveCover() {
+    val i = info ?: return
+    val id = InfoFetcher.youtubeId(i.url)
+    val urls = buildList {
+        if (id != null) { add("https://i.ytimg.com/vi/$id/maxresdefault.jpg"); add("https://i.ytimg.com/vi/$id/sddefault.jpg") }
+        i.thumbnail?.let { add(it) }
+    }
+    snack("Сохраняю обложку…")
+    lifecycleScope.launch {
+        val r = withContext(Dispatchers.IO) { runCatching { Saver.saveImage(this@saveCover, Saver.fetchImage(urls), i.title) } }
+        r.onSuccess { snack("Обложка сохранена: $it") }
+            .onFailure { AppLog.e("UI", "Обложка", it); snack("Не удалось сохранить обложку") }
+    }
+}
+
+internal fun MainActivity.updateEndIcon() {
+    val empty = b.urlInput.text.isNullOrEmpty()
+    b.urlLayout.setEndIconDrawable(if (empty) R.drawable.ic_paste else R.drawable.ic_close)
+    b.urlLayout.endIconContentDescription = if (empty) "Вставить" else "Очистить"
+    b.urlLayout.setEndIconOnClickListener {
+        if (b.urlInput.text.isNullOrEmpty()) pasteFromClipboard()
+        else {
+            b.urlInput.setText("")
+            b.urlLayout.error = null
+            vm.clear()
+        }
+    }
+}
+
+/** Подсветить выбранный вариант в капсуле. */
+internal fun MainActivity.markQuick(id: Int) {
+    b.quickBest.isSelected = id == R.id.quickBest
+    b.quickEco.isSelected = id == R.id.quickEco
+    b.quickAudio.isSelected = id == R.id.quickAudio
+}
+
+/** Подсветить быстрый вариант, если выбранный чип ему соответствует. */
+internal fun MainActivity.syncQuickGroup() {
+    val o = selectedOption() ?: return
+    val best = options.firstOrNull { !it.audioOnly }
+    val eco = options.firstOrNull { !it.audioOnly && it.height in 1..480 } ?: options.lastOrNull { !it.audioOnly }
+    markQuick(when {
+        o.audioOnly -> R.id.quickAudio
+        o == best -> R.id.quickBest
+        o == eco -> R.id.quickEco
+        else -> 0
+    })
+}
+
+internal fun MainActivity.refreshWelcome() {
+    b.welcomeCard.visibility = View.GONE
+}
+
+// ---------- Стартовый экран ----------
+
+internal fun MainActivity.setStartMode(mode: String, v: View) {
+    if (Prefs.startMode == mode) return
+    v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    Prefs.startMode = mode
+    renderStartMode()
+}
+
+internal fun MainActivity.renderStartMode() {
+    val audio = Prefs.startMode == "audio"
+    b.modeVideo.isSelected = !audio
+    b.modeAudio.isSelected = audio
+}
+
+/** Список «Недавние»: нажали — снова открыли, крестик — убрали. */
+internal fun MainActivity.renderRecents() {
+    val items = com.ytloader.app.Recents.list()
+    val list = b.recentList
+    list.removeAllViews()
+    val inflater = android.view.LayoutInflater.from(list.context)
+    items.forEachIndexed { i, item ->
+        val row = inflater.inflate(R.layout.item_recent, list, false)
+        row.findViewById<android.widget.ImageView>(R.id.recentIcon)
+            .setImageResource(if (item.isLink) R.drawable.ic_link else R.drawable.ic_history)
+        val title = row.findViewById<android.widget.TextView>(R.id.recentTitle)
+        val sub = row.findViewById<android.widget.TextView>(R.id.recentSub)
+        if (item.isLink && item.title != null) {
+            title.text = item.title
+            sub.text = Uri.parse(item.query).host?.removePrefix("www.")?.removePrefix("m.") ?: item.query
+            sub.visibility = View.VISIBLE
+        } else {
+            title.text = item.query
+        }
+        row.setOnClickListener {
+            b.urlInput.setText(item.query)
+            b.urlInput.setSelection(b.urlInput.text?.length ?: 0)
+            fetch()
+        }
+        row.findViewById<View>(R.id.recentRemove).setOnClickListener {
+            row.animate().alpha(0f).translationX(24 * resources.displayMetrics.density).setDuration(160).withEndAction {
+                com.ytloader.app.Recents.remove(item.query)
+                renderRecents()
+            }.start()
+        }
+        list.addView(row)
+        if (i < items.lastIndex) list.addView(View(list.context).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                marginStart = (48 * resources.displayMetrics.density).toInt()
+            }
+            setBackgroundColor(ContextCompat.getColor(context, R.color.glass_stroke))
+        })
+    }
+    if (::hero.isInitialized) hero.setHidden(b.heroFooter, items.isEmpty())
+    else b.heroFooter.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+}
+
+internal fun MainActivity.showError(raw: String) {
+    val r = raw.lowercase()
+    b.errorTitle.text = when {
+        "unsupported url" in r -> "Этот сайт не поддерживается"
+        "unable to resolve host" in r || "timed out" in r || "network" in r -> "Нет связи с сайтом"
+        else -> "Не получилось открыть видео"
+    }
+    b.errorText.text = DownloadService.humanError(raw).removePrefix("Ошибка: ")
+    b.errUpdate.visibility = if ("403" in r || "sign in" in r || "older than" in r || "unsupported url" in r || "unable to extract" in r)
+        View.VISIBLE else View.GONE
+    b.errorCard.reveal()
+    showStatus(null)
+    refreshWelcome()
+}
+
+internal fun MainActivity.hideError() {
+    b.errorCard.visibility = View.GONE
+}
+
+internal fun MainActivity.formatViews(v: Long): String = when {
+    v >= 1_000_000_000 -> "%.1f млрд просмотров".format(v / 1e9)
+    v >= 1_000_000 -> "%.1f млн просмотров".format(v / 1e6)
+    v >= 1_000 -> "%.0f тыс. просмотров".format(v / 1e3)
+    else -> "$v просмотров"
+}
