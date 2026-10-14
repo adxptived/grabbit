@@ -13,8 +13,8 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 31
-        versionName = "4.9"
+        versionCode = 32
+        versionName = "4.10"
     }
 
     // Постоянный ключ подписи — чтобы новые версии ставились поверх старых

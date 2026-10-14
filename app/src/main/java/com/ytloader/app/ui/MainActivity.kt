@@ -49,6 +49,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
+        /** Общая кривая анимаций: мягкий старт и плавный «доезд» */
+        private val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
     }
 
     private lateinit var b: ActivityMainBinding
@@ -132,6 +134,9 @@ class MainActivity : AppCompatActivity() {
             addDuration = 240; removeDuration = 200; moveDuration = 240
         }
         b.tasksList.adapter = tasksAdapter
+        // размер списка не зависит от содержимого — RecyclerView не пересчитывает разметку экрана
+        b.tasksList.setHasFixedSize(true)
+        b.tasksList.setItemViewCacheSize(12)
         b.tasksList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
 
         observe()
@@ -382,6 +387,14 @@ class MainActivity : AppCompatActivity() {
             b.entriesSection.visibility = View.VISIBLE
             entriesAdapter = EntriesAdapter(i.entries) { updateDownloadButton() }
             b.entriesList.adapter = entriesAdapter
+            // длинный плейлист: список своей высоты со своей прокруткой, чтобы строки
+            // переиспользовались, а не создавались все сотни сразу внутри общей прокрутки
+            val many = i.entries.size > 8
+            b.entriesList.isNestedScrollingEnabled = many
+            b.entriesList.layoutParams = b.entriesList.layoutParams.apply {
+                height = if (many) (resources.displayMetrics.heightPixels * 0.55f).toInt()
+                else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            }
         } else {
             b.entriesSection.visibility = View.GONE
             entriesAdapter = null
@@ -615,10 +628,13 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || !Prefs.clipboardSuggest) return
-        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val desc = cm.primaryClipDescription ?: return
-        if (!desc.hasMimeType("text/plain") && !desc.hasMimeType("text/uri-list") && !desc.hasMimeType("text/html")) return
-        val text = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull().orEmpty()
+        // буфер обмена на некоторых прошивках бросает исключения — не падаем из-за него
+        val text = runCatching {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            val desc = cm.primaryClipDescription ?: return
+            if (!desc.hasMimeType("text/plain") && !desc.hasMimeType("text/uri-list") && !desc.hasMimeType("text/html")) return
+            cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+        }.getOrNull().orEmpty()
         val url = extractUrl(text) ?: return
         if (url == lastOfferedClip || url == b.urlInput.text?.toString()) return
         lastOfferedClip = url
@@ -999,20 +1015,27 @@ class MainActivity : AppCompatActivity() {
         b.navDownloads.isSelected = !home
         val show = if (home) b.scroll else b.downloadsPane
         val hide = if (home) b.downloadsPane else b.scroll
+        b.navCard.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        val dx = (if (home) -1 else 1) * 24 * resources.displayMetrics.density
+        // быстрое повторное переключение: прерываем прошлые анимации, иначе их
+        // завершение могло спрятать только что показанный экран
+        show.animate().cancel()
+        hide.animate().cancel()
+        if (hide.visibility == View.VISIBLE) {
+            hide.animate().alpha(0f).translationX(-dx).setStartDelay(0).setDuration(140)
+                .setInterpolator(EASE).withLayer().withEndAction {
+                    hide.visibility = View.GONE
+                    hide.translationX = 0f
+                    hide.alpha = 1f
+                }.start()
+        }
         if (show.visibility != View.VISIBLE) {
-            b.navCard.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            val dx = (if (home) -1 else 1) * 24 * resources.displayMetrics.density
-            hide.animate().alpha(0f).translationX(-dx).setDuration(140).withEndAction {
-                hide.visibility = View.GONE
-                hide.translationX = 0f
-                hide.alpha = 1f
-            }.start()
             show.alpha = 0f
             show.translationX = dx
             show.visibility = View.VISIBLE
-            show.animate().alpha(1f).translationX(0f).setStartDelay(60).setDuration(220)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         }
+        show.animate().alpha(1f).translationX(0f).setStartDelay(50).setDuration(260)
+            .setInterpolator(EASE).withLayer().start()
         if (!home) hideKeyboard()
         renderMiniBar(DownloadRepo.tasks.value)
     }
@@ -1036,11 +1059,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun View.reveal() {
         if (visibility == View.VISIBLE && alpha == 1f) return
+        animate().cancel()
         alpha = 0f
         translationY = 24 * resources.displayMetrics.density
         visibility = View.VISIBLE
+        // withLayer: карточка рисуется один раз в текстуру, анимация не перерисовывает содержимое
         animate().alpha(1f).translationY(0f).setStartDelay(revealDelay).setDuration(380)
-            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+            .setInterpolator(EASE).withLayer().start()
     }
 
     // ---------- Помощники ----------
