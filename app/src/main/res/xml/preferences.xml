@@ -18,9 +18,17 @@
         app:key="audio_format" app:title="Формат звука"
         app:entries="@array/audio_names" app:entryValues="@array/audio_values"
         app:defaultValue="m4a" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <Preference
+        app:key="save_location" app:title="Куда сохранять"
+        app:iconSpaceReserved="false" />
         <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
         app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="Grabbit"
         app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
+        app:key="name_template" app:title="Имя файла"
+        app:entries="@array/name_template_names" app:entryValues="@array/name_template_values"
+        app:defaultValue="%(title).120B [%(id)s].%(ext)s" app:useSimpleSummaryProvider="true"
+        app:iconSpaceReserved="false" />
         <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
         app:key="parallel" app:title="Одновременных загрузок"
         app:entries="@array/parallel_names" app:entryValues="@array/parallel_values"
@@ -99,6 +107,10 @@
     </PreferenceScreen>
 
     <PreferenceScreen app:key="tab_account" app:title="Аккаунт" app:iconSpaceReserved="false">
+        <Preference
+        app:key="yt_login" app:title="Войти в YouTube"
+        app:summary="Видео 18+, только для спонсоров и при ошибке «Sign in to confirm» — cookies сохранятся сами"
+        app:iconSpaceReserved="false" />
         <Preference
         app:key="cookies_import" app:title="Загрузить cookies.txt"
         app:summary="Для видео 18+, записей только для подписчиков Twitch и при ошибке «войдите в аккаунт»"

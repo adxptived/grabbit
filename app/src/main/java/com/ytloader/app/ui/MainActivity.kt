@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
         b.fetchBtn.setOnClickListener { fetch() }
         b.downloadBtn.setOnClickListener { pressBounce(it); enqueue() }
         b.clearBtn.setOnClickListener { showListMenu(it) }
+        setupHistoryTools()
         b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
         b.statusPanel.setOnClickListener { }
         b.miniBar.setOnClickListener { openTab(R.id.nav_downloads) }
@@ -230,22 +231,30 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (intent?.action != Intent.ACTION_SEND) return
-        val url = extractUrl(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()) ?: return
-        b.urlInput.setText(url)
+        val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        val urls = extractUrls(shared)
+        if (urls.isEmpty()) return
+        b.urlInput.setText(if (urls.size > 1) urls.joinToString(" ") else urls[0])
         intent.action = null
         fetch(autoEnqueue = Prefs.quickShare)
     }
 
-    private fun extractUrl(text: String): String? = Regex("https?://\\S+").find(text)?.value?.trimEnd(')', ']', '.', ',')
+    private fun extractUrl(text: String): String? = extractUrls(text).firstOrNull()
+
+    /** Все ссылки из текста (по одной на видео, без повторов). */
+    private fun extractUrls(text: String): List<String> =
+        Regex("https?://\\S+").findAll(text).map { it.value.trimEnd(')', ']', '.', ',', ';') }.distinct().toList()
 
     private fun pasteFromClipboard() {
         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-        val url = extractUrl(text)
-        if (url == null) {
+        val text = runCatching {
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        }.getOrNull().orEmpty()
+        val urls = extractUrls(text)
+        if (urls.isEmpty()) {
             snack("В буфере обмена нет ссылки")
         } else {
-            b.urlInput.setText(url)
+            b.urlInput.setText(urls.joinToString(" "))
             fetch()
         }
     }
@@ -254,6 +263,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun fetch(autoEnqueue: Boolean = false) {
         val text = b.urlInput.text?.toString()?.trim().orEmpty()
+        // несколько ссылок сразу — в очередь одним действием
+        extractUrls(text).takeIf { it.size > 1 }?.let { askBatch(it); return }
         val url = extractUrl(text)
         if (url == null) {
             if (text.length >= 2) search(text) else b.urlLayout.error = "Вставьте ссылку или напишите, что найти"
@@ -262,6 +273,60 @@ class MainActivity : AppCompatActivity() {
         b.urlLayout.error = null
         hideKeyboard()
         vm.fetch(url, autoEnqueue)
+    }
+
+    /** Несколько ссылок: выбрать видео или звук и поставить всё в очередь. */
+    private fun askBatch(urls: List<String>) {
+        hideKeyboard()
+        val presets = Formats.presets()
+        val best = presets.first { !it.audioOnly }
+        val audio = presets.first { it.audioOnly }
+        var choice = if (Prefs.startMode == "audio") 1 else 0
+        MaterialAlertDialogBuilder(this)
+            // у диалога со списком вариантов не бывает текста — всё нужное в заголовке
+            .setTitle("Скачать ${urls.size} ${plural(urls.size, "ссылку", "ссылки", "ссылок")}?")
+            .setSingleChoiceItems(arrayOf("Видео в лучшем качестве", "Только звук (${Prefs.audioFormat.uppercase()})"), choice) { _, w -> choice = w }
+            .setPositiveButton("Скачать все") { _, _ ->
+                val o = if (choice == 1) audio else best
+                val tasks = urls.map { u ->
+                    DownloadTask(
+                        url = u, title = u, thumbnail = null, platform = hostPlatform(u),
+                        quality = if (o.audioOnly) "Звук ${Prefs.audioFormat.uppercase()}" else o.label,
+                        selector = o.selector, audioOnly = o.audioOnly,
+                    )
+                }.filter { t -> DownloadRepo.tasks.value.none { it.url == t.url && it.isActive } }
+                if (tasks.isEmpty()) { snack("Эти ссылки уже скачиваются"); return@setPositiveButton }
+                DownloadRepo.add(tasks)
+                urls.forEach { com.ytloader.app.Recents.addLink(it, null) }
+                DownloadService.start(this)
+                b.urlInput.setText("")
+                snackbar("В очередь добавлено: ${tasks.size}", Snackbar.LENGTH_LONG)
+                    .setAction("Смотреть") { openTab(R.id.nav_downloads) }
+                    .show()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun plural(n: Int, one: String, few: String, many: String): String {
+        val m10 = n % 10; val m100 = n % 100
+        return when {
+            m10 == 1 && m100 != 11 -> one
+            m10 in 2..4 && m100 !in 12..14 -> few
+            else -> many
+        }
+    }
+
+    private fun hostPlatform(url: String): String {
+        val h = Uri.parse(url).host.orEmpty().lowercase()
+        return when {
+            "youtu" in h -> "YouTube"
+            "twitch" in h -> "Twitch"
+            "vk" in h -> "VK"
+            "rutube" in h -> "Rutube"
+            "tiktok" in h -> "TikTok"
+            else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }.ifEmpty { "Видео" }
+        }
     }
 
     private fun search(query: String) {
@@ -576,18 +641,73 @@ class MainActivity : AppCompatActivity() {
         b.fFailed.text = if (failed > 0) "Ошибки · $failed" else "Ошибки"
         b.filterGroup.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
 
+        val q = historyQuery
         val filtered = when (b.filterGroup.checkedChipId) {
             R.id.fActive -> list.filter { it.isActive || it.status == Status.PAUSED }
             R.id.fDone -> list.filter { it.status == Status.DONE }
             R.id.fFailed -> list.filter { it.status == Status.ERROR || it.status == Status.CANCELED }
             else -> list
+        }.let { l ->
+            if (q.isEmpty()) l
+            else l.filter { it.title.contains(q, true) || it.platform.contains(q, true) || it.quality.contains(q, true) }
         }
-        // активные сверху, затем новые
-        tasksAdapter.submitList(filtered.sortedWith(compareBy<DownloadTask> { order(it.status) }.thenByDescending { it.createdAt }))
+        // активные всегда сверху, дальше — по выбранной сортировке
+        val byActive = compareBy<DownloadTask> { order(it.status) }
+        val cmp = when (Prefs.historySort) {
+            "old" -> byActive.thenBy { it.createdAt }
+            "name" -> byActive.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            "size" -> byActive.thenByDescending { it.fileSize.takeIf { s -> s > 0 } ?: it.total }
+            else -> byActive.thenByDescending { it.createdAt }
+        }
+        tasksAdapter.submitList(filtered.sortedWith(cmp))
         b.emptyBox.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-        b.emptyText.text = if (list.isEmpty())
+        b.emptyText.text = if (list.isNotEmpty() && q.isNotEmpty()) "По запросу «$q» ничего нет"
+        else if (list.isEmpty())
             "Здесь появятся ваши загрузки. В YouTube или Twitch нажмите «Поделиться» → Grabbit"
         else "В этой категории ничего нет"
+    }
+
+    // ---------- Поиск и сортировка истории ----------
+
+    private var historyQuery = ""
+
+    private fun setupHistoryTools() {
+        b.searchBtn.setOnClickListener {
+            val open = b.historySearchLayout.visibility != View.VISIBLE
+            if (open) {
+                b.historySearchLayout.reveal()
+                b.historySearch.requestFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(b.historySearch, 0)
+            } else {
+                b.historySearch.setText("")
+                b.historySearchLayout.visibility = View.GONE
+                hideKeyboard()
+            }
+        }
+        b.historySearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+            override fun afterTextChanged(e: android.text.Editable?) {
+                historyQuery = e?.toString()?.trim().orEmpty()
+                renderTasks(DownloadRepo.tasks.value)
+            }
+        })
+        b.historySearch.setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
+        b.sortBtn.setOnClickListener { v ->
+            val items = listOf("new" to "Сначала новые", "old" to "Сначала старые", "name" to "По названию", "size" to "По размеру")
+            val pm = PopupMenu(this, v)
+            items.forEachIndexed { i, (key, title) ->
+                pm.menu.add(0, i, i, title).apply { isCheckable = true; isChecked = Prefs.historySort == key }
+            }
+            pm.menu.setGroupCheckable(0, true, true)
+            pm.setOnMenuItemClickListener {
+                Prefs.historySort = items[it.itemId].first
+                renderTasks(DownloadRepo.tasks.value)
+                b.tasksList.scrollToPosition(0)
+                true
+            }
+            pm.show()
+        }
     }
 
     private fun order(s: Status) = when (s) {

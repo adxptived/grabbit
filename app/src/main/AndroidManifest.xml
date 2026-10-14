@@ -47,6 +47,11 @@
             android:label="Настройки" />
 
         <activity
+            android:name=".ui.LoginActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <activity
             android:name=".ui.LogsActivity"
             android:exported="false"
             android:label="Логи" />

@@ -82,6 +82,10 @@ object TaskActions {
             if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == "media") {
                 ok = ctx.contentResolver.delete(uri, null, null) > 0
             }
+            // файл в папке, выбранной через системный диалог
+            if (!ok && uri != null && android.provider.DocumentsContract.isDocumentUri(ctx, uri)) {
+                ok = android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri)
+            }
             if (!ok) t.savedPath?.let { p -> File(p).takeIf { it.isAbsolute }?.let { ok = it.delete() } }
         } catch (e: Exception) {
             AppLog.e("UI", "Не удалось удалить файл", e)
