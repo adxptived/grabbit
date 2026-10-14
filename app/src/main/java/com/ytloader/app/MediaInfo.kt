@@ -112,6 +112,13 @@ object InfoFetcher {
     }
 
     private const val PLAYLIST_LIMIT = 500
+
+    /** Для «Очистить кэш»: забыть сохранённые ответы о видео и результаты поиска. */
+    fun clearCaches() {
+        synchronized(this) { cache.clear() }
+        synchronized(searchCache) { searchCache.clear() }
+        infoDir?.listFiles()?.forEach { it.delete() }
+    }
     private const val SEARCH_TTL = 10 * 60 * 1000L
     private val searchCache = object : LinkedHashMap<String, Pair<Long, List<Entry>>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<Entry>>>?) = size > 10
