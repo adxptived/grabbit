@@ -21,9 +21,6 @@ object Saver {
                 "mkv" -> "video/x-matroska"
                 "opus" -> "audio/ogg"
                 "m4a" -> "audio/mp4"
-                "srt" -> "application/x-subrip"
-                "vtt" -> "text/vtt"
-                "ass" -> "text/x-ssa"
                 else -> "application/octet-stream"
             }
 

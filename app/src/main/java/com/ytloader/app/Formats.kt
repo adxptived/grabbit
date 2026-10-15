@@ -71,30 +71,6 @@ object Formats {
         return parts.joinToString("/")
     }
 
-    /**
-     * Звук на нужном языке (озвучка): каждому варианту «…+ba» и «ba» добавляем [language^=xx],
-     * а исходный селектор остаётся запасным — если такой дорожки нет, скачается как раньше.
-     */
-    fun withAudioLang(selector: String, lang: String?): String {
-        val l = lang?.trim()?.lowercase()?.takeIf { Regex("[a-z]{2,3}").matches(it) } ?: return selector
-        val cond = "[language^=$l]"
-        val alts = selector.split('/').mapNotNull { alt ->
-            when {
-                "+ba" in alt -> alt.replace(Regex("\\+ba((?:\\[[^\\]]*\\])*)")) { "+ba${it.groupValues[1]}$cond" }
-                alt.startsWith("ba") -> Regex("^ba((?:\\[[^\\]]*\\])*)").replace(alt) { "ba${it.groupValues[1]}$cond" }
-                alt.startsWith("b") && !alt.startsWith("bv") -> Regex("^b((?:\\[[^\\]]*\\])*)").replace(alt) { "b${it.groupValues[1]}$cond" }
-                else -> null
-            }
-        }.distinct()
-        return (alts + selector).joinToString("/")
-    }
-
-    /** «ru» → «Русский», «ja» → «Японский» */
-    fun langName(code: String): String {
-        val n = java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale("ru"))
-        return if (n.isBlank() || n.equals(code, true)) code.uppercase() else n.replaceFirstChar { it.uppercase() }
-    }
-
     /** Индекс варианта по умолчанию из настроек. */
     fun defaultIndex(options: List<QualityOption>): Int {
         val pref = Prefs.defaultQuality

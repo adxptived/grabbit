@@ -19,11 +19,6 @@
             app:key="audio_format" app:title="Формат звука"
             app:entries="@array/audio_names" app:entryValues="@array/audio_values"
             app:defaultValue="m4a" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="audio_lang" app:title="Озвучка"
-            app:summary="Язык звука, если у видео несколько дорожек (дубляж на YouTube и др.): %s"
-            app:entries="@array/audio_lang_names" app:entryValues="@array/audio_lang_values"
-            app:defaultValue="auto" app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory app:title="Сохранение" app:iconSpaceReserved="false">
             <Preference
@@ -45,15 +40,11 @@
             app:key="embed_metadata" app:title="Встраивать метаданные" app:summary="Название, автор, описание, главы"
             app:defaultValue="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="subtitles" app:title="Субтитры" app:summary="Скачивать субтитры, если они есть"
+            app:key="subtitles" app:title="Субтитры" app:summary="Встраивать субтитры в видео (если есть)"
             app:defaultValue="false" app:iconSpaceReserved="false" />
             <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
             app:key="sub_langs" app:title="Языки субтитров" app:defaultValue="ru,en"
             app:dependency="subtitles" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="subs_mode" app:title="Куда субтитры"
-            app:entries="@array/subs_mode_names" app:entryValues="@array/subs_mode_values"
-            app:defaultValue="embed" app:dependency="subtitles" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
             app:key="sponsorblock" app:title="SponsorBlock" app:summary="Вырезать рекламные вставки авторов (YouTube)"
             app:defaultValue="false" app:iconSpaceReserved="false" />

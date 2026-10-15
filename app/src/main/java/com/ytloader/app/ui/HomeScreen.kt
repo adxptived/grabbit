@@ -313,18 +313,9 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     (b.qualityGroup.getChildAt(startIdx ?: Formats.defaultIndex(options)) as? Chip)?.isChecked = true
     updateQualityHint()
     syncQuickGroup()
-    showAudioLangs(i)
 
     if (i.isPlaylist && i.entries.isNotEmpty()) {
         b.entriesSection.visibility = View.VISIBLE
-        // уже скачанные серии — с пометкой и без галочки: «Скачать» докачает только новые
-        val done = com.ytloader.app.Episodes.downloadedUrls(DownloadRepo.tasks.value)
-        var marked = 0
-        i.entries.forEach { e ->
-            e.downloaded = com.ytloader.app.Episodes.normalize(e.url) in done
-            if (e.downloaded) { e.checked = false; marked++ }
-        }
-        if (marked > 0) showStatus(if (marked == i.entries.size) str(R.string.home_vse_uzhe_skachany) else str(R.string.home_uzhe_skachany, marked))
         entriesAdapter = EntriesAdapter(i.entries) { updateDownloadButton() }
         b.entriesList.adapter = entriesAdapter
         // длинный плейлист: список своей высоты со своей прокруткой, чтобы строки
@@ -341,87 +332,6 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     }
     if (i.isLive) showStatus(str(R.string.home_eto_pryamoy_efir_skachaetsya))
     updateDownloadButton()
-}
-
-/** Чипы «Озвучка», если у видео несколько звуковых дорожек. */
-internal fun MainActivity.showAudioLangs(i: MediaInfo) {
-    val g = b.audioLangGroup
-    g.removeAllViews()
-    if (i.isPlaylist || i.audioLangs.size < 2) { b.audioLangSection.visibility = View.GONE; return }
-    b.audioLangSection.visibility = View.VISIBLE
-    val codes = listOf<String?>(null) + i.audioLangs
-    codes.forEach { code ->
-        val chip = (android.view.LayoutInflater.from(g.context).inflate(R.layout.chip_pill, g, false) as Chip).apply {
-            id = View.generateViewId()
-            text = code?.let { Formats.langName(it) } ?: str(R.string.home_ozvuchka_avto)
-            isCheckable = true
-            tag = code
-            setEnsureMinTouchTargetSize(false)
-        }
-        g.addView(chip)
-    }
-    // предпочитаемая озвучка из настроек, если она есть у этого видео
-    val pref = Prefs.audioLang?.takeIf { it in i.audioLangs }
-    (0 until g.childCount).map { g.getChildAt(it) as Chip }.firstOrNull { it.tag == pref }?.isChecked = true
-}
-
-/** Выбранная озвучка; для плейлистов и «Как на сайте» — из настроек. */
-internal fun MainActivity.selectedAudioLang(i: MediaInfo): String? {
-    if (b.audioLangSection.visibility != View.VISIBLE) return Prefs.audioLang
-    return b.audioLangGroup.findViewById<Chip>(b.audioLangGroup.checkedChipId)?.tag as? String
-}
-
-/** «Выбрать…»: все, только новые, по номерам или сезон целиком. */
-internal fun MainActivity.pickEpisodes() {
-    val i = info ?: return
-    val adapter = entriesAdapter ?: return
-    val seasons = i.entries.map { it.seasonNo }.filter { it > 0 }.distinct()
-    val items = buildList<Pair<String, () -> Unit>> {
-        add(str(R.string.home_vse_serii) to { adapter.setWhere { true } })
-        if (i.entries.any { it.downloaded }) add(str(R.string.home_tolko_novye) to { adapter.setWhere { !it.downloaded } })
-        if (seasons.size > 1) seasons.forEach { s -> add(str(R.string.home_sezon_n, s) to { adapter.setWhere { it.seasonNo == s } }) }
-        add(str(R.string.home_po_nomeram) to { askEpisodeNumbers() })
-    }
-    MaterialAlertDialogBuilder(this)
-        .setTitle(str(R.string.home_vybor_serij))
-        .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
-        .show()
-}
-
-internal fun MainActivity.askEpisodeNumbers() {
-    val i = info ?: return
-    val adapter = entriesAdapter ?: return
-    val ctx = this
-    val layout = com.google.android.material.textfield.TextInputLayout(ctx).apply {
-        hint = str(R.string.home_nomera_hint)
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        setPadding(pad, pad / 2, pad, 0)
-    }
-    val input = com.google.android.material.textfield.TextInputEditText(layout.context).apply {
-        inputType = android.text.InputType.TYPE_CLASS_TEXT
-        isSingleLine = true
-    }
-    layout.addView(input)
-    val dlg = MaterialAlertDialogBuilder(ctx)
-        .setTitle(str(R.string.home_po_nomeram).removeSuffix("…"))
-        .setView(layout)
-        .setPositiveButton(str(R.string.dl_gotovo), null)
-        .setNegativeButton(str(R.string.dl_otmena), null)
-        .create()
-    dlg.setOnShowListener {
-        input.requestFocus()
-        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val set = com.ytloader.app.Episodes.parse(input.text?.toString().orEmpty(), i.entries)
-            if (set == null || set.isEmpty()) {
-                layout.error = str(R.string.home_nomera_oshibka, i.entries.size)
-            } else {
-                adapter.setIndices(set)
-                dlg.dismiss()
-            }
-        }
-    }
-    dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-    dlg.show()
 }
 
 internal fun MainActivity.selectedOption(): QualityOption? {
@@ -473,7 +383,6 @@ internal fun MainActivity.enqueue() {
                 url = e.url, title = e.title, thumbnail = e.thumbnail ?: i.thumbnail,
                 platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly,
                 folder = folder, prefix = if (series) episodePrefix(e, i.entries.size) else null,
-                audioLang = selectedAudioLang(i),
             )
         }
     } else listOf(
@@ -482,7 +391,6 @@ internal fun MainActivity.enqueue() {
             platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly,
             section = section,
             infoJson = i.infoJson,
-            audioLang = selectedAudioLang(i),
         )
     )
     if (tasks.isEmpty()) return

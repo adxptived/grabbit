@@ -53,10 +53,6 @@ object Prefs {
     val embedMetadata get() = bool("embed_metadata", true)
     val subtitles get() = bool("subtitles", false)
     val subLangs get() = str("sub_langs", "ru,en")
-    /** Субтитры: embed — внутрь видео, file — отдельным .srt, both — и так и так */
-    val subsMode get() = str("subs_mode", "embed")
-    /** Предпочитаемая озвучка для всех загрузок: «auto» или код языка */
-    val audioLang get() = str("audio_lang", "auto").takeUnless { it == "auto" }
     val sponsorBlock get() = bool("sponsorblock", false)
 
     // Внешний вид

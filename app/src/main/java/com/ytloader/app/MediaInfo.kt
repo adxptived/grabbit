@@ -19,8 +19,6 @@ data class Entry(
     val thumbnail: String?,
     val duration: Long,
     var checked: Boolean = true,
-    /** Уже есть в истории как скачанное */
-    var downloaded: Boolean = false,
     val uploader: String? = null,
     val views: Long = 0,
     /** Запись — сама плейлист (сезон сериала, плейлист канала), а не одно видео */
@@ -50,8 +48,6 @@ data class MediaInfo(
     val audioSize: Long,
     /** Файл с полным JSON от yt-dlp (для быстрого старта загрузки) */
     val infoJson: String? = null,
-    /** Языки звуковых дорожек (озвучки), если их несколько: «ru», «en», «ja» */
-    val audioLangs: List<String> = emptyList(),
 )
 
 object InfoFetcher {
@@ -302,7 +298,6 @@ object InfoFetcher {
         }
 
         val entries = mutableListOf<Entry>()
-        val audioLangs = audioLanguages(j.optJSONArray("formats"))
         if (isPlaylist) {
             j.optJSONArray("entries")?.forEachObj { e ->
                 if (isUnavailable(e)) return@forEachObj
@@ -351,21 +346,7 @@ object InfoFetcher {
             entries = entries,
             formats = formats,
             audioSize = audioSize,
-            audioLangs = audioLangs,
         )
-    }
-
-    /** Разные языки звука среди форматов; одна дорожка — пустой список (выбирать нечего). */
-    internal fun audioLanguages(formats: JSONArray?): List<String> {
-        val langs = LinkedHashSet<String>()
-        formats?.forEachObj { f ->
-            if (f.optString("acodec", "none") == "none") return@forEachObj
-            val l = f.optStringOrNull("language")?.lowercase()?.takeUnless { it == "und" || it == "null" || it == "zxx" }
-                ?: return@forEachObj
-            // «en-US» и «en» — одна озвучка
-            langs += l.substringBefore('-')
-        }
-        return if (langs.size >= 2) langs.toList() else emptyList()
     }
 
     private fun bestThumb(j: JSONObject): String? {
