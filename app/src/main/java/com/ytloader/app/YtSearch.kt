@@ -121,7 +121,7 @@ object YtSearch {
     private fun fromLockup(l: JSONObject): Entry? {
         val type = l.optString("contentType")
         if (type.isNotEmpty() && type != "LOCKUP_CONTENT_TYPE_PLAYLIST" && type != "LOCKUP_CONTENT_TYPE_PODCAST") return null
-        val id = l.optString("contentId").takeIf { it.isNotEmpty() && !it.startsWith("RD") && it.length > 11 } ?: return null
+        val id = l.optString("contentId").takeIf { it.isNotEmpty() && !it.startsWith("RD") } ?: return null
         val meta = l.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel") ?: return null
         val title = meta.optJSONObject("title")?.optString("content")?.takeIf { it.isNotBlank() } ?: return null
         val uploader = findString(meta.optJSONObject("metadata"), "content")
