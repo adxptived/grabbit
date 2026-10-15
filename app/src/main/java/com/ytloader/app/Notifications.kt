@@ -137,13 +137,29 @@ object Notifications {
                 PendingIntent.FLAG_IMMUTABLE
             )
         } else openAppIntent(ctx)
-        val n = NotificationCompat.Builder(ctx, CH_DONE)
+        val b = NotificationCompat.Builder(ctx, CH_DONE)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(if (ok) str(R.string.sheet_skachano) else str(R.string.notif_oshibka_zagruzki))
             .setContentText(task.title)
             .setAutoCancel(true)
             .setContentIntent(intent)
-            .build()
+        // «Поделиться» прямо из уведомления — без открытия приложения
+        if (ok && task.resultUri != null) {
+            val send = Intent(Intent.ACTION_SEND).setType(mime)
+                .putExtra(Intent.EXTRA_STREAM, Uri.parse(task.resultUri))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(send, str(R.string.dl_podelitsya)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            b.addAction(R.drawable.ic_share, str(R.string.dl_podelitsya),
+                PendingIntent.getActivity(ctx, task.id.hashCode() + 1, chooser, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        } else if (!ok) {
+            b.addAction(R.drawable.ic_retry, str(R.string.adapter_povtorit),
+                Intent(ctx, DownloadService::class.java).setAction(DownloadService.ACTION_RETRY).putExtra(DownloadService.EXTRA_ID, task.id).let { i ->
+                    val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) PendingIntent.getForegroundService(ctx, task.id.hashCode() + 2, i, flags)
+                    else PendingIntent.getService(ctx, task.id.hashCode() + 2, i, flags)
+                })
+        }
+        val n = b.build()
         try {
             nm.notify(task.id.hashCode(), n)
             shownDone.add(task.id.hashCode())

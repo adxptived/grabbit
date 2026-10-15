@@ -9,7 +9,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 class MediaSniffer {
 
-    data class Item(val url: String, val kind: String, val label: String)
+    /** embed — встроенный плеер известного сайта: его лучше открыть через yt-dlp (с выбором качества) */
+    data class Item(val url: String, val kind: String, val label: String, val embed: Boolean = false)
 
     private val found = CopyOnWriteArrayList<Item>()
     private val keys = HashSet<String>()
@@ -21,6 +22,21 @@ class MediaSniffer {
         if (found.size >= LIMIT) return false
         if (!keys.add(dedupKey(url))) return false
         found += Item(url, kind, label(url, kind))
+        return true
+    }
+
+    /**
+     * Находка со страницы (скрипт ищет <video>, <audio>, og:video и <iframe>):
+     * hint — «video», «audio», «meta» или «iframe».
+     */
+    @Synchronized
+    fun offerFromPage(url: String, hint: String): Boolean {
+        if (!url.startsWith("http") || found.size >= LIMIT) return false
+        val embed = hint == "iframe"
+        val kind = if (embed) embedKind(url) ?: return false
+        else kindOf(url) ?: if (hint == "audio") "Звук" else "Видео"
+        if (!keys.add(dedupKey(url))) return false
+        found += Item(url, kind, label(url, kind), embed)
         return true
     }
 
@@ -37,6 +53,38 @@ class MediaSniffer {
         private val EXT = Regex("\\.(m3u8|mpd|mp4|webm|mkv|mov|m4v|flv|mp3|m4a|aac|ogg|opus)(?:$|[?#;/])", RegexOption.IGNORE_CASE)
         /** Явные куски потока и заставки — не видео целиком */
         private val SEGMENT = Regex("(?:\\.ts|\\.m4s|/seg[-_]?\\d|/chunk[-_]?\\d|/frag[-_]?\\d|init\\.mp4|/range/\\d)", RegexOption.IGNORE_CASE)
+
+        /** Встроенные плееры, которые yt-dlp умеет разбирать. */
+        private val EMBEDS = listOf(
+            "youtube.com/embed/" to "YouTube", "youtube-nocookie.com/embed/" to "YouTube",
+            "player.vimeo.com/video/" to "Vimeo", "vk.com/video_ext" to "VK", "vkvideo.ru/video_ext" to "VK",
+            "rutube.ru/play/embed/" to "Rutube", "dzen.ru/embed/" to "Дзен", "ok.ru/videoembed/" to "OK",
+            "dailymotion.com/embed/" to "Dailymotion", "geo.dailymotion.com/player" to "Dailymotion",
+            "player.twitch.tv" to "Twitch", "clips.twitch.tv/embed" to "Twitch", "coub.com/embed/" to "Coub",
+            "streamable.com/e/" to "Streamable", "facebook.com/plugins/video" to "Facebook",
+            "player.bilibili.com" to "Bilibili", "tiktok.com/embed" to "TikTok", "instagram.com/p/" to "Instagram",
+        )
+
+        fun embedKind(url: String): String? =
+            EMBEDS.firstOrNull { (k, _) -> k in url.lowercase() }?.let { "Плеер " + it.second }
+
+        /** Скрипт для страницы: видео- и аудиоэлементы, og:video и iframe-плееры → JSON [[url, hint]…] */
+        const val SCAN_JS = "(function(){var o=[];function a(u,k){if(u&&/^https?:/.test(u))o.push([u,k]);}" +
+            "document.querySelectorAll('video,audio,video source,audio source').forEach(function(e){" +
+            "var t=(e.closest&&e.closest('audio'))?'audio':'video';a(e.currentSrc||e.src,t);});" +
+            "['og:video','og:video:url','og:video:secure_url','twitter:player:stream'].forEach(function(p){" +
+            "document.querySelectorAll('meta[property=\"'+p+'\"],meta[name=\"'+p+'\"]').forEach(function(m){a(m.content,'meta');});});" +
+            "document.querySelectorAll('iframe').forEach(function(f){a(f.src||f.getAttribute('data-src'),'iframe');});" +
+            "return JSON.stringify(o);})()"
+
+        /** Ответ evaluateJavascript (JSON-строка с JSON внутри) → пары (url, hint). */
+        fun parseScan(result: String?): List<Pair<String, String>> = runCatching {
+            val inner = org.json.JSONTokener(result ?: return emptyList()).nextValue() as? String ?: return emptyList()
+            val arr = org.json.JSONArray(inner)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONArray(i)?.let { it.optString(0) to it.optString(1) }
+            }
+        }.getOrDefault(emptyList())
 
         /** Вид потока по ссылке или null, если это не видео/звук. */
         fun kindOf(url: String): String? {

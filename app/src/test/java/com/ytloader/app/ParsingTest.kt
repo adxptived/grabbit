@@ -254,4 +254,41 @@ class ParsingTest {
         assertEquals("mp3", FFmpegTool.outExt("mp3", "input.webm"))
         assertEquals("webm", FFmpegTool.outExt("trim", "input.webm"))
     }
+
+    // ---------- Браузер: плееры на странице, история; ссылки ----------
+
+    @Test fun pageScan() {
+        assertEquals("Плеер YouTube", MediaSniffer.embedKind("https://www.youtube.com/embed/abcdefghijk?rel=0"))
+        assertEquals("Плеер VK", MediaSniffer.embedKind("https://vk.com/video_ext.php?oid=-1&id=2"))
+        assertNull(MediaSniffer.embedKind("https://ads.example.com/frame.html"))
+        val raw = org.json.JSONObject.quote("""[["https://cdn.x.ru/v/stream","video"],["https://rutube.ru/play/embed/abc","iframe"],["https://ads.x.ru/f","iframe"],["blob:https://x.ru/1","video"]]""")
+        val pairs = MediaSniffer.parseScan(raw)
+        assertEquals(4, pairs.size)
+        val s = MediaSniffer()
+        pairs.forEach { (u, h) -> s.offerFromPage(u, h) }
+        assertEquals(2, s.items().size)
+        assertEquals("Видео", s.items()[0].kind)
+        assertTrue(s.items()[1].embed)
+        assertEquals(emptyList<Pair<String, String>>(), MediaSniffer.parseScan("null"))
+    }
+
+    @Test fun browserHistory() {
+        val a = BrowserStore.Page("https://a.ru/", "A")
+        val b = BrowserStore.Page("https://b.ru", "B")
+        val list = BrowserStore.pushHistory(listOf(b, a), BrowserStore.Page("https://a.ru", "A2"), 30)
+        assertEquals(listOf("A2", "B"), list.map { it.title })
+        assertEquals(1, BrowserStore.pushHistory(list, b, 1).size)
+        val enc = BrowserStore.encode(list)
+        assertEquals(list, BrowserStore.parse(enc))
+        assertEquals(emptyList<BrowserStore.Page>(), BrowserStore.parse("garbage"))
+    }
+
+    @Test fun linksAndPlatforms() {
+        assertEquals(listOf("https://youtu.be/abc", "https://vk.com/video-1_2"),
+            Links.urls("смотри https://youtu.be/abc, и (https://vk.com/video-1_2) https://youtu.be/abc"))
+        assertEquals("YouTube", Links.platform("https://m.youtube.com/watch?v=1"))
+        assertEquals("VK", Links.platform("https://vkvideo.ru/video-1_2"))
+        assertEquals("X", Links.platform("https://x.com/a/status/1"))
+        assertEquals("Example", Links.platform("https://www.example.com/v"))
+    }
 }

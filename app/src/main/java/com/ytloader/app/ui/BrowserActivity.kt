@@ -119,9 +119,8 @@ class BrowserActivity : AppCompatActivity() {
             useWideViewPort = true
             builtInZoomControls = true
             displayZoomControls = false
-            // часть сайтов не показывает видео встроенным браузерам с пометкой «wv»
-            userAgentString = WebSettings.getDefaultUserAgent(this@BrowserActivity).replace("; wv", "")
         }
+        applyUserAgent()
         web.webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onProgressChanged(view: WebView, p: Int) {
                 progress.setProgressCompat(p, true)
@@ -132,20 +131,31 @@ class BrowserActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
+                // «✕» у закладки на стартовой странице
+                if (u.scheme == "grabbit") {
+                    u.getQueryParameter("u")?.let { com.ytloader.app.BrowserStore.removeBookmark(it) }
+                    showStart()
+                    return true
+                }
                 // intent://, market:// и т. п. — не наши, http(s) открываем здесь же
                 if (u.scheme == "http" || u.scheme == "https") return false
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }
                 return true
             }
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                if (Uri.parse(url).host != Uri.parse(pageUrl).host || url != pageUrl) sniffer.clear()
+                if (url != pageUrl) sniffer.clear()
                 pageUrl = url
-                if (!address.hasFocus()) address.setText(url)
+                if (!address.hasFocus()) address.setText(if (isStart(url)) "" else url)
                 updateFound()
             }
             override fun onPageFinished(view: WebView, url: String) {
                 pageUrl = url
-                if (!address.hasFocus()) address.setText(url)
+                if (!address.hasFocus()) address.setText(if (isStart(url)) "" else url)
+                if (isStart(url)) return
+                com.ytloader.app.BrowserStore.addHistory(url, view.title.orEmpty())
+                // видео в плеерах страницы появляются после загрузки скриптов — смотрим сразу и чуть позже
+                scanPage()
+                view.postDelayed({ scanPage() }, 2500)
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 // ничего не подменяем — только замечаем видеопотоки, которые запрашивает страница
@@ -166,7 +176,7 @@ class BrowserActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else go(intent.getStringExtra(EXTRA_URL) ?: HOME)
+        else intent.getStringExtra(EXTRA_URL)?.let { go(it) } ?: showStart()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -206,6 +216,33 @@ class BrowserActivity : AppCompatActivity() {
         web.loadUrl(url)
     }
 
+    private fun isStart(url: String?) = url.orEmpty().startsWith(START_BASE)
+
+    /** Стартовая страница: популярные сайты, закладки, недавние. */
+    private fun showStart() {
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        web.loadDataWithBaseURL(START_BASE, com.ytloader.app.BrowserStore.startPage(dark), "text/html", "utf-8", null)
+    }
+
+    /** Ищет на странице <video>/<audio>, og:video и встроенные плееры (YouTube, VK, Rutube…). */
+    private fun scanPage() {
+        if (isDestroyed || isStart(pageUrl)) return
+        web.evaluateJavascript(MediaSniffer.SCAN_JS) { result ->
+            var added = false
+            MediaSniffer.parseScan(result).forEach { (u, hint) -> if (sniffer.offerFromPage(u, hint)) added = true }
+            if (added) updateFound()
+        }
+    }
+
+    /** Мобильная версия сайта или «Версия для ПК» (некоторые сайты показывают видео только там). */
+    private fun applyUserAgent() {
+        val desktop = Prefs.browserDesktop
+        web.settings.userAgentString = if (desktop) DESKTOP_UA
+        // часть сайтов не показывает видео встроенным браузерам с пометкой «wv»
+        else WebSettings.getDefaultUserAgent(this).replace("; wv", "")
+    }
+
     private fun updateFound() {
         val n = sniffer.items().size
         foundBtn.text = str(R.string.browser_video_na_stranice, n)
@@ -224,6 +261,7 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     private fun showFound() {
+        scanPage()
         val items = sniffer.items()
         if (items.isEmpty()) return
         MaterialAlertDialogBuilder(this)
@@ -234,6 +272,11 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     private fun enqueue(url: String, item: MediaSniffer.Item?) {
+        // встроенный плеер YouTube/VK/Rutube… — через главный экран: yt-dlp покажет качества
+        if (item?.embed == true) {
+            startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_URL, url).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            return
+        }
         val host = Uri.parse(pageUrl).host.orEmpty().removePrefix("www.").removePrefix("m.")
         val title = pageTitle.ifBlank { host.ifEmpty { str(R.string.home_video) } }
         val n = sniffer.items().size
@@ -259,16 +302,39 @@ class BrowserActivity : AppCompatActivity() {
 
     private fun showMenu(anchor: View) {
         val pm = androidx.appcompat.widget.PopupMenu(this, anchor)
-        pm.menu.add(0, 1, 0, str(R.string.browser_obnovit))
-        pm.menu.add(0, 2, 0, str(R.string.browser_sohranit_vhod))
-        pm.menu.add(0, 3, 0, str(R.string.browser_otkryt_v_brauzere))
+        val url = web.url ?: pageUrl
+        val onPage = url.startsWith("http") && !isStart(url)
         pm.menu.add(0, 4, 0, str(R.string.browser_domoy))
+        pm.menu.add(0, 1, 0, str(R.string.browser_obnovit))
+        if (onPage) {
+            val marked = com.ytloader.app.BrowserStore.isBookmarked(url)
+            pm.menu.add(0, 5, 0, str(if (marked) R.string.browser_ubrat_zakladku else R.string.browser_v_zakladki))
+            pm.menu.add(0, 2, 0, str(R.string.browser_sohranit_vhod))
+            pm.menu.add(0, 3, 0, str(R.string.browser_otkryt_v_brauzere))
+        }
+        pm.menu.add(0, 6, 0, str(R.string.browser_versiya_pk)).apply { isCheckable = true; isChecked = Prefs.browserDesktop }
+        pm.menu.add(0, 7, 0, str(R.string.browser_ochistit_istoriyu))
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> web.reload()
                 2 -> saveLogin()
-                3 -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url ?: pageUrl))) }
-                4 -> go(HOME)
+                3 -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                4 -> showStart()
+                5 -> {
+                    val now = com.ytloader.app.BrowserStore.toggleBookmark(url, web.title.orEmpty())
+                    Toast.makeText(this, str(if (now) R.string.browser_dobavleno_v_zakladki else R.string.browser_zakladka_ubrana), Toast.LENGTH_SHORT).show()
+                }
+                6 -> {
+                    Prefs.browserDesktop = !Prefs.browserDesktop
+                    applyUserAgent()
+                    if (onPage) web.reload()
+                }
+                7 -> {
+                    com.ytloader.app.BrowserStore.clearHistory()
+                    web.clearHistory()
+                    Toast.makeText(this, str(R.string.browser_istoriya_ochishena), Toast.LENGTH_SHORT).show()
+                    if (!onPage) showStart()
+                }
             }
             true
         }
@@ -297,7 +363,8 @@ class BrowserActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_URL = "url"
-        private const val HOME = "https://yandex.ru"
+        private const val START_BASE = "https://grabbit.local/"
+        private const val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"
         private const val SEARCH = "https://yandex.ru/search/?text="
     }
 }

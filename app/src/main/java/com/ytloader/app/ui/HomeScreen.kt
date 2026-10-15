@@ -54,8 +54,7 @@ import kotlinx.coroutines.withContext
 internal fun MainActivity.extractUrl(text: String): String? = extractUrls(text).firstOrNull()
 
 /** Все ссылки из текста (по одной на видео, без повторов). */
-internal fun MainActivity.extractUrls(text: String): List<String> =
-    Regex("https?://\\S+").findAll(text).map { it.value.trimEnd(')', ']', '.', ',', ';') }.distinct().toList()
+internal fun MainActivity.extractUrls(text: String): List<String> = com.ytloader.app.Links.urls(text)
 
 internal fun MainActivity.pasteFromClipboard() {
     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -129,17 +128,7 @@ internal fun MainActivity.plural(n: Int, one: String, few: String, many: String)
     }
 }
 
-internal fun MainActivity.hostPlatform(url: String): String {
-    val h = Uri.parse(url).host.orEmpty().lowercase()
-    return when {
-        "youtu" in h -> "YouTube"
-        "twitch" in h -> "Twitch"
-        "vk" in h -> "VK"
-        "rutube" in h -> "Rutube"
-        "tiktok" in h -> "TikTok"
-        else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }.ifEmpty { str(R.string.home_video) }
-    }
-}
+internal fun MainActivity.hostPlatform(url: String): String = com.ytloader.app.Links.platform(url)
 
 internal fun MainActivity.search(query: String) {
     b.urlLayout.error = null

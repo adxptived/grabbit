@@ -67,6 +67,17 @@ object Prefs {
         get() = sp.getString("start_mode", "video") ?: "video"
         set(v) = sp.edit().putString("start_mode", v).apply()
 
+    /** Встроенный браузер: закладки и история (JSON) */
+    var browserBookmarks: String
+        get() = sp.getString("browser_bookmarks", "") ?: ""
+        set(v) = sp.edit().putString("browser_bookmarks", v).apply()
+    var browserHistory: String
+        get() = sp.getString("browser_history", "") ?: ""
+        set(v) = sp.edit().putString("browser_history", v).apply()
+    var browserDesktop: Boolean
+        get() = sp.getBoolean("browser_desktop", false)
+        set(v) = sp.edit().putBoolean("browser_desktop", v).apply()
+
     var recentJson: String
         get() = sp.getString("recent", "") ?: ""
         set(v) = sp.edit().putString("recent", v).apply()

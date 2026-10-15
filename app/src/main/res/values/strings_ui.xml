@@ -80,6 +80,11 @@
     <string name="home_rezultaty">Результаты: «%1$s»</string>
     <string name="home_search_videos">Видео</string>
 
+    <!-- «Поделиться → Скачать сразу» -->
+    <string name="share_skachat_srazu">Скачать сразу</string>
+    <string name="share_net_ssylki">В том, чем поделились, нет ссылки</string>
+    <string name="share_skachivayu">Grabbit: скачиваю %1$d · %2$s</string>
+
     <!-- Встроенный браузер -->
     <string name="browser_nazvanie">Браузер</string>
     <string name="browser_zakryt">Закрыть</string>
@@ -96,6 +101,16 @@
     <string name="browser_net_vhoda">На этом сайте нет cookies — сначала войдите в аккаунт</string>
     <string name="browser_vhod_sohranen">Вход на %1$s сохранён — видео будут качаться с ним</string>
     <string name="browser_otkryt_v_grabbit">Открыть в браузере Grabbit</string>
+    <string name="browser_start_podskazka">Откройте сайт и нажмите «Скачать страницу» или «Видео на странице»</string>
+    <string name="browser_zakladki">Закладки</string>
+    <string name="browser_nedavnie">Недавние</string>
+    <string name="browser_v_zakladki">В закладки</string>
+    <string name="browser_ubrat_zakladku">Убрать из закладок</string>
+    <string name="browser_dobavleno_v_zakladki">Добавлено в закладки — они на стартовой странице</string>
+    <string name="browser_zakladka_ubrana">Закладка убрана</string>
+    <string name="browser_versiya_pk">Версия для ПК</string>
+    <string name="browser_ochistit_istoriyu">Очистить историю</string>
+    <string name="browser_istoriya_ochishena">История очищена</string>
 
     <!-- Виджет и плитка -->
     <string name="widget_opisanie">Статус загрузок и быстрые кнопки</string>
