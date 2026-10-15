@@ -16,8 +16,10 @@ object YtSearch {
     private const val CLIENT_VERSION = "2.20251001.00.00"
     /** Фильтр «только видео» */
     private const val PARAMS_VIDEOS = "EgIQAQ=="
+    /** Фильтр «только плейлисты» — сериалы, сезоны, подборки серий */
+    const val PARAMS_PLAYLISTS = "EgIQAw=="
 
-    fun search(query: String, limit: Int = 30): List<Entry> {
+    fun search(query: String, limit: Int = 30, playlists: Boolean = false): List<Entry> {
         val body = JSONObject()
             .put("context", JSONObject().put("client", JSONObject()
                 .put("clientName", "WEB")
@@ -25,7 +27,7 @@ object YtSearch {
                 .put("hl", "ru")
                 .put("gl", "RU")))
             .put("query", query)
-            .put("params", PARAMS_VIDEOS)
+            .put("params", if (playlists) PARAMS_PLAYLISTS else PARAMS_VIDEOS)
             .toString()
 
         val c = URL(ENDPOINT).openConnection() as HttpURLConnection
@@ -41,7 +43,7 @@ object YtSearch {
             c.outputStream.use { it.write(body.toByteArray()) }
             if (c.responseCode != 200) error("YouTube ответил ${c.responseCode}")
             val text = c.inputStream.bufferedReader().use { it.readText() }
-            return parse(JSONObject(text), limit)
+            return if (playlists) parsePlaylists(JSONObject(text), limit) else parse(JSONObject(text), limit)
         } finally {
             c.disconnect()
         }
@@ -68,6 +70,87 @@ object YtSearch {
         visit(root)
         return out
     }
+
+    /**
+     * Плейлисты из ответа поиска. YouTube отдаёт их в двух видах: старый playlistRenderer
+     * и новый lockupViewModel — разбираем оба. Миксы («RD…») пропускаем: это не сериалы.
+     */
+    fun parsePlaylists(root: JSONObject, limit: Int = 30): List<Entry> {
+        val out = mutableListOf<Entry>()
+        val seen = HashSet<String>()
+        fun add(e: Entry?) { if (e != null && out.size < limit && seen.add(e.url)) out += e }
+        fun visit(node: Any?) {
+            if (out.size >= limit) return
+            when (node) {
+                is JSONObject -> {
+                    node.optJSONObject("playlistRenderer")?.let { add(fromPlaylistRenderer(it)) }
+                    node.optJSONObject("lockupViewModel")?.let { add(fromLockup(it)) }
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        if (k != "playlistRenderer" && k != "lockupViewModel") visit(node.opt(k))
+                    }
+                }
+                is JSONArray -> for (i in 0 until node.length()) visit(node.opt(i))
+            }
+        }
+        visit(root)
+        return out
+    }
+
+    private fun playlistEntry(id: String, title: String, uploader: String?, thumb: String?, count: Int) = Entry(
+        url = "https://www.youtube.com/playlist?list=$id",
+        title = title,
+        thumbnail = thumb?.let { if (it.startsWith("//")) "https:$it" else it },
+        duration = 0,
+        uploader = uploader,
+        nested = true,
+        count = count,
+    )
+
+    private fun fromPlaylistRenderer(p: JSONObject): Entry? {
+        val id = p.optString("playlistId").takeIf { it.isNotEmpty() && !it.startsWith("RD") } ?: return null
+        val title = text(p.optJSONObject("title")) ?: return null
+        val thumb = findString(p.optJSONArray("thumbnails") ?: p.optJSONObject("thumbnailRenderer"), "url")
+        val uploader = text(p.optJSONObject("shortBylineText")) ?: text(p.optJSONObject("longBylineText"))
+        val count = p.optString("videoCount").filter { it.isDigit() }.toIntOrNull()
+            ?: parseCount(text(p.optJSONObject("videoCountText")))
+        return playlistEntry(id, title, uploader, thumb, count)
+    }
+
+    private fun fromLockup(l: JSONObject): Entry? {
+        val type = l.optString("contentType")
+        if (type.isNotEmpty() && type != "LOCKUP_CONTENT_TYPE_PLAYLIST" && type != "LOCKUP_CONTENT_TYPE_PODCAST") return null
+        val id = l.optString("contentId").takeIf { it.isNotEmpty() && !it.startsWith("RD") && it.length > 11 } ?: return null
+        val meta = l.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel") ?: return null
+        val title = meta.optJSONObject("title")?.optString("content")?.takeIf { it.isNotBlank() } ?: return null
+        val uploader = findString(meta.optJSONObject("metadata"), "content")
+        val thumb = findString(l.optJSONObject("contentImage"), "url")
+        // «12 видео» / «12 videos» — в значке на обложке
+        val badge = findAll(l.optJSONObject("contentImage"), "text").firstOrNull { it.any(Char::isDigit) }
+        return playlistEntry(id, title, uploader, thumb, parseCount(badge))
+    }
+
+    /** Первая строка с таким ключом в глубину. */
+    private fun findString(node: Any?, key: String): String? = findAll(node, key).firstOrNull()
+
+    private fun findAll(node: Any?, key: String, out: MutableList<String> = mutableListOf()): List<String> {
+        when (node) {
+            is JSONObject -> {
+                (node.opt(key) as? String)?.takeIf { it.isNotBlank() }?.let { out += it }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val v = node.opt(keys.next())
+                    if (v is JSONObject || v is JSONArray) findAll(v, key, out)
+                }
+            }
+            is JSONArray -> for (i in 0 until node.length()) findAll(node.opt(i), key, out)
+        }
+        return out
+    }
+
+    /** «12 видео» → 12, «1,234 videos» → 1234 */
+    fun parseCount(s: String?): Int = s?.filter { it.isDigit() }?.take(9)?.toIntOrNull() ?: 0
 
     private fun toEntry(v: JSONObject): Entry? {
         val id = v.optString("videoId").takeIf { it.length == 11 } ?: return null

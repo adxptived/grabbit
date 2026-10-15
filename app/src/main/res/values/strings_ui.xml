@@ -78,6 +78,14 @@
     <string name="home_zagruzhayu">Загружаю…</string>
     <string name="home_ischu_na_youtube">Ищу на YouTube: «%1$s»…</string>
     <string name="home_rezultaty">Результаты: «%1$s»</string>
+    <string name="home_search_videos">Видео</string>
+    <string name="home_search_series">Сериалы и плейлисты</string>
+    <string name="home_ischu_serialy">Ищу сериалы: «%1$s»…</string>
+    <string name="home_serialov_ne_naydeno">Сериалов не нашлось</string>
+    <string name="home_iskat_video">Искать видео</string>
+    <string name="home_n_video">%1$s видео</string>
+    <string name="home_sezon_seriya">С%1$d · %2$d. %3$s</string>
+    <string name="home_poluchayu_serii">Получаю серии всех сезонов…</string>
     <string name="home_nichego_ne_naydeno_poprobuyte">Ничего не найдено — попробуйте другие слова</string>
     <string name="home_poluchayu_dostupnye_kachestva">Получаю доступные качества…</string>
     <string name="home_podozhdite">Подождите…</string>

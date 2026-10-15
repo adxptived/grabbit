@@ -127,6 +127,12 @@ class MainActivity : AppCompatActivity() {
             info?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) } }
         }
         b.searchList.layoutManager = LinearLayoutManager(this)
+        // «Видео» / «Сериалы и плейлисты»: тот же запрос заново, но другого вида
+        b.searchKindGroup.setOnCheckedStateChangeListener { _, ids ->
+            val series = ids.firstOrNull() == R.id.searchKindSeries
+            val q = (vm.screen.value as? MainViewModel.Screen.Results)?.query ?: return@setOnCheckedStateChangeListener
+            if (series != vm.searchSeries) vm.search(q, series)
+        }
 
         b.entriesList.layoutManager = LinearLayoutManager(this)
         tasksAdapter = TasksAdapter(

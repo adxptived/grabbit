@@ -89,6 +89,10 @@
             <SwitchPreferenceCompat
             app:key="no_playlist" app:title="Ссылка на видео из плейлиста — только это видео"
             app:defaultValue="true" app:summary="Выключите, чтобы получать весь плейлист" app:iconSpaceReserved="false" />
+            <SwitchPreferenceCompat
+            app:key="series_folder" app:title="Сериалы — в отдельную папку"
+            app:summary="Серии сериала или плейлиста сохраняются в папку с его названием, с номерами: «S01E05 - Название»"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory app:title="Оформление" app:iconSpaceReserved="false">
             <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"

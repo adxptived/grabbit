@@ -21,6 +21,15 @@ data class Entry(
     var checked: Boolean = true,
     val uploader: String? = null,
     val views: Long = 0,
+    /** Запись — сама плейлист (сезон сериала, плейлист канала), а не одно видео */
+    val nested: Boolean = false,
+    /** Сколько видео внутри (для плейлистов в поиске) */
+    val count: Int = 0,
+    /** Сезон: название и номер (0 — без сезонов) */
+    val season: String? = null,
+    val seasonNo: Int = 0,
+    /** Номер серии внутри сезона или плейлиста, с 1 */
+    val episodeNo: Int = 0,
 )
 
 data class MediaInfo(
@@ -59,25 +68,13 @@ object InfoFetcher {
     fun fetch(url: String, useCache: Boolean = true): MediaInfo {
         if (useCache) cached(url)?.let { AppLog.i(TAG, "Из кэша: $url"); return it }
         AppLog.i(TAG, "Запрос информации: $url")
-        val req = YoutubeDLRequest(url).apply {
-            addOption("-J")
-            addOption("--flat-playlist")
-            // огромные каналы/плейлисты: первые записи приходят сразу, а не после обхода тысяч страниц
-            addOption("--playlist-items", "1:$PLAYLIST_LIMIT")
-            addOption("--lazy-playlist")
-            if (Prefs.noPlaylist) addOption("--no-playlist")
-            addOption("--socket-timeout", "15")
-            // меньше лишних запросов к YouTube — быстрее ответ
-            addOption("--extractor-args", Engine.ytExtractorArgs(Prefs.ytClient))
-            Engine.applyCommon(this)
-        }
         val t = System.currentTimeMillis()
-        val resp = Engine.execute(req)
+        val resp = Engine.execute(flatRequest(url, Prefs.noPlaylist))
         if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
         val json = JSONObject(resp.out)
         val info = parse(json, url).let { i ->
             // сохраняем полный ответ: загрузка возьмёт его и не будет второй раз разбирать страницу
-            if (i.isPlaylist) i else i.copy(infoJson = saveInfoJson(url, resp.out))
+            if (i.isPlaylist) expandSeasons(i) else i.copy(infoJson = saveInfoJson(url, resp.out))
         }
         synchronized(this) { cache[url] = System.currentTimeMillis() to info }
         AppLog.i(
@@ -86,6 +83,68 @@ object InfoFetcher {
                 if (info.isPlaylist) "плейлист, ${info.entries.size} шт." else "${info.formats.size} видеоформатов"
         )
         return info
+    }
+
+    private fun flatRequest(url: String, noPlaylist: Boolean) = YoutubeDLRequest(url).apply {
+        addOption("-J")
+        addOption("--flat-playlist")
+        // огромные каналы/плейлисты: первые записи приходят сразу, а не после обхода тысяч страниц
+        addOption("--playlist-items", "1:$PLAYLIST_LIMIT")
+        addOption("--lazy-playlist")
+        if (noPlaylist) addOption("--no-playlist")
+        addOption("--socket-timeout", "15")
+        // меньше лишних запросов к YouTube — быстрее ответ
+        addOption("--extractor-args", Engine.ytExtractorArgs(Prefs.ytClient))
+        Engine.applyCommon(this)
+    }
+
+    private const val SEASON_LIMIT = 40
+    private const val TOTAL_LIMIT = 1500
+
+    /**
+     * Сериал = плейлист из плейлистов (сезоны на VK/Rutube, вкладка «Плейлисты» канала YouTube).
+     * Раньше каждый сезон вставал в очередь как одно видео, и из него сохранялась одна серия.
+     * Теперь сезоны раскрываются в список серий с номерами «сезон / серия».
+     */
+    private fun expandSeasons(info: MediaInfo): MediaInfo {
+        val nested = info.entries.filter { it.nested }.take(SEASON_LIMIT)
+        if (nested.isEmpty()) return info
+        AppLog.i(TAG, "Сериал «${info.title}»: ${nested.size} сезонов/плейлистов — получаю серии")
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(3)
+        val subs = try {
+            nested.map { e ->
+                pool.submit<MediaInfo?> {
+                    runCatching { parse(JSONObject(Engine.execute(flatRequest(e.url, false)).out), e.url) }
+                        .onFailure { AppLog.w(TAG, "Сезон «${e.title}» не получен: ${it.message?.lineSequence()?.lastOrNull { l -> l.isNotBlank() }}") }
+                        .getOrNull()
+                }
+            }.map { runCatching { it.get() }.getOrNull() }
+        } finally {
+            pool.shutdown()
+        }
+        return info.copy(entries = mergeSeasons(info.entries, nested, subs, TOTAL_LIMIT))
+    }
+
+    /** Подставляет серии сезонов на место самих сезонов (порядок сохраняется). */
+    internal fun mergeSeasons(entries: List<Entry>, nested: List<Entry>, subs: List<MediaInfo?>, limit: Int): List<Entry> {
+        val out = mutableListOf<Entry>()
+        var seasonNo = 0
+        for (e in entries) {
+            if (out.size >= limit) break
+            if (!e.nested) { out += e; continue }
+            val sub = subs.getOrNull(nested.indexOf(e)) ?: continue
+            val eps = sub.entries.filter { !it.nested }
+            if (eps.isEmpty()) continue
+            seasonNo++
+            val name = e.title.takeUnless { it.isBlank() || it.startsWith("Эпизод ") } ?: sub.title
+            eps.forEachIndexed { i, ep ->
+                if (out.size < limit) out += ep.copy(
+                    season = name, seasonNo = seasonNo, episodeNo = i + 1,
+                    thumbnail = ep.thumbnail ?: e.thumbnail ?: sub.thumbnail,
+                )
+            }
+        }
+        return out
     }
 
     private var infoDir: java.io.File? = null
@@ -130,14 +189,14 @@ object InfoFetcher {
      * Поиск по YouTube. Сначала — прямой запрос к YouTube (быстро, без Python),
      * при неудаче — yt-dlp `ytsearchN:запрос`. Результаты кэшируются на 10 минут.
      */
-    suspend fun search(query: String, count: Int = 20): List<Entry> {
-        val key = query.trim().lowercase()
+    suspend fun search(query: String, count: Int = 20, series: Boolean = false): List<Entry> {
+        val key = (if (series) "s:" else "v:") + query.trim().lowercase()
         synchronized(searchCache) {
             searchCache[key]?.let { (t, list) -> if (System.currentTimeMillis() - t < SEARCH_TTL) return list.map { it.copy() } }
         }
-        AppLog.i(TAG, "Поиск: «$query»")
+        AppLog.i(TAG, (if (series) "Поиск сериалов: " else "Поиск: ") + "«$query»")
         val t = System.currentTimeMillis()
-        val fast = runCatching { YtSearch.search(query, count) }
+        val fast = runCatching { YtSearch.search(query, count, playlists = series) }
             .onFailure { AppLog.w(TAG, "Быстрый поиск не сработал (${it.message}), ищу через yt-dlp") }
             .getOrNull()
         val list = if (!fast.isNullOrEmpty()) {
@@ -145,16 +204,22 @@ object InfoFetcher {
             fast
         } else {
             Engine.awaitReady()
-            val req = YoutubeDLRequest("ytsearch$count:$query").apply {
+            // сериалы = плейлисты: страница поиска YouTube с фильтром «Плейлисты»
+            val src = if (series) {
+                "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(query, "UTF-8") +
+                    "&sp=" + java.net.URLEncoder.encode(YtSearch.PARAMS_PLAYLISTS, "UTF-8")
+            } else "ytsearch$count:$query"
+            val req = YoutubeDLRequest(src).apply {
                 addOption("-J")
                 addOption("--flat-playlist")
+                if (series) addOption("--playlist-items", "1:$count")
                 addOption("--socket-timeout", "15")
                 Engine.applyCommon(this)
             }
             val resp = Engine.execute(req)
-            parse(JSONObject(resp.out), "").entries.also {
-                AppLog.i(TAG, "Найдено ${it.size} за ${System.currentTimeMillis() - t} мс (yt-dlp)")
-            }
+            parse(JSONObject(resp.out), "").entries
+                .let { all -> if (series) all.filter { it.nested } else all }
+                .also { AppLog.i(TAG, "Найдено ${it.size} за ${System.currentTimeMillis() - t} мс (yt-dlp)") }
         }
         if (list.isNotEmpty()) synchronized(searchCache) { searchCache[key] = System.currentTimeMillis() to list }
         return list.map { it.copy() }
@@ -182,7 +247,26 @@ object InfoFetcher {
         }
     }
 
-    private fun parse(j: JSONObject, srcUrl: String): MediaInfo {
+    private val UNAVAILABLE_TITLES = setOf("[private video]", "[deleted video]", "[unavailable video]")
+
+    /** Приватные и удалённые серии: скачать их нельзя, только ошибка в очереди. */
+    internal fun isUnavailable(e: JSONObject): Boolean =
+        e.optString("title").trim().lowercase() in UNAVAILABLE_TITLES ||
+            e.optString("availability") in setOf("private", "needs_auth", "subscriber_only", "premium_only")
+
+    private val NESTED_IE = listOf("tab", "playlist", "season", "series", "show", "channel", "playlists")
+    private val NESTED_URL = Regex("[?&]list=|/playlist(?:[/?]|$)|/playlists?/|/season[s]?/|/metainfo/tv/")
+
+    /** Запись плейлиста — сама плейлист (сезон), а не видео. */
+    internal fun isNestedEntry(e: JSONObject): Boolean {
+        if (e.optString("_type") == "playlist") return true
+        val ie = e.optString("ie_key").lowercase()
+        if (ie.isNotEmpty() && NESTED_IE.any { ie.endsWith(it) }) return true
+        val u = e.optString("url")
+        return NESTED_URL.containsMatchIn(u) && !u.contains("watch?v=")
+    }
+
+    internal fun parse(j: JSONObject, srcUrl: String): MediaInfo {
         val isPlaylist = j.optString("_type") == "playlist"
         val extractor = j.optString("extractor_key", j.optString("extractor", ""))
         val duration = j.optDouble("duration", 0.0).toLong()
@@ -216,11 +300,18 @@ object InfoFetcher {
         val entries = mutableListOf<Entry>()
         if (isPlaylist) {
             j.optJSONArray("entries")?.forEachObj { e ->
+                if (isUnavailable(e)) return@forEachObj
                 val id = e.optString("id")
                 val ie = e.optString("ie_key")
+                val nested = isNestedEntry(e)
                 var u = e.optString("url").ifEmpty { e.optString("webpage_url") }
+                if (!u.startsWith("http")) u = e.optString("webpage_url")
                 if (!u.startsWith("http")) {
-                    u = if (ie.equals("Youtube", true) && id.isNotEmpty()) "https://www.youtube.com/watch?v=$id" else ""
+                    u = when {
+                        nested && ie.startsWith("Youtube", true) && id.startsWith("PL") -> "https://www.youtube.com/playlist?list=$id"
+                        ie.equals("Youtube", true) && id.isNotEmpty() -> "https://www.youtube.com/watch?v=$id"
+                        else -> ""
+                    }
                 }
                 if (u.isEmpty()) return@forEachObj
                 var thumb = bestThumb(e)
@@ -234,6 +325,9 @@ object InfoFetcher {
                     duration = e.optDouble("duration", 0.0).toLong(),
                     uploader = e.optStringOrNull("channel") ?: e.optStringOrNull("uploader"),
                     views = e.optLong("view_count", 0),
+                    nested = nested,
+                    count = e.optInt("playlist_count", 0),
+                    episodeNo = entries.size + 1,
                 )
             }
         }

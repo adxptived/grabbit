@@ -30,9 +30,9 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
         /** Ждём ответ yt-dlp; для YouTube уже есть превью и, возможно, название */
         data class Loading(val url: String, val ytId: String?, val title: String? = null, val author: String? = null) : Screen
         data class Loaded(val info: MediaInfo) : Screen
-        data class Searching(val query: String) : Screen
-        data class Results(val query: String, val list: List<Entry>) : Screen
-        data class NothingFound(val query: String) : Screen
+        data class Searching(val query: String, val series: Boolean = false) : Screen
+        data class Results(val query: String, val list: List<Entry>, val series: Boolean = false) : Screen
+        data class NothingFound(val query: String, val series: Boolean = false) : Screen
         data class Failed(val raw: String) : Screen
     }
 
@@ -123,17 +123,23 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
             }
     }
 
-    fun search(query: String) {
+    /** Что ищем: видео или сериалы (плейлисты) */
+    var searchSeries: Boolean
+        get() = saved.get<Boolean>(KEY_SERIES) ?: false
+        set(v) { saved[KEY_SERIES] = v }
+
+    fun search(query: String, series: Boolean = searchSeries) {
+        searchSeries = series
         saved[KEY_QUERY] = query
         saved.remove<String>(KEY_URL)
         autoEnqueue = false
         job?.cancel()
-        _screen.value = Screen.Searching(query)
+        _screen.value = Screen.Searching(query, series)
         job = viewModelScope.launch {
             try {
                 // поиск ходит в сеть и может запустить yt-dlp — только в фоновом потоке
-                val list = withContext(Dispatchers.IO) { InfoFetcher.search(query) }
-                _screen.value = if (list.isEmpty()) Screen.NothingFound(query) else Screen.Results(query, list)
+                val list = withContext(Dispatchers.IO) { InfoFetcher.search(query, series = series) }
+                _screen.value = if (list.isEmpty()) Screen.NothingFound(query, series) else Screen.Results(query, list, series)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -165,5 +171,6 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
     private companion object {
         const val KEY_URL = "url"
         const val KEY_QUERY = "query"
+        const val KEY_SERIES = "search_series"
     }
 }

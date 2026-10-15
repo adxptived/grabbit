@@ -875,6 +875,34 @@
                     android:layout_height="wrap_content"
                     android:text="Результаты поиска" />
 
+                <!-- Что искать: обычные видео или сериалы (плейлисты, сезоны) -->
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/searchKindGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:chipSpacingHorizontal="8dp"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/searchKindVideos"
+                        style="@style/App.PillChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:text="@string/home_search_videos" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/searchKindSeries"
+                        style="@style/App.PillChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:text="@string/home_search_series" />
+                </com.google.android.material.chip.ChipGroup>
+
                 <com.google.android.material.card.MaterialCardView
                     style="@style/App.Card"
                     android:layout_width="match_parent"
