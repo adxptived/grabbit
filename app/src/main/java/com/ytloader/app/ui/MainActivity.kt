@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
 
         b.logsBtn.setOnClickListener { pressBounce(it); openScreen(LogsActivity::class.java) }
         b.browserBtn.setOnClickListener { pressBounce(it); openScreen(BrowserActivity::class.java) }
+        b.welcomeBrowserBtn.setOnClickListener { pressBounce(it); openScreen(BrowserActivity::class.java) }
         b.settingsBtn.setOnClickListener { pressBounce(it); openScreen(SettingsActivity::class.java) }
 
         b.urlInput.setOnEditorActionListener { _, id, _ ->

@@ -26,6 +26,11 @@ object TaskActions {
 
     /** Главное действие по кнопке: пауза / продолжить / открыть / повторить. */
     fun primary(ctx: Context, t: DownloadTask) {
+        if (t.isScheduled) {
+            DownloadRepo.startNow(t.id)
+            DownloadService.start(ctx)
+            return
+        }
         when (t.status) {
             Status.RUNNING, Status.QUEUED -> DownloadRepo.pause(t.id)
             Status.PAUSED, Status.ERROR, Status.CANCELED -> {

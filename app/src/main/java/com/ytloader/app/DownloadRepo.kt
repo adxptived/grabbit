@@ -212,6 +212,12 @@ object DownloadRepo {
         }
     }
 
+    /** Запланированную загрузку — начать сейчас. */
+    fun startNow(id: String) {
+        update(id) { if (it.isScheduled) it.copy(startAt = 0, message = "В очереди") else it }
+        AppLog.i(TAG, "Начать сейчас: «${get(id)?.title}»")
+    }
+
     fun cancel(id: String) {
         val t = get(id) ?: return
         if (t.status == Status.DONE || t.status == Status.CANCELED) return

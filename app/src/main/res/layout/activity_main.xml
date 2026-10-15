@@ -581,6 +581,24 @@
                         android:lineSpacingExtra="6dp"
                         android:text="@string/welcome_steps"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:lineSpacingExtra="4dp"
+                        android:text="@string/welcome_tips"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?android:attr/textColorSecondary" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/welcomeBrowserBtn"
+                        style="@style/App.Button.Pill.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/welcome_otkryt_brauzer"
+                        app:icon="@drawable/ic_globe" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

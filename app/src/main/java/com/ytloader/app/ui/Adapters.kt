@@ -99,7 +99,7 @@ class TasksAdapter(
                 Stage.SAVING -> str(R.string.adapter_sohranenie)
                 else -> str(R.string.adapter_start)
             }
-            Status.QUEUED -> str(R.string.adapter_ochered)
+            Status.QUEUED -> if (t.isScheduled) str(R.string.sched_badge) else str(R.string.adapter_ochered)
             Status.PAUSED -> str(R.string.adapter_pauza)
             Status.DONE -> (t.savedPath?.substringAfterLast('.')?.uppercase()?.takeIf { it.length in 2..4 } ?: str(R.string.adapter_gotovo))
             Status.ERROR -> str(R.string.adapter_oshibka)
@@ -119,7 +119,13 @@ class TasksAdapter(
                 }
                 else -> t.message to ""
             }
-            Status.QUEUED -> str(R.string.adapter_zhdet_svoey_ocheredi) to ""
+            Status.QUEUED -> when {
+                // запланировано — показываем, когда начнётся (раньше было «Ждёт своей очереди»)
+                t.isScheduled -> str(R.string.sched_nachnetsya_v, com.ytloader.app.Scheduler.timeText(t.startAt)) to ""
+                // «Жду Wi-Fi», «Нет сети» и т. п. — причина ожидания важнее общего текста
+                t.message.isNotBlank() && t.message != "В очереди" && !t.message.startsWith("Начнётся") -> t.message to ""
+                else -> str(R.string.adapter_zhdet_svoey_ocheredi) to ""
+            }
             Status.PAUSED -> t.message.ifEmpty { str(R.string.adapter_pauza) } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
             Status.DONE -> listOfNotNull(str(R.string.adapter_gotovo), t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · ") to
                 (if (t.finishedAt > 0 && t.startedAt > 0) str(R.string.adapter_za) + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else "")
@@ -145,11 +151,14 @@ class TasksAdapter(
         TaskSteps.apply(b.steps, t)
 
         // Кнопки
-        val (icon, desc) = when (t.status) {
+        val (icon, desc) = when {
+            t.isScheduled -> R.drawable.ic_play to str(R.string.sched_nachat_seychas)
+            else -> when (t.status) {
             Status.QUEUED, Status.RUNNING -> R.drawable.ic_pause to str(R.string.adapter_pauza)
             Status.PAUSED -> R.drawable.ic_play to str(R.string.adapter_prodolzhit)
             Status.DONE -> R.drawable.ic_play to str(R.string.adapter_otkryt)
             Status.ERROR, Status.CANCELED -> R.drawable.ic_retry to str(R.string.adapter_povtorit)
+            }
         }
         b.actionBtn.setIconResource(icon)
         b.actionBtn.contentDescription = desc

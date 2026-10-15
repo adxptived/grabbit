@@ -77,7 +77,8 @@ class TaskSheet : BottomSheetDialogFragment() {
         // Заголовок статуса
         b.stage.text = when (t.status) {
             Status.RUNNING -> t.stage.title + partSuffix(t)
-            Status.QUEUED -> str(R.string.dl_v_ocheredi)
+            Status.QUEUED -> if (t.isScheduled) str(R.string.sched_nachnetsya_v, com.ytloader.app.Scheduler.timeText(t.startAt))
+                else str(R.string.dl_v_ocheredi)
             Status.PAUSED -> str(R.string.sheet_na_pauze)
             Status.DONE -> str(R.string.adapter_gotovo)
             Status.ERROR -> str(R.string.adapter_oshibka)
@@ -85,7 +86,7 @@ class TaskSheet : BottomSheetDialogFragment() {
         }
         b.percent.text = if (t.status == Status.DONE) "100%" else "%.0f%%".format(t.progress)
 
-        val busy = t.status == Status.QUEUED || (t.status == Status.RUNNING &&
+        val busy = (t.status == Status.QUEUED && !t.isScheduled) || (t.status == Status.RUNNING &&
             (t.stage == Stage.CONNECTING || t.stage == Stage.MERGING || t.stage == Stage.POSTPROCESS || t.stage == Stage.SAVING || t.progress <= 0f))
         b.progress.setMode(busy)
         if (!busy) b.progress.setProgressCompat(if (t.status == Status.DONE) 100 else t.progress.toInt(), true)
@@ -110,7 +111,12 @@ class TaskSheet : BottomSheetDialogFragment() {
 
         // Кнопки
         when (t.status) {
-            Status.RUNNING, Status.QUEUED -> {
+            Status.QUEUED -> {
+                if (t.isScheduled) b.primaryBtn.set(str(R.string.sched_nachat_seychas), R.drawable.ic_play) { TaskActions.primary(ctx, t) }
+                else b.primaryBtn.set(str(R.string.adapter_pauza), R.drawable.ic_pause) { TaskActions.primary(ctx, t) }
+                b.secondaryBtn.set(str(R.string.adapter_otmenit), R.drawable.ic_close) { DownloadRepo.cancel(t.id) }
+            }
+            Status.RUNNING -> {
                 b.primaryBtn.set(str(R.string.adapter_pauza), R.drawable.ic_pause) { TaskActions.primary(ctx, t) }
                 b.secondaryBtn.set(str(R.string.adapter_otmenit), R.drawable.ic_close) { DownloadRepo.cancel(t.id) }
             }
@@ -161,8 +167,12 @@ class TaskSheet : BottomSheetDialogFragment() {
                 if (t.total > 0) rows += str(R.string.sheet_razmer_potoka) to Formats.bytes(t.total)
                 if (elapsed > 0) rows += str(R.string.sheet_proshlo) to DownloadService.durationText(elapsed)
             }
-            Status.QUEUED -> {
-                val pos = DownloadRepo.tasks.value.filter { it.status == Status.QUEUED }.indexOfFirst { it.id == t.id } + 1
+            Status.QUEUED -> if (t.isScheduled) {
+                rows += str(R.string.sched_nachalo) to com.ytloader.app.Scheduler.timeText(t.startAt)
+                val left = (t.startAt - now) / 1000
+                rows += str(R.string.sched_cherez) to DownloadService.durationText(left.coerceAtLeast(0))
+            } else {
+                val pos = DownloadRepo.tasks.value.filter { it.status == Status.QUEUED && !it.isScheduled }.indexOfFirst { it.id == t.id } + 1
                 rows += str(R.string.sheet_mesto_v_ocheredi) to "$pos"
             }
         }
