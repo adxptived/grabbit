@@ -49,4 +49,38 @@
         <item>%(upload_date>%Y-%m-%d|без даты)s — %(title).120B.%(ext)s</item>
         <item>%(uploader,channel|Неизвестный автор).60B — %(upload_date>%Y-%m-%d|без даты)s — %(title).100B.%(ext)s</item>
     </string-array>
+    <string-array name="subs_mode_names">
+        <item>Внутрь видео</item>
+        <item>Отдельным файлом .srt</item>
+        <item>И внутрь, и файлом</item>
+    </string-array>
+    <string-array name="subs_mode_values">
+        <item>embed</item>
+        <item>file</item>
+        <item>both</item>
+    </string-array>
+    <string-array name="audio_lang_names">
+        <item>Как на сайте</item>
+        <item>Русский</item>
+        <item>Английский</item>
+        <item>Японский</item>
+        <item>Украинский</item>
+        <item>Немецкий</item>
+        <item>Французский</item>
+        <item>Испанский</item>
+        <item>Корейский</item>
+        <item>Китайский</item>
+    </string-array>
+    <string-array name="audio_lang_values">
+        <item>auto</item>
+        <item>ru</item>
+        <item>en</item>
+        <item>ja</item>
+        <item>uk</item>
+        <item>de</item>
+        <item>fr</item>
+        <item>es</item>
+        <item>ko</item>
+        <item>zh</item>
+    </string-array>
 </resources>

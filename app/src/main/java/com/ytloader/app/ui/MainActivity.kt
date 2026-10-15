@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
             val allChecked = info?.entries?.all { it.checked } == true
             adapter.setAll(!allChecked)
         }
+        b.pickEpisodesBtn.setOnClickListener { pickEpisodes() }
         b.qualityGroup.setOnCheckedStateChangeListener { g, ids ->
             updateQualityHint(); syncQuickGroup()
             ids.firstOrNull()?.let { id -> g.findViewById<View>(id)?.let { pressBounce(it) } }

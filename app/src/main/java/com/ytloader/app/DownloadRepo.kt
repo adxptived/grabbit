@@ -47,6 +47,8 @@ data class DownloadTask(
     val folder: String? = null,
     /** Начало имени файла: «S01E05 - » или «05 - » */
     val prefix: String? = null,
+    /** Язык звуковой дорожки (озвучка): «ru», «ja»… null — как решит сайт */
+    val audioLang: String? = null,
     val status: Status = Status.QUEUED,
     val stage: Stage = Stage.WAITING,
     /** Общий прогресс 0..100 */
@@ -344,7 +346,7 @@ object DownloadRepo {
         put("createdAt", t.createdAt); put("startedAt", t.startedAt); put("finishedAt", t.finishedAt)
         put("fileSize", t.fileSize); put("resultUri", t.resultUri ?: ""); put("mime", t.mime ?: "")
         put("savedPath", t.savedPath ?: ""); put("error", t.error ?: "")
-        put("folder", t.folder ?: ""); put("prefix", t.prefix ?: "")
+        put("folder", t.folder ?: ""); put("prefix", t.prefix ?: ""); put("audioLang", t.audioLang ?: "")
     }
 
     private fun fromJson(j: JSONObject): DownloadTask? {
@@ -362,7 +364,7 @@ object DownloadRepo {
             createdAt = j.optLong("createdAt"), startedAt = j.optLong("startedAt"), finishedAt = j.optLong("finishedAt"),
             fileSize = j.optLong("fileSize"), resultUri = s("resultUri"), mime = s("mime"),
             savedPath = s("savedPath"), error = s("error"),
-            folder = s("folder"), prefix = s("prefix"),
+            folder = s("folder"), prefix = s("prefix"), audioLang = s("audioLang"),
         )
     }
 }

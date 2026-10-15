@@ -169,6 +169,7 @@ class DownloadService : Service() {
                 it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0)
             }
             val saved = Saver.save(this, file, task.folder)
+            saveSubtitles(task, dir, file)
             val size = file.length()
             val sec = (System.currentTimeMillis() - (DownloadRepo.get(id)?.startedAt ?: System.currentTimeMillis())) / 1000
             AppLog.i(TAG, "Готово за ${DownloadService.durationText(sec)}: ${saved.path} (${Formats.sizeText(size)})")
@@ -258,6 +259,21 @@ class DownloadService : Service() {
         }
     }
 
+    /** Субтитры отдельными файлами рядом с видео: «Серия.ru.srt», «Серия.en.srt». */
+    private fun saveSubtitles(task: DownloadTask, dir: File, video: File) {
+        if (task.audioOnly || !Prefs.subtitles || Prefs.subsMode == "embed") return
+        val base = video.nameWithoutExtension
+        val subs = dir.walkTopDown().filter {
+            it.isFile && it.extension.lowercase() in SUB_EXT && it.name.startsWith(base)
+        }.toList()
+        if (subs.isEmpty()) { AppLog.i(TAG, "Субтитров для «${task.title}» нет"); return }
+        subs.forEach { f ->
+            runCatching { Saver.save(this, f, task.folder) }
+                .onSuccess { AppLog.i(TAG, "Субтитры: ${it.path}") }
+                .onFailure { AppLog.w(TAG, "Субтитры ${f.name} не сохранены: ${it.message}") }
+        }
+    }
+
     /**
      * Итоговый файл: путь, который yt-dlp записал после всех обработок.
      * Если его нет (старая версия yt-dlp) — самый большой не временный файл,
@@ -335,7 +351,7 @@ class DownloadService : Service() {
         // у опции два аргумента, поэтому она передаётся целиком как отдельные команды
         addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
-        addOption("-f", task.selector)
+        addOption("-f", Formats.withAudioLang(task.selector, task.audioLang))
         // номер серии — обычный текст в начале шаблона (знак % в нём экранирован)
         addOption("-o", dir.absolutePath + "/" + (task.prefix?.replace("%", "%%") ?: "") + Prefs.nameTemplate)
         // имена без символов, которые не любят SD-карты и Windows (: ? * " < > |)
@@ -384,9 +400,11 @@ class DownloadService : Service() {
         } else {
             addOption("--merge-output-format", Prefs.container)
             if (Prefs.subtitles) {
+                // --write-subs явно: файлы субтитров остаются в папке и после встраивания
                 addOption("--write-subs")
                 addOption("--sub-langs", Prefs.subLangs)
-                addOption("--embed-subs")
+                if (Prefs.subsMode != "file") addOption("--embed-subs")
+                if (Prefs.subsMode != "embed") addOption("--convert-subs", "srt")
             }
         }
         if (Prefs.embedThumbnail && !(task.audioOnly && Prefs.audioFormat == "opus")) {
@@ -592,6 +610,7 @@ class DownloadService : Service() {
         /** Промежуточный поток перед склейкой: «… [id].f137.mp4» */
         private val INTERMEDIATE_RE = Regex("\\.f\\d+[\\w-]*\\.\\w+$")
 
+        private val SUB_EXT = setOf("srt", "vtt", "ass")
         private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp", "lrc", "aria2")
 
         private val FORMATS_RE = Regex("Downloading \\d+ format\\(s\\):\\s*(\\S+)")

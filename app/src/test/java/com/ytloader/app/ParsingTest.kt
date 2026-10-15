@@ -205,4 +205,38 @@ class ParsingTest {
         assertEquals("a_b_c", Saver.safeFolderName("a/b%c"))
         assertNull(Saver.safeFolderName(" ... "))
     }
+
+    // ---------- Озвучка и выбор серий ----------
+
+    @Test fun audioLanguage() {
+        val sel = Formats.withAudioLang("bv[height=720][vcodec^=avc]+ba[ext=m4a]/bv[height<=720]+ba/b[height<=720]/bv*+ba/b", "ja")
+        assertTrue(sel.startsWith("bv[height=720][vcodec^=avc]+ba[ext=m4a][language^=ja]/bv[height<=720]+ba[language^=ja]/b[height<=720][language^=ja]"))
+        // исходный селектор — запасной в конце
+        assertTrue(sel.endsWith("/bv[height=720][vcodec^=avc]+ba[ext=m4a]/bv[height<=720]+ba/b[height<=720]/bv*+ba/b"))
+        assertEquals("ba[ext=m4a][language^=ru]/ba[language^=ru]/b[language^=ru]/ba[ext=m4a]/ba/b", Formats.withAudioLang("ba[ext=m4a]/ba/b", "ru"))
+        assertEquals("bv*+ba/b", Formats.withAudioLang("bv*+ba/b", null))
+        assertEquals("bv*+ba/b", Formats.withAudioLang("bv*+ba/b", "x]; rm"))
+        val f = org.json.JSONArray("""[
+            {"acodec":"opus","language":"en-US"},{"acodec":"opus","language":"en"},
+            {"acodec":"mp4a","language":"ja"},{"acodec":"none","language":"ru"},{"acodec":"opus","language":null}]""")
+        assertEquals(listOf("en", "ja"), InfoFetcher.audioLanguages(f))
+        assertEquals(emptyList<String>(), InfoFetcher.audioLanguages(org.json.JSONArray("""[{"acodec":"opus","language":"en"}]""")))
+    }
+
+    @Test fun episodeNumbers() {
+        val list = (1..10).map { Entry("u$it", "e$it", null, 0, seasonNo = if (it <= 4) 1 else 2) }
+        assertEquals(setOf(0, 1, 2, 7), Episodes.parse("1-3, 8", list))
+        assertEquals(setOf(8, 9), Episodes.parse("9-", list))
+        assertEquals(setOf(0, 1), Episodes.parse("-2", list))
+        assertEquals((4..9).toSet(), Episodes.parse("с2", list))
+        assertEquals((0..3).toSet(), Episodes.parse("S1", list))
+        assertNull(Episodes.parse("11", list))
+        assertNull(Episodes.parse("5-3", list))
+        assertNull(Episodes.parse("abc", list))
+        assertNull(Episodes.parse("с3", list))
+        assertEquals(
+            Episodes.normalize("https://youtu.be/abcdefghijk"),
+            Episodes.normalize("https://www.youtube.com/watch?v=abcdefghijk&list=PL1"),
+        )
+    }
 }

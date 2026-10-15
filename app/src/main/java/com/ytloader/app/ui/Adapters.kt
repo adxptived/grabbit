@@ -45,8 +45,10 @@ class EntriesAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val e = items[position]
-        h.b.title.text = if (e.seasonNo > 0) str(R.string.home_sezon_seriya, e.seasonNo, e.episodeNo, e.title)
+        val t = if (e.seasonNo > 0) str(R.string.home_sezon_seriya, e.seasonNo, e.episodeNo, e.title)
         else "${position + 1}. ${e.title}"
+        h.b.title.text = if (e.downloaded) "$t · ${str(R.string.home_skachano_metka)}" else t
+        h.b.title.alpha = if (e.downloaded) 0.6f else 1f
         h.b.check.isChecked = e.checked
         val d = formatDuration(e.duration)
         h.b.duration.text = d
@@ -59,8 +61,17 @@ class EntriesAdapter(
         }
     }
 
-    fun setAll(checked: Boolean) {
-        items.forEach { it.checked = checked }
+    fun setAll(checked: Boolean) = setWhere { checked }
+
+    fun setWhere(pick: (Entry) -> Boolean) {
+        items.forEach { it.checked = pick(it) }
+        notifyDataSetChanged()
+        onChanged()
+    }
+
+    /** Отметить только серии с этими номерами в списке (с 0). */
+    fun setIndices(idx: Set<Int>) {
+        items.forEachIndexed { n, e -> e.checked = n in idx }
         notifyDataSetChanged()
         onChanged()
     }

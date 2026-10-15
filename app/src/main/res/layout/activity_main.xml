@@ -808,6 +808,31 @@
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?android:attr/textColorSecondary" />
 
+                        <!-- Озвучка: если у видео несколько звуковых дорожек -->
+                        <LinearLayout
+                            android:id="@+id/audioLangSection"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                style="@style/SectionTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_ozvuchka" />
+
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/audioLangGroup"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                app:chipSpacingHorizontal="8dp"
+                                app:selectionRequired="true"
+                                app:singleSelection="true" />
+                        </LinearLayout>
+
                         <!-- Эпизоды / плейлист -->
                         <LinearLayout
                             android:id="@+id/entriesSection"
@@ -836,6 +861,14 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="Снять все" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/pickEpisodesBtn"
+                                    style="@style/App.Button.Pill.Small"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:text="@string/home_vybrat_serii" />
                             </LinearLayout>
 
                             <androidx.recyclerview.widget.RecyclerView
