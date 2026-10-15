@@ -79,6 +79,61 @@
     <string name="home_ischu_na_youtube">Ищу на YouTube: «%1$s»…</string>
     <string name="home_rezultaty">Результаты: «%1$s»</string>
     <string name="home_search_videos">Видео</string>
+
+    <!-- Встроенный браузер -->
+    <string name="browser_nazvanie">Браузер</string>
+    <string name="browser_zakryt">Закрыть</string>
+    <string name="browser_menyu">Меню</string>
+    <string name="browser_adres_hint">Адрес или поиск</string>
+    <string name="browser_skachat_stranicu">Скачать страницу</string>
+    <string name="browser_video_na_stranice">Видео на странице: %1$d</string>
+    <string name="browser_naydeno_na_stranice">Найдено на странице</string>
+    <string name="browser_kak_na_sayte">Как на сайте</string>
+    <string name="browser_obnovit">Обновить</string>
+    <string name="browser_sohranit_vhod">Сохранить вход на этом сайте</string>
+    <string name="browser_otkryt_v_brauzere">Открыть в другом браузере</string>
+    <string name="browser_domoy">Домой</string>
+    <string name="browser_net_vhoda">На этом сайте нет cookies — сначала войдите в аккаунт</string>
+    <string name="browser_vhod_sohranen">Вход на %1$s сохранён — видео будут качаться с ним</string>
+    <string name="browser_otkryt_v_grabbit">Открыть в браузере Grabbit</string>
+
+    <!-- Виджет и плитка -->
+    <string name="widget_opisanie">Статус загрузок и быстрые кнопки</string>
+    <string name="widget_vstavit">Вставить ссылку</string>
+    <string name="widget_brauzer">Браузер</string>
+    <string name="widget_zagruzki">Загрузки</string>
+    <string name="widget_net_zagruzok">Нет активных загрузок</string>
+    <string name="widget_kachaetsya_n">Качается: %1$d</string>
+    <string name="widget_v_ocheredi_n">в очереди %1$d</string>
+    <string name="widget_zaplanirovano">Запланировано: %1$d, начало в %2$s</string>
+    <string name="tile_skachat_ssylku">Скачать ссылку</string>
+
+    <!-- Расписание -->
+    <string name="sched_skachat_pozzhe">Скачать позже</string>
+    <string name="sched_cherez_30">Через 30 минут</string>
+    <string name="sched_cherez_chas">Через час</string>
+    <string name="sched_nochyu">Ночью, в 02:00</string>
+    <string name="sched_vybrat_vremya">Выбрать время…</string>
+    <string name="sched_kogda_nachat">Когда начать загрузку</string>
+    <string name="sched_nachnetsya">Начнётся в %1$s</string>
+    <string name="sched_zaplanirovano">Запланировано: %1$d, начало в %2$s</string>
+    <string name="sched_tochnoe_vremya">Начинать точно в срок?</string>
+    <string name="sched_tochnoe_vremya_text">Без разрешения «Будильники и напоминания» Android может начать загрузку с опозданием или только прислать уведомление. Разрешить?</string>
+    <string name="sched_razreshit">Разрешить</string>
+    <string name="sched_ne_nado">Не нужно</string>
+    <string name="notif_pora_kachat">Пора качать</string>
+    <string name="notif_pora_kachat_text">Запланированные загрузки (%1$d) ждут — нажмите, чтобы начать</string>
+
+    <!-- Конвертация и обрезка -->
+    <string name="conv_v_mp3">Конвертировать в MP3</string>
+    <string name="conv_v_m4a">Конвертировать в M4A</string>
+    <string name="conv_vyrezat">Вырезать фрагмент…</string>
+    <string name="conv_vyrezat_text">Без перекодирования: быстро и без потери качества, границы — по ближайшим ключевым кадрам</string>
+    <string name="conv_vyrezat_btn">Вырезать</string>
+    <string name="conv_nachalo">Начало, м:сс</string>
+    <string name="conv_konec">Конец, м:сс</string>
+    <string name="conv_fragment">Фрагмент %1$s–%2$s</string>
+    <string name="conv_v_ocheredi">Добавлено в загрузки</string>
     <string name="home_search_series">Сериалы и плейлисты</string>
     <string name="home_ischu_serialy">Ищу сериалы: «%1$s»…</string>
     <string name="home_serialov_ne_naydeno">Сериалов не нашлось</string>

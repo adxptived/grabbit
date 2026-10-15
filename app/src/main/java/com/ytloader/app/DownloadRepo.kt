@@ -47,6 +47,12 @@ data class DownloadTask(
     val folder: String? = null,
     /** Начало имени файла: «S01E05 - » или «05 - » */
     val prefix: String? = null,
+    /** Страница, с которой взято видео (встроенный браузер) — для заголовка Referer */
+    val referer: String? = null,
+    /** Загрузка по расписанию: не раньше этого времени (0 — сразу) */
+    val startAt: Long = 0,
+    /** Обработка готового файла вместо загрузки: «mp3», «m4a», «trim». url — исходный файл */
+    val job: String? = null,
     val status: Status = Status.QUEUED,
     val stage: Stage = Stage.WAITING,
     /** Общий прогресс 0..100 */
@@ -74,6 +80,8 @@ data class DownloadTask(
     val error: String? = null,
 ) {
     val isActive get() = status == Status.QUEUED || status == Status.RUNNING
+    /** Ждёт своего времени по расписанию */
+    val isScheduled get() = status == Status.QUEUED && startAt > System.currentTimeMillis()
     val isFinished get() = status == Status.DONE || status == Status.ERROR || status == Status.CANCELED
 }
 
@@ -167,7 +175,7 @@ object DownloadRepo {
     /** Атомарно берёт следующую задачу из очереди и помечает её как выполняющуюся. */
     @Synchronized
     fun claimNext(): DownloadTask? {
-        val next = _tasks.value.firstOrNull { it.status == Status.QUEUED } ?: return null
+        val next = _tasks.value.firstOrNull { it.status == Status.QUEUED && !it.isScheduled } ?: return null
         val claimed = next.copy(
             status = Status.RUNNING, stage = Stage.CONNECTING, message = "Подключение…",
             startedAt = if (next.startedAt == 0L) System.currentTimeMillis() else next.startedAt,
@@ -177,7 +185,11 @@ object DownloadRepo {
         return claimed
     }
 
-    fun hasQueued() = _tasks.value.any { it.status == Status.QUEUED }
+    /** Есть что качать прямо сейчас (запланированные на потом не считаются). */
+    fun hasQueued() = _tasks.value.any { it.status == Status.QUEUED && !it.isScheduled }
+
+    /** Ближайшее время запланированной загрузки или 0. */
+    fun nextScheduled(): Long = _tasks.value.filter { it.isScheduled }.minOfOrNull { it.startAt } ?: 0L
     fun runningCount() = _tasks.value.count { it.status == Status.RUNNING }
     fun queuedCount() = _tasks.value.count { it.status == Status.QUEUED }
 
@@ -194,7 +206,8 @@ object DownloadRepo {
     fun resume(id: String) {
         val t = get(id) ?: return
         if (t.status == Status.PAUSED || t.status == Status.ERROR || t.status == Status.CANCELED) {
-            update(id) { it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = "В очереди", error = null) }
+            // «Продолжить» вручную — значит сейчас, даже если загрузка была запланирована
+            update(id) { it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = "В очереди", error = null, startAt = 0) }
             AppLog.i(TAG, "Продолжить: «${t.title}»")
         }
     }
@@ -234,7 +247,7 @@ object DownloadRepo {
 
     /** Подписать ожидающие в очереди (например, «Жду Wi-Fi»). */
     fun markQueued(reason: String) {
-        _tasks.value.filter { it.status == Status.QUEUED && it.message != reason }.forEach { t ->
+        _tasks.value.filter { it.status == Status.QUEUED && !it.isScheduled && it.message != reason }.forEach { t ->
             update(t.id) { it.copy(message = reason) }
         }
     }
@@ -293,6 +306,7 @@ object DownloadRepo {
 
     private fun killProcess(id: String) {
         runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
+        FFmpegTool.kill(id)
     }
 
     // ---------- Сохранение истории ----------
@@ -345,6 +359,7 @@ object DownloadRepo {
         put("fileSize", t.fileSize); put("resultUri", t.resultUri ?: ""); put("mime", t.mime ?: "")
         put("savedPath", t.savedPath ?: ""); put("error", t.error ?: "")
         put("folder", t.folder ?: ""); put("prefix", t.prefix ?: "")
+        put("referer", t.referer ?: ""); put("startAt", t.startAt); put("job", t.job ?: "")
     }
 
     private fun fromJson(j: JSONObject): DownloadTask? {
@@ -363,6 +378,7 @@ object DownloadRepo {
             fileSize = j.optLong("fileSize"), resultUri = s("resultUri"), mime = s("mime"),
             savedPath = s("savedPath"), error = s("error"),
             folder = s("folder"), prefix = s("prefix"),
+            referer = s("referer"), startAt = j.optLong("startAt"), job = s("job"),
         )
     }
 }

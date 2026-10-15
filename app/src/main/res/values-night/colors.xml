@@ -41,4 +41,8 @@
     <color name="nav_bar_solid">#121117</color>
 
     <color name="dialog_bg">#1E1C26</color>
+    <color name="widget_bg">#F21E1C26</color>
+    <color name="widget_fg">#F3F1F8</color>
+    <color name="widget_fg_dim">#A8A5B3</color>
+    <color name="widget_btn">#FF2C2A36</color>
 </resources>

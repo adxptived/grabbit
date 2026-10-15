@@ -66,6 +66,12 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     m.add(0, 4, 0, str(R.string.dl_skopirovat_ssylku))
     m.add(0, 5, 0, str(R.string.dl_skachat_snova))
     m.add(0, 6, 0, str(R.string.dl_ubrat_iz_spiska))
+    if (t.status == Status.DONE && t.resultUri != null) {
+        val ext = t.savedPath.orEmpty().substringAfterLast('.', "").lowercase()
+        if (ext != "mp3") m.add(0, 8, 0, str(R.string.conv_v_mp3))
+        if (ext != "m4a" && ext != "mp3") m.add(0, 9, 0, str(R.string.conv_v_m4a))
+        m.add(0, 10, 0, str(R.string.conv_vyrezat))
+    }
     if (t.status == Status.DONE) m.add(0, 7, 0, str(R.string.dl_udalit_fayl_s_telefona))
     pm.setOnMenuItemClickListener {
         when (it.itemId) {
@@ -83,6 +89,9 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
                 DownloadService.start(this)
             }
             6 -> DownloadRepo.remove(t.id)
+            8 -> addJob(t, "mp3", null)
+            9 -> addJob(t, "m4a", null)
+            10 -> askTrim(t)
             7 -> MaterialAlertDialogBuilder(this)
                 .setTitle(str(R.string.dl_udalit_fayl))
                 .setMessage(t.savedPath)
@@ -93,6 +102,63 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
         true
     }
     pm.show()
+}
+
+/** Обработка готового файла (конвертация/обрезка) — отдельной строкой в очереди. */
+internal fun MainActivity.addJob(t: DownloadTask, job: String, section: String?) {
+    val (a, b2) = section?.let { DownloadService.sectionBounds(it) } ?: (0L to 0L)
+    val quality = when (job) {
+        "mp3" -> "MP3"
+        "m4a" -> "M4A"
+        else -> str(R.string.conv_fragment, formatDuration(a).ifEmpty { "0:00" }, formatDuration(b2))
+    }
+    DownloadRepo.add(listOf(DownloadTask(
+        url = t.resultUri ?: return, title = t.title, thumbnail = t.thumbnail, platform = t.platform,
+        quality = quality, selector = "", audioOnly = job != "trim" || t.audioOnly,
+        section = section, job = job, folder = t.folder,
+    )))
+    DownloadService.start(this)
+    snack(str(R.string.conv_v_ocheredi))
+}
+
+/** «Вырезать фрагмент…»: начало и конец в формате м:сс. */
+internal fun MainActivity.askTrim(t: DownloadTask) {
+    val pad = (20 * resources.displayMetrics.density).toInt()
+    fun field(hintRes: Int) = com.google.android.material.textfield.TextInputLayout(this).apply {
+        hint = str(hintRes)
+        addView(com.google.android.material.textfield.TextInputEditText(context).apply {
+            inputType = android.text.InputType.TYPE_CLASS_DATETIME or android.text.InputType.TYPE_DATETIME_VARIATION_TIME
+            isSingleLine = true
+        })
+    }
+    val start = field(R.string.conv_nachalo)
+    val end = field(R.string.conv_konec)
+    val box = android.widget.LinearLayout(this).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(pad, pad / 2, pad, 0)
+        addView(start)
+        addView(end, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad / 2 })
+    }
+    val dlg = MaterialAlertDialogBuilder(this)
+        .setTitle(str(R.string.conv_vyrezat).removeSuffix("…"))
+        .setMessage(str(R.string.conv_vyrezat_text))
+        .setView(box)
+        .setPositiveButton(str(R.string.conv_vyrezat_btn), null)
+        .setNegativeButton(str(R.string.dl_otmena), null)
+        .create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val st = parseTime(start.editText?.text?.toString().orEmpty())
+            val en = parseTime(end.editText?.text?.toString().orEmpty())
+            start.error = if (st == null) str(R.string.home_format_mm_ss) else null
+            end.error = if (en == null || (st != null && en <= st)) str(R.string.home_pozzhe_nachala) else null
+            if (st != null && en != null && en > st) {
+                addJob(t, "trim", "*$st-$en")
+                dlg.dismiss()
+            }
+        }
+    }
+    dlg.show()
 }
 
 internal fun MainActivity.showListMenu(anchor: View) {

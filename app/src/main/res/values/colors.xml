@@ -50,4 +50,9 @@
     <color name="pill_bg">#E6595A5E</color>
     <color name="pill_text">#FFFFFF</color>
     <color name="pill_ripple">#33FFFFFF</color>
+    <!-- виджет на рабочем столе -->
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_fg">#1B1A20</color>
+    <color name="widget_fg_dim">#66646E</color>
+    <color name="widget_btn">#FFECE9F4</color>
 </resources>

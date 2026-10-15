@@ -52,6 +52,10 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
+        /** Виджет / плитка: взять ссылку из буфера обмена */
+        const val EXTRA_PASTE = "paste"
+        /** Встроенный браузер: открыть эту страницу */
+        const val EXTRA_URL = "url"
         private const val KEY_TAB = "tab"
         /** Общая кривая анимаций: мягкий старт и плавный «доезд» */
         internal val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
@@ -76,6 +80,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         b.logsBtn.setOnClickListener { pressBounce(it); openScreen(LogsActivity::class.java) }
+        b.browserBtn.setOnClickListener { pressBounce(it); openScreen(BrowserActivity::class.java) }
         b.settingsBtn.setOnClickListener { pressBounce(it); openScreen(SettingsActivity::class.java) }
 
         b.urlInput.setOnEditorActionListener { _, id, _ ->
@@ -83,6 +88,8 @@ class MainActivity : AppCompatActivity() {
         }
         b.fetchBtn.setOnClickListener { fetch() }
         b.downloadBtn.setOnClickListener { pressBounce(it); enqueue() }
+        b.downloadBtn.setOnLongClickListener { askSchedule(); true }
+        b.laterBtn.setOnClickListener { pressBounce(it); askSchedule() }
         b.clearBtn.setOnClickListener { showListMenu(it) }
         setupHistoryTools()
         b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
@@ -226,10 +233,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Приложение закрылось во время загрузок — продолжаем их, как только история прочитана. */
     internal fun resumeInterruptedDownloads() {
-        if (!Prefs.autoResume) return
         lifecycleScope.launch {
             DownloadRepo.loaded.first { it }
-            if (DownloadRepo.resumeInterrupted() > 0) DownloadService.start(this@MainActivity)
+            val resumed = if (Prefs.autoResume) DownloadRepo.resumeInterrupted() else 0
+            // запланированные загрузки, время которых уже пришло, пока приложение было закрыто
+            if (resumed > 0 || DownloadRepo.hasQueued()) DownloadService.start(this@MainActivity)
         }
     }
 
@@ -247,6 +255,20 @@ class MainActivity : AppCompatActivity() {
             openTab(R.id.nav_downloads)
             return
         }
+        if (intent?.getBooleanExtra(EXTRA_PASTE, false) == true) {
+            intent.removeExtra(EXTRA_PASTE)
+            openTab(R.id.nav_home)
+            // буфер обмена читается только когда окно в фокусе — см. onWindowFocusChanged
+            if (hasWindowFocus()) pasteFromClipboard() else pendingPaste = true
+            return
+        }
+        intent?.getStringExtra(EXTRA_URL)?.let { url ->
+            intent.removeExtra(EXTRA_URL)
+            openTab(R.id.nav_home)
+            b.urlInput.setText(url)
+            fetch()
+            return
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         val urls = extractUrls(shared)
@@ -260,8 +282,11 @@ class MainActivity : AppCompatActivity() {
 
     internal var lastOfferedClip: String? = null
 
+    internal var pendingPaste = false
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingPaste) { pendingPaste = false; pasteFromClipboard(); return }
         if (!hasFocus || !Prefs.clipboardSuggest) return
         // буфер обмена на некоторых прошивках бросает исключения — не падаем из-за него
         val text = runCatching {

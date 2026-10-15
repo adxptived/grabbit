@@ -7,6 +7,8 @@ import com.google.android.material.color.DynamicColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class App : Application(), coil.ImageLoaderFactory {
 
@@ -71,6 +73,10 @@ class App : Application(), coil.ImageLoaderFactory {
                 "${Build.MANUFACTURER} ${Build.MODEL} · ABI ${Build.SUPPORTED_ABIS.joinToString()}"
         )
         Engine.start(this, scope)
+        // загрузки по расписанию: будильник на ближайшую (после чтения истории)
+        scope.launch { DownloadRepo.loaded.first { it }; Scheduler.arm(this@App) }
+        // виджет на рабочем столе следит за очередью
+        GrabbitWidget.observe(this, scope)
     }
 
     companion object {

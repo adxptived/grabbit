@@ -57,6 +57,26 @@
             </LinearLayout>
 
             <FrameLayout
+                android:id="@+id/browserBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_icon_square"
+                android:clickable="true"
+                android:contentDescription="@string/browser_nazvanie"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
+
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_globe"
+                    app:tint="?attr/colorOnSurface" />
+            </FrameLayout>
+
+            <FrameLayout
                 android:id="@+id/logsBtn"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
@@ -473,6 +493,15 @@
                             app:icon="@drawable/ic_retry" />
 
                         <com.google.android.material.button.MaterialButton
+                            android:id="@+id/errBrowser"
+                            style="@style/App.Button.Pill.Small"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/browser_otkryt_v_grabbit"
+                            android:visibility="gone"
+                            app:icon="@drawable/ic_globe" />
+
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/errUpdate"
                             style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
@@ -845,16 +874,39 @@
                                 android:nestedScrollingEnabled="false" />
                         </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/downloadBtn"
+                        <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="60dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginTop="16dp"
-                            android:text="Скачать"
-                            android:textSize="17sp"
-                            app:icon="@drawable/ic_download"
-                            app:iconGravity="textStart"
-                            app:shapeAppearance="@style/Shape.App.18" />
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/downloadBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="60dp"
+                                android:layout_weight="1"
+                                android:text="Скачать"
+                                android:textSize="17sp"
+                                app:icon="@drawable/ic_download"
+                                app:iconGravity="textStart"
+                                app:shapeAppearance="@style/Shape.App.18" />
+
+                            <!-- «Скачать позже» — по расписанию -->
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/laterBtn"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="60dp"
+                                android:layout_height="60dp"
+                                android:layout_marginStart="8dp"
+                                android:contentDescription="@string/sched_skachat_pozzhe"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:padding="0dp"
+                                app:icon="@drawable/ic_schedule"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:shapeAppearance="@style/Shape.App.18" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

@@ -101,6 +101,22 @@ object Notifications {
     private val shownDone = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
 
     /** Убрать уведомления «Скачано», когда пользователь открыл приложение. */
+    /** Пришло время запланированной загрузки, а система не дала стартовать в фоне — просим открыть. */
+    fun scheduledReady(ctx: Context, count: Int) {
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) return
+        val n = NotificationCompat.Builder(ctx, CH_DONE)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(str(R.string.notif_pora_kachat))
+            .setContentText(str(R.string.notif_pora_kachat_text, count))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(ctx))
+            .build()
+        try { nm.notify(ID_SCHEDULED, n) } catch (_: SecurityException) {}
+    }
+
+    const val ID_SCHEDULED = 2
+
     fun clearDone(ctx: Context) {
         val nm = NotificationManagerCompat.from(ctx)
         synchronized(shownDone) { shownDone.forEach { nm.cancel(it) }; shownDone.clear() }

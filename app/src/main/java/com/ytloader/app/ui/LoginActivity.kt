@@ -139,6 +139,15 @@ object CookiesExport {
         }
     }
 
+    /** Добавляет cookies одного сайта к уже сохранённым: старые строки этого домена заменяются. */
+    fun merge(old: String, fresh: String, domain: String): String {
+        val keep = old.lines().filter { l ->
+            l.isNotBlank() && !l.startsWith("#") && l.substringBefore('\t') != domain
+        }
+        val add = fresh.lines().filter { it.isNotBlank() && !it.startsWith("#") }
+        return (listOf("# Netscape HTTP Cookie File") + keep + add).joinToString("\n") + "\n"
+    }
+
     /** «a=1; b=2» → строки cookies.txt для домена */
     fun lines(raw: String, domain: String, expires: Long): List<String> =
         raw.split(';').mapNotNull { part ->

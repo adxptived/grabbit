@@ -205,4 +205,53 @@ class ParsingTest {
         assertEquals("a_b_c", Saver.safeFolderName("a/b%c"))
         assertNull(Saver.safeFolderName(" ... "))
     }
+
+    // ---------- Браузер, конвертация ----------
+
+    @Test fun sniffMedia() {
+        assertEquals("HLS", MediaSniffer.kindOf("https://cdn.site.ru/v/abc/master.m3u8?token=1"))
+        assertEquals("DASH", MediaSniffer.kindOf("https://cdn.site.ru/v/manifest.mpd"))
+        assertEquals("MP4", MediaSniffer.kindOf("https://cdn.site.ru/files/video.mp4?range=0-100"))
+        assertEquals("MP4", MediaSniffer.kindOf("https://cdn.site.ru/get?file=clip.mp4"))
+        assertEquals("Звук MP3", MediaSniffer.kindOf("https://x.ru/a/song.mp3"))
+        assertNull(MediaSniffer.kindOf("https://cdn.site.ru/v/seg-12-v1.ts"))
+        assertNull(MediaSniffer.kindOf("https://cdn.site.ru/v/chunk-5.m4s"))
+        assertNull(MediaSniffer.kindOf("https://cdn.site.ru/v/init.mp4"))
+        assertNull(MediaSniffer.kindOf("https://site.ru/page.html"))
+        assertNull(MediaSniffer.kindOf("blob:https://site.ru/123"))
+        assertNull(MediaSniffer.kindOf("https://site.ru/style.css"))
+
+        val s = MediaSniffer()
+        assertTrue(s.offer("https://cdn.site.ru/files/video.mp4?range=0-100"))
+        assertFalse(s.offer("https://cdn.site.ru/files/video.mp4?range=100-200"))
+        assertTrue(s.offer("https://cdn.site.ru/hls/master.m3u8?t=1"))
+        assertFalse(s.offer("https://cdn.site.ru/hls/seg1.ts"))
+        assertEquals(2, s.items().size)
+        assertTrue(s.items()[1].label.startsWith("HLS · cdn.site.ru"))
+        s.clear()
+        assertEquals(0, s.items().size)
+    }
+
+    @Test fun cookiesMerge() {
+        val old = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1\tSID\tx\n.vk.com\tTRUE\t/\tTRUE\t1\told\t1\n"
+        val fresh = "# Netscape HTTP Cookie File\n.vk.com\tTRUE\t/\tTRUE\t2\tremixsid\tnew\n"
+        val merged = com.ytloader.app.ui.CookiesExport.merge(old, fresh, ".vk.com").lines().filter { it.isNotBlank() }
+        assertEquals(3, merged.size)
+        assertTrue(merged.any { it.startsWith(".youtube.com") })
+        assertTrue(merged.any { it.contains("remixsid") })
+        assertFalse(merged.any { it.contains("\told\t") })
+    }
+
+    @Test fun ffmpegArgs() {
+        val inp = java.io.File("/c/input.mp4")
+        val out = java.io.File("/c/out.mp3")
+        val mp3 = FFmpegTool.args("mp3", inp, out, null)
+        assertTrue(mp3.containsAll(listOf("-vn", "libmp3lame")))
+        assertEquals("/c/out.mp3", mp3.last())
+        val trim = FFmpegTool.args("trim", inp, java.io.File("/c/t.mp4"), 60L to 90L)
+        assertEquals(listOf("-ss", "60", "-i", "/c/input.mp4", "-t", "30"), trim.subList(2, 8))
+        assertTrue(trim.containsAll(listOf("-c", "copy")))
+        assertEquals("mp3", FFmpegTool.outExt("mp3", "input.webm"))
+        assertEquals("webm", FFmpegTool.outExt("trim", "input.webm"))
+    }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.net.Uri
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.StatFs
@@ -82,6 +83,10 @@ class DownloadService : Service() {
     }
 
     private suspend fun workerLoop() {
+        try { workerLoopInner() } finally { Scheduler.arm(this) }
+    }
+
+    private suspend fun workerLoopInner() {
         try {
             try {
                 Engine.awaitReady()
@@ -137,6 +142,12 @@ class DownloadService : Service() {
         val free = runCatching { StatFs(cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
         if (free < MIN_FREE) {
             fail(task, "Мало места на телефоне: свободно ${Formats.sizeText(free)}", "free=$free")
+            return
+        }
+
+        // конвертация / обрезка уже скачанного файла — ffmpeg, без сети
+        if (task.job != null) {
+            try { runJob(task, dir) } finally { tracks.remove(id) }
             return
         }
 
@@ -258,6 +269,67 @@ class DownloadService : Service() {
         }
     }
 
+    /** Конвертация в MP3/M4A или обрезка готового файла через ffmpeg. */
+    private fun runJob(task: DownloadTask, dir: File) {
+        val id = task.id
+        try {
+            DownloadRepo.update(id) { it.copy(stage = Stage.CONNECTING, message = "Готовлю файл…", progress = 0f) }
+            val src = Uri.parse(task.url)
+            val name = (task.title.ifBlank { "file" }).replace(Regex("[\\\\/:*?\"<>|%]"), "_").take(100)
+            val srcExt = sourceName(src).substringAfterLast('.', "").lowercase().takeIf { it.length in 2..4 } ?: "mp4"
+            val input = File(dir, "input.$srcExt")
+            if (!input.exists() || input.length() == 0L) {
+                (if (src.scheme == "file" || src.scheme == null) java.io.FileInputStream(File(src.path ?: task.url))
+                else contentResolver.openInputStream(src) ?: error("Нет доступа к файлу"))
+                    .use { inp -> input.outputStream().use { inp.copyTo(it, 1 shl 20) } }
+            }
+            val job = task.job!!
+            val trim = task.section?.let { sectionBounds(it) }
+            val suffix = if (trim != null) " (${durationText(trim.first).ifEmpty { "0:00" }}–${durationText(trim.second)})" else ""
+            val out = File(dir, "$name$suffix.${FFmpegTool.outExt(job, input.name)}")
+            if (out.absolutePath == input.absolutePath) error("Имя результата совпало с исходным")
+            DownloadRepo.update(id) {
+                it.copy(stage = Stage.POSTPROCESS, message = if (job == "trim") "Вырезаю фрагмент…" else "Конвертирую в ${job.uppercase()}…")
+            }
+            val hint = trim?.let { it.second - it.first } ?: 0L
+            var lastUi = 0L
+            FFmpegTool.run(this, id, FFmpegTool.args(job, input, out, trim), hint) { pct ->
+                val now = System.currentTimeMillis()
+                if (now - lastUi > 400) {
+                    lastUi = now
+                    DownloadRepo.update(id) { it.copy(progress = pct, partProgress = pct) }
+                }
+            }
+            if (stoppedByUser(id)) return
+            if (!out.exists() || out.length() == 0L) error("ffmpeg не создал файл")
+            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f) }
+            val saved = Saver.save(this, out, task.folder)
+            AppLog.i(TAG, "Готово: ${saved.path} (${Formats.sizeText(out.length())})")
+            DownloadRepo.update(id) {
+                it.copy(
+                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f,
+                    message = "Готово", fileSize = out.length(), finishedAt = System.currentTimeMillis(),
+                    resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
+                )
+            }
+            dir.deleteRecursively()
+            DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
+        } catch (e: Throwable) {
+            if (stoppedByUser(id)) return
+            AppLog.e(TAG, "Обработка «${task.title}» не удалась", e)
+            fail(task, "Не удалось обработать файл: " + (e.message?.lineSequence()?.firstOrNull() ?: e.toString()), e.message ?: e.toString())
+        }
+    }
+
+    /** Имя исходного файла: из медиатеки/папки или из пути. */
+    private fun sourceName(src: Uri): String =
+        if (src.scheme == "content") runCatching {
+            contentResolver.query(src, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull().orEmpty()
+        else src.lastPathSegment.orEmpty()
+
     /**
      * Итоговый файл: путь, который yt-dlp записал после всех обработок.
      * Если его нет (старая версия yt-dlp) — самый большой не временный файл,
@@ -336,6 +408,11 @@ class DownloadService : Service() {
         addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
+        // видео со страницы во встроенном браузере: сайт отдаёт поток только «своим»
+        task.referer?.let {
+            addOption("--referer", it)
+            addOption("--add-header", "User-Agent:" + BROWSER_UA)
+        }
         // номер серии — обычный текст в начале шаблона (знак % в нём экранирован)
         addOption("-o", dir.absolutePath + "/" + (task.prefix?.replace("%", "%%") ?: "") + Prefs.nameTemplate)
         // имена без символов, которые не любят SD-карты и Windows (: ? * " < > |)
@@ -592,6 +669,7 @@ class DownloadService : Service() {
         /** Промежуточный поток перед склейкой: «… [id].f137.mp4» */
         private val INTERMEDIATE_RE = Regex("\\.f\\d+[\\w-]*\\.\\w+$")
 
+        const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36"
         private val TEMP_EXT = setOf("part", "ytdl", "jpg", "jpeg", "webp", "png", "vtt", "srt", "ass", "json", "temp", "lrc", "aria2")
 
         private val FORMATS_RE = Regex("Downloading \\d+ format\\(s\\):\\s*(\\S+)")

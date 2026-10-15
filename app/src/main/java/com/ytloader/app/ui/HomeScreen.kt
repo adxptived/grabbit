@@ -258,6 +258,7 @@ internal fun MainActivity.showPreview(thumb: String, title: String, meta: String
     b.formatsProgress.visibility = View.VISIBLE
     b.entriesSection.visibility = View.GONE
     b.downloadBtn.isEnabled = false
+    b.laterBtn.isEnabled = false
     b.downloadBtn.text = str(R.string.home_podozhdite)
 }
 
@@ -351,15 +352,46 @@ internal fun MainActivity.updateDownloadButton() {
         b.selectAllBtn.text = if (i.entries.all { it.checked }) str(R.string.home_snyat_vse) else str(R.string.home_vybrat_vse)
         b.downloadBtn.text = if (n > 0) str(R.string.home_skachat_2, n) else str(R.string.home_nichego_ne_vybrano)
         b.downloadBtn.isEnabled = n > 0
+        b.laterBtn.isEnabled = n > 0
     } else {
         b.downloadBtn.text = str(R.string.home_skachat_3)
         b.downloadBtn.isEnabled = true
+        b.laterBtn.isEnabled = !i.isLive
     }
 }
 
 // ---------- Загрузка ----------
 
-internal fun MainActivity.enqueue() {
+/** «Скачать позже»: через полчаса, час, ночью или в выбранное время. */
+internal fun MainActivity.askSchedule() {
+    if (info == null) return
+    val now = java.util.Calendar.getInstance()
+    fun at(h: Int, m: Int): Long = (now.clone() as java.util.Calendar).apply {
+        set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, m); set(java.util.Calendar.SECOND, 0)
+        if (timeInMillis <= System.currentTimeMillis() + 60_000) add(java.util.Calendar.DAY_OF_MONTH, 1)
+    }.timeInMillis
+    val items = listOf(
+        str(R.string.sched_cherez_30) to { enqueue(System.currentTimeMillis() + 30 * 60_000L) },
+        str(R.string.sched_cherez_chas) to { enqueue(System.currentTimeMillis() + 60 * 60_000L) },
+        str(R.string.sched_nochyu) to { enqueue(at(2, 0)) },
+        str(R.string.sched_vybrat_vremya) to {
+            val picker = com.google.android.material.timepicker.MaterialTimePicker.Builder()
+                .setTimeFormat(com.google.android.material.timepicker.TimeFormat.CLOCK_24H)
+                .setHour((now.get(java.util.Calendar.HOUR_OF_DAY) + 1) % 24).setMinute(0)
+                .setTitleText(str(R.string.sched_kogda_nachat))
+                .build()
+            picker.addOnPositiveButtonClickListener { enqueue(at(picker.hour, picker.minute)) }
+            picker.show(supportFragmentManager, "schedule")
+        },
+    )
+    MaterialAlertDialogBuilder(this)
+        .setTitle(str(R.string.sched_skachat_pozzhe))
+        .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
+        .setNegativeButton(str(R.string.dl_otmena), null)
+        .show()
+}
+
+internal fun MainActivity.enqueue(startAt: Long = 0) {
     val i = info ?: return
     val o = selectedOption() ?: run { snack(str(R.string.home_vyberite_kachestvo)); return }
     var quality = if (o.audioOnly) str(R.string.home_zvuk, o.sub.substringBefore(" ·")) else o.label
@@ -394,6 +426,29 @@ internal fun MainActivity.enqueue() {
         )
     )
     if (tasks.isEmpty()) return
+    if (startAt > 0) {
+        val whenText = com.ytloader.app.Scheduler.timeText(startAt)
+        DownloadRepo.add(tasks.map { it.copy(startAt = startAt, message = str(R.string.sched_nachnetsya, whenText)) })
+        com.ytloader.app.Scheduler.arm(this)
+        b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        snackbar(str(R.string.sched_zaplanirovano, tasks.size, whenText), Snackbar.LENGTH_LONG)
+            .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
+            .show()
+        // без точного будильника Android может запустить загрузку с опозданием или только по уведомлению
+        if (!com.ytloader.app.Scheduler.canExact(this) && android.os.Build.VERSION.SDK_INT >= 31) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(str(R.string.sched_tochnoe_vremya))
+                .setMessage(str(R.string.sched_tochnoe_vremya_text))
+                .setPositiveButton(str(R.string.sched_razreshit)) { _, _ ->
+                    runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+                    }
+                }
+                .setNegativeButton(str(R.string.sched_ne_nado), null)
+                .show()
+        }
+        return
+    }
     val dup = tasks.size == 1 && DownloadRepo.tasks.value.any {
         it.url == tasks[0].url && it.selector == tasks[0].selector && it.section == tasks[0].section && it.isActive
     }
@@ -540,6 +595,13 @@ internal fun MainActivity.showError(raw: String) {
     b.errorText.text = DownloadService.humanError(raw).removePrefix(str(R.string.home_oshibka))
     b.errUpdate.visibility = if ("403" in r || "sign in" in r || "older than" in r || "unsupported url" in r || "unable to extract" in r)
         View.VISIBLE else View.GONE
+    // сайт не поддерживается или видео не нашлось — во встроенном браузере можно взять поток со страницы
+    val pageUrl = extractUrl(b.urlInput.text?.toString().orEmpty())
+    b.errBrowser.visibility = if (pageUrl != null && ("unsupported url" in r || "unable to extract" in r || "no video" in r))
+        View.VISIBLE else View.GONE
+    b.errBrowser.setOnClickListener {
+        startActivity(Intent(this, BrowserActivity::class.java).putExtra(BrowserActivity.EXTRA_URL, pageUrl))
+    }
     b.errorCard.reveal()
     showStatus(null)
     refreshWelcome()
