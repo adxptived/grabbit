@@ -1,0 +1,28 @@
+name: Cleanup artifacts
+
+# Разовая уборка: удаляет все артефакты сборок, чтобы освободить квоту хранилища GitHub.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cleanup-artifacts.yml
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Удалить артефакты
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          n=0
+          for id in $(gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .id'); do
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id" && n=$((n+1))
+          done
+          echo "::notice::Удалено артефактов: $n"
+          gh api "repos/$REPO/actions/artifacts?per_page=1" --jq '"Осталось: \(.total_count)"'
