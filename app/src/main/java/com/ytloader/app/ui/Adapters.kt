@@ -45,7 +45,8 @@ class EntriesAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val e = items[position]
-        h.b.title.text = "${position + 1}. ${e.title}"
+        h.b.title.text = if (e.seasonNo > 0) str(R.string.home_sezon_seriya, e.seasonNo, e.episodeNo, e.title)
+        else "${position + 1}. ${e.title}"
         h.b.check.isChecked = e.checked
         val d = formatDuration(e.duration)
         h.b.duration.text = d
@@ -201,7 +202,8 @@ class SearchAdapter(
             e.uploader,
             e.views.takeIf { it > 0 }?.let { shortViews(it) },
         ).joinToString(" · ")
-        val d = formatDuration(e.duration)
+        // у плейлиста (сериала) вместо длительности — сколько в нём видео
+        val d = if (e.nested) e.count.takeIf { it > 0 }?.let { str(R.string.home_n_video, it) }.orEmpty() else formatDuration(e.duration)
         h.b.duration.text = d
         h.b.duration.visibility = if (d.isEmpty()) View.GONE else View.VISIBLE
         h.b.thumb.load(e.thumbnail) { crossfade(true) }

@@ -38,6 +38,8 @@ object Prefs {
     val fragments get() = str("fragments", "8").toIntOrNull()?.coerceIn(1, 32) ?: 8
     val rateLimit get() = str("rate_limit", "0")
     val noPlaylist get() = bool("no_playlist", true)
+    /** Серии сериала/плейлиста — в отдельную папку, с номерами в имени */
+    val seriesFolder get() = bool("series_folder", true)
     val retries get() = str("retries", "10")
     val downloader get() = str("downloader", "auto")
     val connections get() = str("connections", "16").toIntOrNull()?.coerceIn(1, 16) ?: 16

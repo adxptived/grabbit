@@ -207,12 +207,14 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
             b.welcomeCard.visibility = View.GONE
             b.infoCard.visibility = View.GONE
             b.fetchProgress.visibility = View.VISIBLE
-            showStatus(str(R.string.home_ischu_na_youtube, s.query))
+            showStatus(if (s.series) str(R.string.home_ischu_serialy, s.query) else str(R.string.home_ischu_na_youtube, s.query))
         }
         is MainViewModel.Screen.Results -> {
             b.fetchProgress.visibility = View.GONE
             showStatus(null)
             b.searchTitle.text = str(R.string.home_rezultaty, s.query)
+            val kind = if (s.series) R.id.searchKindSeries else R.id.searchKindVideos
+            if (b.searchKindGroup.checkedChipId != kind) b.searchKindGroup.check(kind)
             b.searchSection.reveal()
             b.welcomeCard.visibility = View.GONE
             b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
@@ -224,7 +226,15 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
         }
         is MainViewModel.Screen.NothingFound -> {
             b.fetchProgress.visibility = View.GONE
-            showStatus(str(R.string.home_nichego_ne_naydeno_poprobuyte))
+            if (s.series) {
+                // среди сериалов пусто — переключатель скрыт вместе со списком, поэтому предлагаем видео здесь
+                showStatus(str(R.string.home_serialov_ne_naydeno))
+                snackbar(str(R.string.home_serialov_ne_naydeno), Snackbar.LENGTH_LONG)
+                    .setAction(str(R.string.home_iskat_video)) { vm.search(s.query, false) }
+                    .show()
+            } else {
+                showStatus(str(R.string.home_nichego_ne_naydeno_poprobuyte))
+            }
         }
         is MainViewModel.Screen.Failed -> {
             b.fetchProgress.visibility = View.GONE
@@ -364,10 +374,15 @@ internal fun MainActivity.enqueue() {
         quality += str(R.string.home_fragment, formatDuration(st).ifEmpty { "0:00" }, formatDuration(en))
     }
     val tasks = if (i.isPlaylist) {
-        i.entries.filter { it.checked }.map { e ->
+        val picked = i.entries.filter { it.checked }
+        // несколько серий одного сериала/плейлиста — своя папка и номера серий в имени
+        val series = Prefs.seriesFolder && picked.size > 1
+        val folder = if (series) i.title else null
+        picked.map { e ->
             DownloadTask(
                 url = e.url, title = e.title, thumbnail = e.thumbnail ?: i.thumbnail,
-                platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly
+                platform = i.platform, quality = quality, selector = o.selector, audioOnly = o.audioOnly,
+                folder = folder, prefix = if (series) episodePrefix(e, i.entries.size) else null,
             )
         }
     } else listOf(
@@ -389,6 +404,13 @@ internal fun MainActivity.enqueue() {
     snackbar(if (tasks.size == 1) str(R.string.home_zagruzka_nachalas) else str(R.string.home_v_ochered_dobavleno, tasks.size), Snackbar.LENGTH_LONG)
         .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
         .show()
+}
+
+/** «S01E05 - » для сезонов, «05 - » для обычного плейлиста. */
+internal fun episodePrefix(e: com.ytloader.app.Entry, total: Int): String? = when {
+    e.seasonNo > 0 -> String.format(java.util.Locale.ROOT, "S%02dE%02d - ", e.seasonNo, e.episodeNo)
+    e.episodeNo > 0 -> String.format(java.util.Locale.ROOT, "%0${maxOf(2, total.toString().length)}d - ", e.episodeNo)
+    else -> null
 }
 
 /** «1:23», «01:02:03» или «83» → секунды. */

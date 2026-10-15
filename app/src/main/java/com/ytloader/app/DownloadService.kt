@@ -168,7 +168,7 @@ class DownloadService : Service() {
             DownloadRepo.update(id) {
                 it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0)
             }
-            val saved = Saver.save(this, file)
+            val saved = Saver.save(this, file, task.folder)
             val size = file.length()
             val sec = (System.currentTimeMillis() - (DownloadRepo.get(id)?.startedAt ?: System.currentTimeMillis())) / 1000
             AppLog.i(TAG, "Готово за ${DownloadService.durationText(sec)}: ${saved.path} (${Formats.sizeText(size)})")
@@ -336,7 +336,8 @@ class DownloadService : Service() {
         addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
-        addOption("-o", dir.absolutePath + "/" + Prefs.nameTemplate)
+        // номер серии — обычный текст в начале шаблона (знак % в нём экранирован)
+        addOption("-o", dir.absolutePath + "/" + (task.prefix?.replace("%", "%%") ?: "") + Prefs.nameTemplate)
         // имена без символов, которые не любят SD-карты и Windows (: ? * " < > |)
         addOption("--windows-filenames")
         addOption("--no-playlist")

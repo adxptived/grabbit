@@ -24,17 +24,23 @@ object Saver {
                 else -> "application/octet-stream"
             }
 
-    fun save(ctx: Context, src: File): SavedFile {
+    /** Безопасное имя папки: без символов, которые не любят SD-карты и Windows. */
+    fun safeFolderName(name: String): String? =
+        name.replace(Regex("[\\\\/:*?\"<>|%\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ")
+            .trim().trim('.').take(80).trim().takeIf { it.isNotEmpty() }
+
+    fun save(ctx: Context, src: File, subfolder: String? = null): SavedFile {
         val mime = mimeOf(src)
+        val sub = subfolder?.let { safeFolderName(it) }
         // своя папка (SD-карта и т.п.) — через системный доступ к документам
         Prefs.treeUri.takeIf { it.isNotEmpty() }?.let { tree ->
             try {
-                return saveToTree(ctx, Uri.parse(tree), src, mime)
+                return saveToTree(ctx, Uri.parse(tree), src, mime, sub)
             } catch (e: Exception) {
                 AppLog.e("Saver", "Не удалось сохранить в выбранную папку — сохраняю в «Загрузки»", e)
             }
         }
-        val folder = Prefs.folder
+        val folder = Prefs.folder + (sub?.let { "/$it" } ?: "")
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = ctx.contentResolver
             val values = ContentValues().apply {
@@ -79,9 +85,10 @@ object Saver {
         return f
     }
 
-    private fun saveToTree(ctx: Context, tree: Uri, src: File, mime: String): SavedFile {
-        val dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)
+    private fun saveToTree(ctx: Context, tree: Uri, src: File, mime: String, sub: String?): SavedFile {
+        val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)
             ?.takeIf { it.canWrite() } ?: error("Нет доступа к выбранной папке — выберите её заново в настройках")
+        val dir = sub?.let { n -> root.findFile(n)?.takeIf { it.isDirectory } ?: root.createDirectory(n) } ?: root
         val doc = dir.createFile(mime, src.name) ?: error("Не удалось создать файл в выбранной папке")
         try {
             ctx.contentResolver.openFileDescriptor(doc.uri, "w")!!.use { pfd ->
