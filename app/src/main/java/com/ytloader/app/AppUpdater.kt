@@ -140,6 +140,10 @@ object AppUpdater {
         val nm = androidx.core.app.NotificationManagerCompat.from(app)
         val nid = 7
         fun progress(text: String, pct: Int) = runCatching {
+            // Android 13+: без разрешения на уведомления прогресс не показываем (а не падаем)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                    app, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) return@runCatching
             nm.notify(nid, androidx.core.app.NotificationCompat.Builder(app, Notifications.CH_PROGRESS)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle("Grabbit ${rel.version}")
