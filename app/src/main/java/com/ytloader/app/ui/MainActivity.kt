@@ -486,7 +486,14 @@ class MainActivity : AppCompatActivity() {
     internal fun showTab(id: Int) {
         val home = id == R.id.nav_home
         currentTab = id
-        if (!home) renderTasks(DownloadRepo.tasks.value)
+        if (!home) {
+            renderTasks(DownloadRepo.tasks.value)
+            // один раз подсказываем про свайп, когда есть что удалять
+            if (!Prefs.swipeHintShown && DownloadRepo.tasks.value.any { it.status == com.ytloader.app.Status.DONE }) {
+                Prefs.swipeHintShown = true
+                b.root.postDelayed({ snack(str(R.string.del_svaypom)) }, 600)
+            }
+        }
         b.navHome.isSelected = home
         b.navDownloads.isSelected = !home
         val show = if (home) b.scroll else b.downloadsPane

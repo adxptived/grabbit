@@ -92,12 +92,7 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
             8 -> addJob(t, "mp3", null)
             9 -> addJob(t, "m4a", null)
             10 -> askTrim(t)
-            7 -> MaterialAlertDialogBuilder(this)
-                .setTitle(str(R.string.dl_udalit_fayl))
-                .setMessage(t.savedPath)
-                .setPositiveButton(str(R.string.dl_udalit)) { _, _ -> TaskActions.deleteFile(this, t) }
-                .setNegativeButton(str(R.string.dl_otmena), null)
-                .show()
+            7 -> TaskActions.confirmDelete(this, t)
         }
         true
     }

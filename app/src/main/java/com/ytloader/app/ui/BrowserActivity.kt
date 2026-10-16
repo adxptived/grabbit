@@ -104,6 +104,22 @@ class BrowserActivity : AppCompatActivity() {
                 b.pageProgress.visibility = if (p >= 100) View.INVISIBLE else View.VISIBLE
             }
             override fun onReceivedTitle(view: WebView, title: String?) { pageTitle = title.orEmpty() }
+
+            // видео на весь экран: плеер сайта отдаёт свой вид — показываем его поверх всего, в горизонтали
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (fullView != null) { callback.onCustomViewHidden(); return }
+                fullView = view
+                fullCallback = callback
+                (window.decorView as ViewGroup).addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                view.setBackgroundColor(android.graphics.Color.BLACK)
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+
+            override fun onHideCustomView() = exitFullscreen()
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -120,6 +136,8 @@ class BrowserActivity : AppCompatActivity() {
                 return true
             }
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                // страница ошибки: адрес в строке остаётся тем, что не открылся
+                if (url.startsWith(ERROR_BASE)) { updateNav(); return }
                 if (url != pageUrl) sniffer.clear()
                 pageUrl = url
                 showAddress(url)
@@ -128,6 +146,7 @@ class BrowserActivity : AppCompatActivity() {
                 showBar(true)
             }
             override fun onPageFinished(view: WebView, url: String) {
+                if (url.startsWith(ERROR_BASE)) return
                 pageUrl = url
                 showAddress(url)
                 updateNav()
@@ -146,6 +165,14 @@ class BrowserActivity : AppCompatActivity() {
                 }
                 updateNav()
             }
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                // только сама страница (а не картинка или реклама внутри неё)
+                if (!request.isForMainFrame) return
+                val failed = request.url.toString()
+                if (isStart(failed) || failed.startsWith(ERROR_BASE)) return
+                showErrorPage(failed, error.description?.toString().orEmpty())
+            }
+
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 // ничего не подменяем — только замечаем видеопотоки, которые запрашивает страница
                 if (sniffer.offer(request.url.toString(), request.requestHeaders?.get("Accept"))) runOnUiThread { updateFound() }
@@ -153,6 +180,7 @@ class BrowserActivity : AppCompatActivity() {
             }
         }
         // панель прячется при прокрутке вниз и возвращается при прокрутке вверх — страница видна целиком
+        web.setOnLongClickListener { onLongPress() }
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
             val dy = y - oldY
             if (dy > 12) showBar(false) else if (dy < -12 || y == 0) showBar(true)
@@ -166,6 +194,7 @@ class BrowserActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    fullView != null -> exitFullscreen()
                     b.address.hasFocus() -> { b.address.clearFocus(); hideKeyboard(); showAddress(pageUrl) }
                     web.canGoBack() -> web.goBack()
                     else -> finish()
@@ -235,9 +264,74 @@ class BrowserActivity : AppCompatActivity() {
         web.loadUrl(url)
     }
 
-    private fun isStart(url: String?) = url.orEmpty().startsWith(START_BASE)
+    private fun isStart(url: String?) = url.orEmpty().let { it.startsWith(START_BASE) && !it.startsWith(ERROR_BASE) }
 
     /** Стартовая страница: популярные сайты, закладки, недавние. */
+    private var fullView: View? = null
+    private var fullCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
+
+    private fun exitFullscreen() {
+        val v = fullView ?: return
+        (window.decorView as ViewGroup).removeView(v)
+        fullView = null
+        fullCallback?.onCustomViewHidden()
+        fullCallback = null
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    /**
+     * Долгое нажатие на ссылку, картинку или видео: скачать через Grabbit (с выбором качества),
+     * открыть, скопировать. Так можно скачать ролик из ленты, не открывая его страницу.
+     */
+    private fun onLongPress(): Boolean {
+        val hit = web.hitTestResult
+        val url = hit.extra?.takeIf { it.startsWith("http") } ?: return false
+        val isLink = hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+        val isMedia = MediaSniffer.kindOf(url) != null
+        if (!isLink && !isMedia) return false
+        web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (isMedia) items += str(R.string.browser_lp_skachat_fayl) to { enqueue(url, null) }
+        else items += str(R.string.browser_lp_skachat) to {
+            startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_URL, url).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
+        items += str(R.string.browser_lp_otkryt) to { web.loadUrl(url) }
+        items += str(R.string.browser_skopirovat_ssylku) to {
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("url", url))
+            snack(str(R.string.task_ssylka_skopirovana))
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(url.removePrefix("https://").removePrefix("http://").take(80))
+            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
+            .show()
+        return true
+    }
+
+    /** Страница не открылась: понятное объяснение и «Повторить» вместо системной ошибки WebView. */
+    private fun showErrorPage(failedUrl: String, description: String) {
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val bg = if (dark) "#121117" else "#F6F4FA"
+        val fg = if (dark) "#F3F1F8" else "#1B1A20"
+        val dim = if (dark) "#A8A5B3" else "#66646E"
+        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        val offline = description.contains("INTERNET_DISCONNECTED", true) || description.contains("NAME_NOT_RESOLVED", true)
+        val title = str(if (offline) R.string.browser_err_net else R.string.browser_err_title)
+        val hint = str(if (offline) R.string.browser_err_net_hint else R.string.browser_err_hint)
+        val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+padding:24px;box-sizing:border-box;background:$bg;color:$fg;font-family:sans-serif}
+.e{font-size:56px}h1{font-size:20px;margin:12px 0 6px}p{color:$dim;font-size:14px;max-width:320px;line-height:1.4}
+small{color:$dim;font-size:12px;word-break:break-all;margin-top:8px}
+a{display:inline-block;margin-top:18px;padding:12px 26px;border-radius:22px;background:#6D4AFF;color:#fff;text-decoration:none;font-weight:600}</style>
+</head><body><div class="e">${if (offline) "📡" else "🐰"}</div><h1>${esc(title)}</h1><p>${esc(hint)}</p>
+<small>${esc(failedUrl.take(120))} · ${esc(description)}</small><a href="${esc(failedUrl)}">${esc(str(R.string.browser_err_retry))}</a></body></html>"""
+        web.loadDataWithBaseURL(ERROR_BASE, html, "text/html", "utf-8", failedUrl)
+    }
+
     private fun showStart() {
         val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -461,6 +555,7 @@ class BrowserActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "url"
         private const val START_BASE = "https://grabbit.local/"
+        private const val ERROR_BASE = "https://grabbit.local/error/"
         private const val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"
         private const val SEARCH = "https://yandex.ru/search/?text="
     }

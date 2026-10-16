@@ -83,6 +83,11 @@
     <!-- Удаление скачанного -->
     <string name="del_udalit_video">Удалить видео с телефона?</string>
     <string name="del_udalit_video_korotko">Удалить видео</string>
+    <string name="del_s_telefona">Удалить с телефона</string>
+    <string name="del_s_telefona_razmer">Удалить с телефона · %1$s</string>
+    <string name="del_tolko_iz_spiska">Только убрать из списка</string>
+    <string name="del_preduprezhdenie">Файл удалится из памяти телефона — вернуть его будет нельзя. Если нужно просто почистить список, выберите «Только убрать из списка»: видео останется в галерее.</string>
+    <string name="del_ubrano_fayl_ostalsya">Убрано из списка, файл остался на телефоне</string>
     <string name="del_udalit_vse">Удалить все скачанные (%1$d)?</string>
     <string name="del_udalit_vse_text">Файлы будут удалены с телефона — освободится %1$s. Отменить это нельзя</string>
     <string name="del_udalit_vse_menu">Удалить все скачанные файлы (%1$d · %2$s)…</string>
@@ -129,6 +134,14 @@
     <string name="browser_vhod_sohranen">Вход на %1$s сохранён — видео будут качаться с ним</string>
     <string name="browser_otkryt_v_grabbit">Открыть в браузере Grabbit</string>
     <string name="welcome_otkryt_brauzer">Открыть браузер</string>
+    <string name="browser_lp_skachat">Скачать (выбрать качество)</string>
+    <string name="browser_lp_skachat_fayl">Скачать этот файл</string>
+    <string name="browser_lp_otkryt">Открыть</string>
+    <string name="browser_err_title">Страница не открылась</string>
+    <string name="browser_err_hint">Сайт не ответил или адрес неверный. Проверьте адрес и попробуйте ещё раз.</string>
+    <string name="browser_err_net">Нет подключения к интернету</string>
+    <string name="browser_err_net_hint">Проверьте Wi-Fi или мобильную сеть — или VPN, если сайт открывается только с ним.</string>
+    <string name="browser_err_retry">Повторить</string>
     <string name="browser_nazad">Назад</string>
     <string name="browser_vpered">Вперёд</string>
     <string name="browser_n_video">%1$d видео</string>
@@ -162,6 +175,13 @@
     <string name="widget_v_ocheredi_n">в очереди %1$d</string>
     <string name="widget_zaplanirovano">Запланировано: %1$d, начало в %2$s</string>
     <string name="tile_skachat_ssylku">Скачать ссылку</string>
+    <string name="widget_podskazka">Скопируйте ссылку и нажмите «Вставить»</string>
+    <string name="widget_dejstvie">Пауза, продолжить или открыть</string>
+    <string name="widget_na_pauze">На паузе · %1$s</string>
+    <string name="widget_v_ocheredi_zhdet">В очереди</string>
+    <string name="widget_posledneye">Скачано · %1$s</string>
+    <string name="widget_zagruzok_n">%1$d в работе</string>
+    <string name="widget_gotovo_n">%1$d готово</string>
 
     <!-- Расписание -->
     <string name="sched_skachat_pozzhe">Скачать позже</string>

@@ -62,6 +62,11 @@ object Prefs {
     val clipboardSuggest get() = bool("clipboard_suggest", true)
     val quickShare get() = bool("quick_share", false)
 
+    /** Подсказка «смахните влево, чтобы удалить» уже показана */
+    var swipeHintShown: Boolean
+        get() = sp.getBoolean("swipe_hint_shown", false)
+        set(v) = sp.edit().putBoolean("swipe_hint_shown", v).apply()
+
     /** Что выбрано на стартовом экране: "video" или "audio" */
     var startMode: String
         get() = sp.getString("start_mode", "video") ?: "video"

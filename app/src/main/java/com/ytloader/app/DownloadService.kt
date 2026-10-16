@@ -54,6 +54,7 @@ class DownloadService : Service() {
         when (intent?.action) {
             ACTION_PAUSE_ALL -> DownloadRepo.pauseAll()
             ACTION_CANCEL_ALL -> DownloadRepo.cancelAll()
+            ACTION_RESUME_ALL -> DownloadRepo.resumeAll()
             ACTION_RETRY -> intent.getStringExtra(EXTRA_ID)?.let { id ->
                 DownloadRepo.resume(id)
                 NotificationManagerCompat.from(this).cancel(id.hashCode())
@@ -664,6 +665,7 @@ class DownloadService : Service() {
         const val ACTION_PAUSE_ALL = "com.ytloader.PAUSE_ALL"
         const val ACTION_CANCEL_ALL = "com.ytloader.CANCEL_ALL"
         const val ACTION_RETRY = "com.ytloader.RETRY"
+        const val ACTION_RESUME_ALL = "com.ytloader.RESUME_ALL"
         const val EXTRA_ID = "id"
         private const val UI_INTERVAL = 350L
         private const val MIN_FREE = 200L * 1024 * 1024

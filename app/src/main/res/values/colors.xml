@@ -55,4 +55,5 @@
     <color name="widget_fg">#1B1A20</color>
     <color name="widget_fg_dim">#66646E</color>
     <color name="widget_btn">#FFECE9F4</color>
+    <color name="widget_track">#336D4AFF</color>
 </resources>

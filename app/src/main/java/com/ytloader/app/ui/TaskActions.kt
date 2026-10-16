@@ -18,6 +18,7 @@ import com.ytloader.app.DownloadService
 import com.ytloader.app.DownloadTask
 import com.ytloader.app.Status
 import com.ytloader.app.Formats
+import coil.load
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,15 +78,24 @@ object TaskActions {
      * нельзя отменить, поэтому без вопроса не удаляем. onDone — после выбора (в т. ч. «Отмена»).
      */
     fun confirmDelete(ctx: Context, t: DownloadTask, onCancel: () -> Unit = {}) {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-            .setIcon(R.drawable.ic_delete)
-            .setTitle(str(R.string.del_udalit_video))
-            .setMessage(listOfNotNull(t.title, t.fileSize.takeIf { it > 0 }?.let { com.ytloader.app.Formats.bytes(it) }, t.savedPath)
-                .joinToString("\n"))
-            .setPositiveButton(str(R.string.dl_udalit)) { _, _ -> deleteFile(ctx, t) }
-            .setNegativeButton(str(R.string.dl_otmena)) { _, _ -> onCancel() }
-            .setOnCancelListener { onCancel() }
-            .show()
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(ctx)
+        val b = com.ytloader.app.databinding.SheetDeleteBinding.inflate(android.view.LayoutInflater.from(ctx))
+        b.delThumb.load(com.ytloader.app.ThumbCache.model(t)) { crossfade(true) }
+        b.delTitle.text = t.title
+        b.delMeta.text = listOfNotNull(t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }, t.savedPath).joinToString(" · ")
+        b.delPhone.text = t.fileSize.takeIf { it > 0 }?.let { str(R.string.del_s_telefona_razmer, Formats.bytes(it)) }
+            ?: str(R.string.del_s_telefona)
+        var chosen = false
+        b.delPhone.setOnClickListener { chosen = true; sheet.dismiss(); deleteFile(ctx, t) }
+        b.delList.setOnClickListener {
+            chosen = true; sheet.dismiss()
+            DownloadRepo.remove(t.id)
+            toast(ctx, str(R.string.del_ubrano_fayl_ostalsya))
+        }
+        b.delCancel.setOnClickListener { sheet.dismiss() }
+        sheet.setOnDismissListener { if (!chosen) onCancel() }
+        sheet.setContentView(b.root)
+        sheet.show()
     }
 
     /** Удалить с телефона все скачанные файлы из списка (одним подтверждением). */
