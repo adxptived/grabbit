@@ -17,6 +17,7 @@ import com.ytloader.app.DownloadRepo
 import com.ytloader.app.DownloadService
 import com.ytloader.app.DownloadTask
 import com.ytloader.app.Status
+import com.ytloader.app.Formats
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,6 +70,44 @@ object TaskActions {
         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("url", t.url))
         toast(ctx, str(R.string.task_ssylka_skopirovana))
+    }
+
+    /**
+     * «Удалить видео?» — подтверждение с названием и размером. Файл с телефона удалить
+     * нельзя отменить, поэтому без вопроса не удаляем. onDone — после выбора (в т. ч. «Отмена»).
+     */
+    fun confirmDelete(ctx: Context, t: DownloadTask, onCancel: () -> Unit = {}) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setIcon(R.drawable.ic_delete)
+            .setTitle(str(R.string.del_udalit_video))
+            .setMessage(listOfNotNull(t.title, t.fileSize.takeIf { it > 0 }?.let { com.ytloader.app.Formats.bytes(it) }, t.savedPath)
+                .joinToString("\n"))
+            .setPositiveButton(str(R.string.dl_udalit)) { _, _ -> deleteFile(ctx, t) }
+            .setNegativeButton(str(R.string.dl_otmena)) { _, _ -> onCancel() }
+            .setOnCancelListener { onCancel() }
+            .show()
+    }
+
+    /** Удалить с телефона все скачанные файлы из списка (одним подтверждением). */
+    fun confirmDeleteAll(ctx: Context, list: List<DownloadTask>) {
+        val done = list.filter { it.status == Status.DONE && it.resultUri != null }
+        if (done.isEmpty()) return
+        val size = done.sumOf { it.fileSize }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setIcon(R.drawable.ic_delete)
+            .setTitle(str(R.string.del_udalit_vse, done.size))
+            .setMessage(str(R.string.del_udalit_vse_text, com.ytloader.app.Formats.bytes(size)))
+            .setPositiveButton(str(R.string.dl_udalit)) { _, _ ->
+                val app = ctx.applicationContext
+                done.forEach { DownloadRepo.remove(it.id) }
+                com.ytloader.app.App.scope.launch {
+                    val n = done.count { deleteNow(app, it) }
+                    AppLog.i("UI", "Удалено файлов: $n из ${done.size}")
+                    withContext(kotlinx.coroutines.Dispatchers.Main) { toast(app, str(R.string.del_udaleno_n, n)) }
+                }
+            }
+            .setNegativeButton(str(R.string.dl_otmena), null)
+            .show()
     }
 
     /** Удаляет файл с телефона и запись из списка. */

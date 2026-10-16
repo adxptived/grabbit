@@ -175,6 +175,18 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/deleteBtn"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/del_udalit_video_korotko"
+            android:textColor="?attr/colorError"
+            android:visibility="gone"
+            app:icon="@drawable/ic_delete"
+            app:iconTint="?attr/colorError" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/logsBtn"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"

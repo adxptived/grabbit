@@ -170,6 +170,8 @@ internal fun MainActivity.showListMenu(anchor: View) {
     if (list.any { it.status == Status.ERROR }) m.add(0, 3, 0, str(R.string.dl_povtorit_s_oshibkami))
     if (list.any { it.isFinished }) m.add(0, 4, 0, str(R.string.dl_ochistit_zavershennye))
     if (list.any { it.isActive || it.status == Status.PAUSED }) m.add(0, 5, 0, str(R.string.dl_otmenit_vse))
+    val done = list.filter { it.status == Status.DONE && it.resultUri != null }
+    if (done.isNotEmpty()) m.add(0, 6, 0, str(R.string.del_udalit_vse_menu, done.size, Formats.bytes(done.sumOf { it.fileSize })))
     if (m.size() == 0) m.add(0, 0, 0, str(R.string.dl_spisok_pust)).isEnabled = false
     pm.setOnMenuItemClickListener {
         when (it.itemId) {
@@ -178,6 +180,7 @@ internal fun MainActivity.showListMenu(anchor: View) {
             3 -> { DownloadRepo.retryFailed(); DownloadService.start(this) }
             4 -> DownloadRepo.clearFinished()
             5 -> DownloadRepo.cancelAll()
+            6 -> TaskActions.confirmDeleteAll(this, done)
         }
         true
     }
@@ -369,3 +372,73 @@ internal fun MainActivity.renderMiniBar(list: List<DownloadTask>) {
 }
 
 // ---------- Свайп между экранами ----------
+
+/**
+ * Свайп влево по карточке: готовое видео — удалить с телефона (с подтверждением),
+ * ошибка/отмена — убрать из списка (с «Вернуть»). Идущие загрузки не смахиваются.
+ */
+internal fun MainActivity.setupSwipe() {
+    val d = resources.displayMetrics.density
+    val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val icon = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_delete)!!.mutate()
+    val errColor = com.google.android.material.color.MaterialColors.getColor(b.tasksList, com.google.android.material.R.attr.colorError)
+    val onErr = com.google.android.material.color.MaterialColors.getColor(b.tasksList, com.google.android.material.R.attr.colorOnError)
+    val dimColor = com.google.android.material.color.MaterialColors.getColor(b.tasksList, com.google.android.material.R.attr.colorSurfaceVariant)
+    val onDim = com.google.android.material.color.MaterialColors.getColor(b.tasksList, com.google.android.material.R.attr.colorOnSurfaceVariant)
+
+    fun taskAt(pos: Int) = tasksAdapter.currentList.getOrNull(pos)
+    fun deletable(t: DownloadTask?) = t != null && t.status == Status.DONE && t.resultUri != null
+    fun removable(t: DownloadTask?) = t != null && (t.status == Status.ERROR || t.status == Status.CANCELED)
+
+    val cb = object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(0, androidx.recyclerview.widget.ItemTouchHelper.LEFT) {
+        override fun onMove(rv: androidx.recyclerview.widget.RecyclerView, a: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+                            t: androidx.recyclerview.widget.RecyclerView.ViewHolder) = false
+
+        override fun getSwipeDirs(rv: androidx.recyclerview.widget.RecyclerView, vh: androidx.recyclerview.widget.RecyclerView.ViewHolder): Int {
+            val t = taskAt(vh.bindingAdapterPosition)
+            return if (deletable(t) || removable(t)) super.getSwipeDirs(rv, vh) else 0
+        }
+
+        override fun getSwipeThreshold(vh: androidx.recyclerview.widget.RecyclerView.ViewHolder) = 0.4f
+
+        override fun onSwiped(vh: androidx.recyclerview.widget.RecyclerView.ViewHolder, dir: Int) {
+            val pos = vh.bindingAdapterPosition
+            val t = taskAt(pos) ?: return
+            b.tasksList.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (deletable(t)) {
+                // отказались — карточка возвращается на место
+                TaskActions.confirmDelete(this@setupSwipe, t) { tasksAdapter.notifyItemChanged(pos) }
+            } else {
+                DownloadRepo.remove(t.id)
+                snackbar(str(R.string.del_ubrano_iz_spiska), Snackbar.LENGTH_LONG)
+                    .setAction(str(R.string.del_vernut)) { DownloadRepo.restore(t) }
+                    .show()
+            }
+        }
+
+        override fun onChildDraw(
+            c: android.graphics.Canvas, rv: androidx.recyclerview.widget.RecyclerView,
+            vh: androidx.recyclerview.widget.RecyclerView.ViewHolder, dX: Float, dY: Float, state: Int, active: Boolean,
+        ) {
+            val v = vh.itemView
+            if (dX < 0) {
+                val del = deletable(taskAt(vh.bindingAdapterPosition))
+                // под карточкой — красная (удалить файл) или серая (убрать из списка) подложка с корзиной
+                bg.color = if (del) errColor else dimColor
+                val top = v.top.toFloat()
+                val r = android.graphics.RectF(v.right + dX, top, v.right.toFloat(), v.bottom.toFloat())
+                c.drawRoundRect(r, 24 * d, 24 * d, bg)
+                val s = (24 * d).toInt()
+                val cy = ((top + v.bottom) / 2).toInt()
+                val right = v.right - (24 * d).toInt()
+                if (-dX > 48 * d + s) {
+                    icon.setTint(if (del) onErr else onDim)
+                    icon.setBounds(right - s, cy - s / 2, right, cy + s / 2)
+                    icon.draw(c)
+                }
+            }
+            super.onChildDraw(c, rv, vh, dX, dY, state, active)
+        }
+    }
+    androidx.recyclerview.widget.ItemTouchHelper(cb).attachToRecyclerView(b.tasksList)
+}

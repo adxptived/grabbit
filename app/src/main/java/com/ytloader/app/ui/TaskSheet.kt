@@ -106,6 +106,9 @@ class TaskSheet : BottomSheetDialogFragment() {
             }
         } else b.errorCard.visibility = View.GONE
 
+        // «Удалить видео» — только у готовых, с подтверждением
+        b.deleteBtn.visibility = if (t.status == Status.DONE && t.resultUri != null) View.VISIBLE else View.GONE
+        b.deleteBtn.setOnClickListener { TaskActions.confirmDelete(ctx, t) }
         b.path.text = t.savedPath ?: t.url
         b.path.visibility = View.VISIBLE
 

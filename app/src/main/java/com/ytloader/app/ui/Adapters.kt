@@ -147,7 +147,7 @@ class TasksAdapter(
         )
 
         // Пошаговый прогресс
-        b.steps.visibility = if (t.status == Status.CANCELED) View.GONE else View.VISIBLE
+        b.steps.visibility = if (t.status == Status.CANCELED || t.status == Status.DONE) View.GONE else View.VISIBLE
         TaskSteps.apply(b.steps, t)
 
         // Кнопки
@@ -165,11 +165,14 @@ class TasksAdapter(
         b.actionBtn.setOnClickListener { onPrimary(t) }
 
         val cancelable = t.isActive || t.status == Status.PAUSED
-        // у завершённых — только главная кнопка; остальное по долгому нажатию
-        b.secondBtn.visibility = if (cancelable) View.VISIBLE else View.GONE
-        b.secondBtn.setIconResource(R.drawable.ic_close)
-        b.secondBtn.contentDescription = if (cancelable) str(R.string.adapter_otmenit) else str(R.string.adapter_esche)
-        b.secondBtn.setOnClickListener { v -> onSecondary(t, v) }
+        val deletable = t.status == Status.DONE && t.resultUri != null
+        // активные — «Отменить», готовые — «Удалить видео», остальное — по долгому нажатию
+        b.secondBtn.visibility = if (cancelable || deletable) View.VISIBLE else View.GONE
+        b.secondBtn.setIconResource(if (deletable) R.drawable.ic_delete else R.drawable.ic_close)
+        b.secondBtn.contentDescription = if (deletable) str(R.string.del_udalit_video_korotko) else str(R.string.adapter_otmenit)
+        b.secondBtn.setOnClickListener { v ->
+            if (deletable) TaskActions.confirmDelete(v.context, t) else onSecondary(t, v)
+        }
 
         b.root.setOnClickListener { onClick(t) }
         b.root.setOnLongClickListener { onSecondary(t, b.secondBtn); true }

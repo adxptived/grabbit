@@ -80,6 +80,17 @@
     <string name="home_rezultaty">Результаты: «%1$s»</string>
     <string name="home_search_videos">Видео</string>
 
+    <!-- Удаление скачанного -->
+    <string name="del_udalit_video">Удалить видео с телефона?</string>
+    <string name="del_udalit_video_korotko">Удалить видео</string>
+    <string name="del_udalit_vse">Удалить все скачанные (%1$d)?</string>
+    <string name="del_udalit_vse_text">Файлы будут удалены с телефона — освободится %1$s. Отменить это нельзя</string>
+    <string name="del_udalit_vse_menu">Удалить все скачанные файлы (%1$d · %2$s)…</string>
+    <string name="del_udaleno_n">Удалено файлов: %1$d</string>
+    <string name="del_svaypom">Смахните готовое видео влево, чтобы удалить</string>
+    <string name="del_ubrano_iz_spiska">Убрано из списка</string>
+    <string name="del_vernut">Вернуть</string>
+
     <!-- Отчёт об ошибке -->
     <string name="report_otpravit">Отправить отчёт разработчику</string>
     <string name="report_opisanie">Файл с версиями, ошибками и логом — если что-то работает не так. Личных данных и cookies в нём нет</string>

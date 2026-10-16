@@ -154,6 +154,7 @@ class MainActivity : AppCompatActivity() {
             addDuration = 240; removeDuration = 200; moveDuration = 240
         }
         b.tasksList.adapter = tasksAdapter
+        setupSwipe()
         // размер списка не зависит от содержимого — RecyclerView не пересчитывает разметку экрана
         b.tasksList.setHasFixedSize(true)
         b.tasksList.setItemViewCacheSize(12)
