@@ -35,6 +35,10 @@ class App : Application(), coil.ImageLoaderFactory {
         Prefs.init(this)
         AppLog.init(this)
         CrashReport.init(this)
+        // экран ошибки живёт в своём процессе: движок, очередь и прочее ему не нужны
+        if (processName().endsWith(":crash")) return
+        // ловим падения как можно раньше — и при запуске тоже показываем экран с ошибкой
+        Thread.setDefaultUncaughtExceptionHandler(CrashLogger(this, Thread.getDefaultUncaughtExceptionHandler()))
         AppUpdater.init(this)
         Engine.initFiles(this)
         applyTheme(Prefs.theme)
@@ -51,14 +55,13 @@ class App : Application(), coil.ImageLoaderFactory {
                 if (started++ == 0) Notifications.clearDone(this@App)
             }
             override fun onActivityStopped(a: android.app.Activity) { started = (started - 1).coerceAtLeast(0) }
-            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) { uiShown = true }
             override fun onActivityResumed(a: android.app.Activity) {}
             override fun onActivityPaused(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
             override fun onActivityDestroyed(a: android.app.Activity) {}
         })
 
-        Thread.setDefaultUncaughtExceptionHandler(CrashLogger(Thread.getDefaultUncaughtExceptionHandler()))
         if (BuildConfig.DEBUG) {
             // отладочная сборка подсвечивает в логах работу с диском и сетью на главном потоке
             android.os.StrictMode.setThreadPolicy(
@@ -73,6 +76,7 @@ class App : Application(), coil.ImageLoaderFactory {
                 "${Build.MANUFACTURER} ${Build.MODEL} · ABI ${Build.SUPPORTED_ABIS.joinToString()}"
         )
         Engine.start(this, scope)
+        initDone = true
         // загрузки по расписанию: будильник на ближайшую (после чтения истории)
         scope.launch { DownloadRepo.loaded.first { it }; Scheduler.arm(this@App) }
         // виджет на рабочем столе следит за очередью
@@ -84,6 +88,9 @@ class App : Application(), coil.ImageLoaderFactory {
             private set
 
         @Volatile private var started = 0
+        /** Было ли открыто хоть одно окно (тогда падение показываем на экране ошибки) */
+        @Volatile private var uiShown = false
+        @Volatile private var initDone = false
 
         /** Пользователь сейчас в приложении. */
         val isForeground get() = started > 0
@@ -106,13 +113,33 @@ class App : Application(), coil.ImageLoaderFactory {
         }
     }
 
-    /** Пишет падения приложения в лог, чтобы их можно было отправить. */
-    private class CrashLogger(private val next: Thread.UncaughtExceptionHandler?) :
+    private fun processName(): String =
+        if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+        else runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000', ' ') }.getOrDefault("")
+
+    /**
+     * Пишет падение в лог и файл; если пользователь в приложении (или оно падает при запуске) —
+     * открывает экран с текстом ошибки вместо молчаливого закрытия.
+     */
+    private class CrashLogger(private val app: App, private val next: Thread.UncaughtExceptionHandler?) :
         Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
             CrashReport.record(t, e)
-            AppLog.e("CRASH", "Падение в потоке ${t.name}", e)
-            AppLog.flush()
+            runCatching {
+                AppLog.e("CRASH", "Падение в потоке ${t.name}", e)
+                AppLog.flush()
+            }
+            val visible = uiShown || isForeground || !initDone
+            if (visible && runCatching {
+                    app.startActivity(
+                        android.content.Intent(app, com.ytloader.app.ui.CrashActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    )
+                }.isSuccess
+            ) {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
             next?.uncaughtException(t, e)
         }
     }

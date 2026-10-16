@@ -80,6 +80,14 @@
     <string name="home_rezultaty">Результаты: «%1$s»</string>
     <string name="home_search_videos">Видео</string>
 
+    <!-- Экран ошибки -->
+    <string name="crash_zagolovok">Grabbit закрылся с ошибкой</string>
+    <string name="crash_opisanie">Отправьте этот текст разработчику — по нему видно, что сломалось. Личных данных и cookies в нём нет.</string>
+    <string name="crash_sobirayu">Собираю отчёт…</string>
+    <string name="crash_otpravit">Отправить отчёт</string>
+    <string name="crash_skopirovat">Скопировать текст</string>
+    <string name="crash_perezapustit">Перезапустить Grabbit</string>
+
     <!-- «Поделиться → Скачать сразу» -->
     <string name="share_skachat_srazu">Скачать сразу</string>
     <string name="share_net_ssylki">В том, чем поделились, нет ссылки</string>

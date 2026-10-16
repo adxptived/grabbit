@@ -76,6 +76,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Экран ошибки: отдельный процесс, чтобы открывался даже при падении на старте -->
+        <activity
+            android:name=".ui.CrashActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="Grabbit"
+            android:process=":crash" />
+
         <activity
             android:name=".ui.BrowserActivity"
             android:exported="false"

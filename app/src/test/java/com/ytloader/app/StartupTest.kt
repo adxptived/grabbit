@@ -34,6 +34,10 @@ class StartupTest {
         Robolectric.buildActivity(SettingsActivity::class.java).setup().close()
     }
 
+    @Test fun crashScreenStarts() {
+        Robolectric.buildActivity(com.ytloader.app.ui.CrashActivity::class.java).setup().close()
+    }
+
     @Test fun browserStarts() {
         Robolectric.buildActivity(BrowserActivity::class.java).setup().close()
     }
