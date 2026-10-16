@@ -36,7 +36,8 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           t = ET.parse(sys.argv[1]).getroot()
           for tc in t.iter('testcase'):
-              fail = tc.find('failure') or tc.find('error')
+              fail = tc.find('failure')
+              if fail is None: fail = tc.find('error')
               name = tc.get('name')
               if fail is None:
                   print(f"::notice::OK {name}")
