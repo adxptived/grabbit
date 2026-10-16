@@ -182,6 +182,7 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
                 } else {
                     val keep = selectedOption()?.let { it.audioOnly to it.height }
                     showInfo(s.info)
+                    fitInfoCard()
                     // список качеств уточнился — оставляем то же качество, если оно есть
                     if (cur?.url == s.info.url && keep != null) {
                         val idx = options.indexOfFirst { it.audioOnly == keep.first && it.height == keep.second }
@@ -249,6 +250,29 @@ internal fun MainActivity.showPreview(thumb: String, title: String, meta: String
     b.downloadBtn.isEnabled = false
     b.laterBtn.isEnabled = false
     b.downloadBtn.text = str(R.string.home_podozhdite)
+    fitInfoCard()
+}
+
+/**
+ * Карточка видео целиком на экране: прокручиваем так, чтобы кнопка «Скачать» была видна
+ * над нижним меню, но верх карточки (превью) не уезжал за край. Без ручной прокрутки.
+ */
+internal fun MainActivity.fitInfoCard() {
+    // после появления карточки и анимации стартового блока — когда известны размеры
+    b.scroll.postDelayed({
+        if (isFinishing || b.infoCard.visibility != View.VISIBLE) return@postDelayed
+        val d = resources.displayMetrics.density
+        val r = android.graphics.Rect()
+        b.downloadBtn.getDrawingRect(r)
+        b.homeContent.offsetDescendantRectToMyCoords(b.downloadBtn, r)
+        val cardTop = b.infoCard.top
+        val navReserve = if (b.navCard.visibility == View.VISIBLE) b.navCard.height + (24 * d).toInt() else (16 * d).toInt()
+        val visibleH = b.scroll.height - navReserve
+        val needed = r.bottom - visibleH
+        // не дальше верха карточки (с небольшим отступом) — превью и название остаются видны
+        val target = needed.coerceAtMost(cardTop - (8 * d).toInt()).coerceAtLeast(0)
+        if (target > b.scroll.scrollY) b.scroll.smoothScrollTo(0, target)
+    }, revealDelay + 260)
 }
 
 internal fun MainActivity.showInfo(i: MediaInfo) {
