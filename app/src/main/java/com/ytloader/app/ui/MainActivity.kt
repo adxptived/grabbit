@@ -221,11 +221,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle(str(R.string.main_grabbit_zakrylsya_s_oshibkoy))
             .setMessage(str(R.string.main_otpravte_otchet_razrabotchiku_tak))
             .setPositiveButton(str(R.string.main_otpravit)) { _, _ ->
-                lifecycleScope.launch {
-                    val text = withContext(Dispatchers.IO) { com.ytloader.app.CrashReport.build() }
-                    com.ytloader.app.CrashReport.dismiss()
-                    runCatching { startActivity(com.ytloader.app.CrashReport.shareIntent(text)) }
-                }
+                com.ytloader.app.CrashReport.dismiss()
+                ReportShare.share(this)
             }
             .setNegativeButton(str(R.string.main_ne_otpravlyat)) { _, _ -> com.ytloader.app.CrashReport.dismiss() }
             .setOnCancelListener { com.ytloader.app.CrashReport.dismiss() }

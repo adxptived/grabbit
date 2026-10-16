@@ -74,13 +74,15 @@ class CrashActivity : AppCompatActivity() {
                 report.text = text
                 send.isEnabled = true
                 copy.isEnabled = true
-                send.setOnClickListener { runCatching { startActivity(CrashReport.shareIntent(text)) } }
+                send.setOnClickListener { ReportShare.share(this) }
                 copy.setOnClickListener {
                     (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Grabbit crash", text))
                     Toast.makeText(this, str(R.string.sheet_skopirovano), Toast.LENGTH_SHORT).show()
                 }
             }
         }
+        // экран показан — повторно о том же падении при запуске не спрашиваем
+        CrashReport.dismiss()
         restart.setOnClickListener {
             CrashReport.dismiss()
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))

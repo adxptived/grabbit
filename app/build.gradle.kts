@@ -13,8 +13,8 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 47
-        versionName = "5.5.2"
+        versionCode = 48
+        versionName = "5.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -69,9 +69,12 @@ android {
     }
 
     lint {
-        // отчёт собирается в CI, но сборку не роняет
+        // полный отчёт — для просмотра; критичные проверки (нет разрешения, API новее minSdk…)
+        // CI выбирает из XML-отчёта и при них релиз не выпускает — см. .github/scripts/check_lint.py
         abortOnError = false
         checkReleaseBuilds = false
+        xmlReport = true
+        xmlOutput = file("build/reports/lint-results-release.xml")
     }
 
     compileOptions {

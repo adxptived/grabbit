@@ -39,15 +39,21 @@ class App : Application(), coil.ImageLoaderFactory {
         if (processName().endsWith(":crash")) return
         // ловим падения как можно раньше — и при запуске тоже показываем экран с ошибкой
         Thread.setDefaultUncaughtExceptionHandler(CrashLogger(this, Thread.getDefaultUncaughtExceptionHandler()))
-        AppUpdater.init(this)
-        Engine.initFiles(this)
-        applyTheme(Prefs.theme)
-        if (Prefs.dynamicColors) DynamicColors.applyToActivitiesIfAvailable(this)
-        Notifications.createChannels(this)
-        NetworkGate.init(this)
-        ThumbCache.init(this, scope)
+        // Каждый шаг запуска изолирован: сбой одного компонента (сеть, уведомления, обновления…)
+        // попадает в отчёт, но не мешает открыть приложение. Так падение вроде 5.1–5.5.1
+        // (нет разрешения на состояние сети) больше не закрывает Grabbit целиком.
+        safe("Обновления") { AppUpdater.init(this) }
+        safe("Файлы движка") { Engine.initFiles(this) }
+        safe("Тема") {
+            applyTheme(Prefs.theme)
+            if (Prefs.dynamicColors) DynamicColors.applyToActivitiesIfAvailable(this)
+        }
+        safe("Уведомления") { Notifications.createChannels(this) }
+        safe("Сеть") { NetworkGate.init(this) }
+        safe("Обложки") { ThumbCache.init(this, scope) }
+        // очередь загрузок — основа приложения: при сбое здесь падение честное, с экраном ошибки
         DownloadRepo.init(this, scope)
-        InfoFetcher.init(this)
+        safe("Кэш сведений") { InfoFetcher.init(this) }
 
         // отслеживаем, открыто ли приложение — тогда системные уведомления «Скачано» не нужны
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -75,12 +81,22 @@ class App : Application(), coil.ImageLoaderFactory {
                 "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
                 "${Build.MANUFACTURER} ${Build.MODEL} · ABI ${Build.SUPPORTED_ABIS.joinToString()}"
         )
-        Engine.start(this, scope)
+        safe("Движок") { Engine.start(this, scope) }
         initDone = true
         // загрузки по расписанию: будильник на ближайшую (после чтения истории)
-        scope.launch { DownloadRepo.loaded.first { it }; Scheduler.arm(this@App) }
+        scope.launch { DownloadRepo.loaded.first { it }; safe("Расписание") { Scheduler.arm(this@App) } }
         // виджет на рабочем столе следит за очередью
-        GrabbitWidget.observe(this, scope)
+        safe("Виджет") { GrabbitWidget.observe(this, scope) }
+    }
+
+    /** Необязательный шаг: ошибка пишется в лог и отчёт, приложение продолжает работу. */
+    private inline fun safe(what: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            if (e is OutOfMemoryError || e is VirtualMachineError) throw e
+            CrashReport.recordNonFatal("запуск: $what", e)
+        }
     }
 
     companion object {
@@ -97,7 +113,8 @@ class App : Application(), coil.ImageLoaderFactory {
 
         /** Ошибка в фоновой задаче пишется в лог, а не роняет приложение. */
         val crashGuard = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
-            AppLog.e("App", "Ошибка в фоновой задаче", e)
+            // фоновая задача сломалась, но приложение живо — сохраняем в отчёт как нефатальную ошибку
+            CrashReport.recordNonFatal("фоновая задача", e)
         }
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + crashGuard)
@@ -130,6 +147,8 @@ class App : Application(), coil.ImageLoaderFactory {
                 AppLog.flush()
             }
             val visible = uiShown || isForeground || !initDone
+            // упало в фоне (загрузка, будильник) — не мешаем, но оставляем уведомление с отчётом
+            if (!visible) runCatching { Notifications.crashed(app) }
             if (visible && runCatching {
                     app.startActivity(
                         android.content.Intent(app, com.ytloader.app.ui.CrashActivity::class.java)

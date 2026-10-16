@@ -256,6 +256,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
             startActivity(Intent(requireContext(), LogsActivity::class.java)); true
         }
 
+        findPreference<Preference>("send_report")?.apply {
+            val n = com.ytloader.app.CrashReport.count()
+            if (n > 0) summary = str(R.string.report_opisanie_n, n)
+            setOnPreferenceClickListener { (activity as? AppCompatActivity)?.let { ReportShare.share(it) }; true }
+        }
+
         findPreference<Preference>("about")?.summary =
             str(R.string.settings_versiya_ndvizhok_yt_dlp, BuildConfig.VERSION_NAME)
 

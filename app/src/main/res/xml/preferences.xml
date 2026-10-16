@@ -112,6 +112,8 @@
                 app:summary="Нужен, чтобы обновляться из закрытого репозитория"
                 app:iconSpaceReserved="false" />
             <Preference app:key="open_github" app:title="Страница проекта на GitHub" app:summary="Список изменений и все версии" app:iconSpaceReserved="false" />
+            <Preference app:key="send_report" app:title="@string/report_otpravit"
+                app:summary="@string/report_opisanie" app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 

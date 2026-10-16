@@ -3,5 +3,6 @@
 <paths>
     <files-path name="logs" path="logs/" />
     <cache-path name="updates" path="updates/" />
+    <cache-path name="reports" path="reports/" />
     <external-path name="downloads" path="Download/" />
 </paths>

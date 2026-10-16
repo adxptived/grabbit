@@ -116,6 +116,26 @@ object Notifications {
     }
 
     const val ID_SCHEDULED = 2
+    const val ID_CRASH = 3
+
+    /** Падение в фоне: уведомление, по нажатию — экран с отчётом. Вызывается из обработчика падений. */
+    fun crashed(ctx: Context) {
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) return
+        val pi = PendingIntent.getActivity(
+            ctx, 9,
+            Intent(ctx, com.ytloader.app.ui.CrashActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val n = NotificationCompat.Builder(ctx, CH_DONE)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(str(R.string.crash_notif_title))
+            .setContentText(str(R.string.crash_notif_text))
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        try { nm.notify(ID_CRASH, n) } catch (_: SecurityException) {}
+    }
 
     fun clearDone(ctx: Context) {
         val nm = NotificationManagerCompat.from(ctx)

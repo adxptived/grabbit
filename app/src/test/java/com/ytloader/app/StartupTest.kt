@@ -34,6 +34,25 @@ class StartupTest {
         Robolectric.buildActivity(SettingsActivity::class.java).setup().close()
     }
 
+    /** Отчёты: история падений, «уже показано», сбои не вытесняют падения, файл для отправки. */
+    @Test fun crashReports() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        CrashReport.init(ctx)
+        CrashReport.list().forEach { it.delete() }
+        check(!CrashReport.pending())
+        CrashReport.record(Thread.currentThread(), IllegalStateException("boom"))
+        check(CrashReport.pending())
+        CrashReport.dismiss()
+        check(!CrashReport.pending())
+        Thread.sleep(2)
+        repeat(8) { CrashReport.recordNonFatal("тест $it", RuntimeException("x$it")); Thread.sleep(2) }
+        // 5 сбоев + 1 падение: сбои не вытеснили падение
+        check(CrashReport.count() == 6) { "count=${CrashReport.count()}" }
+        val f = CrashReport.buildFile()
+        val text = f.readText()
+        check("boom" in text && "Grabbit" in text) { text.take(300) }
+    }
+
     @Test fun crashScreenStarts() {
         Robolectric.buildActivity(com.ytloader.app.ui.CrashActivity::class.java).setup().close()
     }

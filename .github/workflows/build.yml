@@ -73,6 +73,13 @@ jobs:
       - name: Lint
         run: ./gradlew :app:lintRelease --no-daemon
 
+      # ---------- Защита от падений у пользователей ----------
+      - name: Критичные проверки lint
+        run: python3 .github/scripts/check_lint.py app/build/reports/lint-results-release.xml
+
+      - name: Разрешения APK совпадают с эталоном
+        run: .github/scripts/check_permissions.sh
+
       # отчёты и APK в артефактах — только для просмотра: хранятся неделю,
       # а переполненная квота хранилища GitHub больше не роняет сборку и не мешает релизу
       - name: Upload reports

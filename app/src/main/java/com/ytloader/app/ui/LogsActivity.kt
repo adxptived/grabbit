@@ -44,6 +44,7 @@ class LogsActivity : AppCompatActivity() {
                 R.id.action_refresh -> load()
                 R.id.action_copy -> copy()
                 R.id.action_share -> share()
+                R.id.action_report -> ReportShare.share(this)
                 R.id.action_clear -> confirmClear()
             }
             true

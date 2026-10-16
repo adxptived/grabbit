@@ -1,0 +1,14 @@
+# Разрешения готового APK — эталон. CI сверяет с ним каждую сборку и не выпускает релиз,
+# если разрешение пропало или появилось незаметно (так в 5.1 вместе с плеером ушёл
+# ACCESS_NETWORK_STATE, и приложение падало при запуске). Меняете разрешения — правьте и этот файл.
+android.permission.ACCESS_NETWORK_STATE
+android.permission.FOREGROUND_SERVICE
+android.permission.FOREGROUND_SERVICE_DATA_SYNC
+android.permission.INTERNET
+android.permission.POST_NOTIFICATIONS
+android.permission.RECEIVE_BOOT_COMPLETED
+android.permission.REQUEST_INSTALL_PACKAGES
+android.permission.SCHEDULE_EXACT_ALARM
+android.permission.WAKE_LOCK
+android.permission.WRITE_EXTERNAL_STORAGE
+com.ytloader.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

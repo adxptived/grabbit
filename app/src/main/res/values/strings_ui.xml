@@ -80,6 +80,14 @@
     <string name="home_rezultaty">Результаты: «%1$s»</string>
     <string name="home_search_videos">Видео</string>
 
+    <!-- Отчёт об ошибке -->
+    <string name="report_otpravit">Отправить отчёт разработчику</string>
+    <string name="report_opisanie">Файл с версиями, ошибками и логом — если что-то работает не так. Личных данных и cookies в нём нет</string>
+    <string name="report_opisanie_n">Сохранено ошибок: %1$d. Файл с версиями, ошибками и логом, без личных данных</string>
+    <string name="report_ne_udalos">Не удалось отправить отчёт. Откройте «Логи» → «Отправить»</string>
+    <string name="crash_notif_title">Grabbit столкнулся с ошибкой</string>
+    <string name="crash_notif_text">Нажмите, чтобы отправить отчёт разработчику</string>
+
     <!-- Экран ошибки -->
     <string name="crash_zagolovok">Grabbit закрылся с ошибкой</string>
     <string name="crash_opisanie">Отправьте этот текст разработчику — по нему видно, что сломалось. Личных данных и cookies в нём нет.</string>
