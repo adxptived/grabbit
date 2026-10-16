@@ -39,7 +39,7 @@ jobs:
           adb install -r app/build/outputs/apk/release/app-x86_64-release.apk
           adb logcat -c
           adb shell am start -W -n com.ytloader.app/.ui.MainActivity
-          sleep 25
+          sleep 30
           adb shell am start -W -n com.ytloader.app/.ui.MainActivity
           sleep 10
           adb logcat -d -b crash > crash.txt || true
@@ -50,10 +50,12 @@ jobs:
 
       - uses: reactivecircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
-          target: google_apis
+          target: default
           disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: ./check.sh
 
