@@ -21,7 +21,10 @@ object NetworkGate {
 
     fun init(ctx: Context) {
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
-        _state.value = read(cm, cm.activeNetwork)
+        // без разрешения на состояние сети не падаем: считаем, что сеть есть, и не задерживаем загрузки
+        _state.value = runCatching { read(cm, cm.activeNetwork) }
+            .onFailure { AppLog.w("Net", "Состояние сети недоступно: ${it.message}") }
+            .getOrDefault(Net(connected = true, unmetered = true))
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {

@@ -291,4 +291,12 @@ class ParsingTest {
         assertEquals("X", Links.platform("https://x.com/a/status/1"))
         assertEquals("Example", Links.platform("https://www.example.com/v"))
     }
+
+    /** Разрешения, без которых приложение падает при запуске (5.1–5.5.1: пропал ACCESS_NETWORK_STATE). */
+    @Test fun manifestPermissions() {
+        val f = listOf("src/main/AndroidManifest.xml", "app/src/main/AndroidManifest.xml").map { java.io.File(it) }.first { it.exists() }
+        val m = f.readText()
+        listOf("INTERNET", "ACCESS_NETWORK_STATE", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS")
+            .forEach { assertTrue("нет разрешения $it", m.contains("android.permission.$it\"")) }
+    }
 }
