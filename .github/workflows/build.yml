@@ -44,7 +44,7 @@ jobs:
         run: |
           leaked=$(git ls-files '*.jks' '*.keystore' '*.p12' '*.pfx' | grep -v '^app/src/test/' || true)
           if [ -n "$leaked" ]; then
-            echo "::error::В репозитории лежит ключ подписи: $leaked — удалите его из репозитория и истории (SIGNING.md)"
+            echo "::error::В репозитории лежит ключ подписи: $leaked — удалите его из репозитория и истории"
             exit 1
           fi
 
@@ -63,7 +63,7 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Секретов подписи нет (pull request) — собираю только debug"
           else
-            echo "::error::Нет секретов KEYSTORE_BASE64 и KEYSTORE_PASSWORD — release не собирается (см. SIGNING.md)"
+            echo "::error::Нет секретов KEYSTORE_BASE64 и KEYSTORE_PASSWORD — release не собирается (см. README.md)"
             exit 1
           fi
 
@@ -113,12 +113,6 @@ jobs:
       # ---------- Защита от падений у пользователей ----------
       - name: Критичные проверки lint
         run: python3 .github/scripts/check_lint.py app/build/reports/lint-results-release.xml
-
-      # ротация ключа (APK Signature Scheme v3): если в репозитории есть signing/rotation.lineage,
-      # APK переподписывается с историей ключей — Android 9+ ставит его поверх версий со старым ключом
-      - name: Ротация ключа подписи
-        if: steps.sign.outputs.release == 'true' && hashFiles('signing/rotation.lineage') != ''
-        run: .github/scripts/apply_lineage.sh
 
       - name: Разрешения APK совпадают с эталоном
         if: steps.sign.outputs.release == 'true'

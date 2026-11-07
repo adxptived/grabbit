@@ -6,7 +6,7 @@ plugins {
 val ytdlVersion = "0.18.1"
 
 // ---------- Подпись релиза (S1) ----------
-// Ключ — только из окружения: в CI из секретов KEYSTORE_BASE64 / KEYSTORE_PASSWORD (см. SIGNING.md),
+// Ключ — только из окружения: в CI из секретов KEYSTORE_BASE64 / KEYSTORE_PASSWORD (см. README.md),
 // локально — из своих переменных окружения. Значений по умолчанию нет: без ключа release-сборка
 // останавливается с понятной ошибкой, а не подписывается чем попало.
 val releaseStoreFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { file(it) }
@@ -143,7 +143,7 @@ gradle.taskGraph.whenReady {
     if (wantsRelease && !hasReleaseKey) {
         throw GradleException(
             "[NO_RELEASE_KEY] Нет ключа подписи релиза: задайте KEYSTORE_FILE (путь к .jks) и KEYSTORE_PASSWORD " +
-                "(в CI — секреты KEYSTORE_BASE64 и KEYSTORE_PASSWORD). Подробнее — SIGNING.md"
+                "(в CI — секреты KEYSTORE_BASE64 и KEYSTORE_PASSWORD). Подробнее — README.md"
         )
     }
 }
