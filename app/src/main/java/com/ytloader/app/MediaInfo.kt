@@ -48,44 +48,196 @@ data class MediaInfo(
     val audioSize: Long,
     /** Файл с полным JSON от yt-dlp (для быстрого старта загрузки) */
     val infoJson: String? = null,
+    /** 5.15: по ссылке файл (архив, документ, картинка…) — качается без yt-dlp */
+    val file: RemoteFile? = null,
+    /** 5.15: картинки страницы без видео (одна — в [file], несколько — в [entries]) */
+    val images: Boolean = false,
+    /** 5.15: субтитры видео — можно скачать отдельно файлом .srt или текстом */
+    val subtitles: List<SubTrack> = emptyList(),
 )
 
 object InfoFetcher {
     private const val TAG = "Info"
 
     private const val CACHE_TTL = 15 * 60 * 1000L
+    // до трёх записей на видео (ссылка, «yt:ID», адрес страницы) — хватает примерно на 15 последних
     private val cache = object : LinkedHashMap<String, Pair<Long, MediaInfo>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>?) = size > 20
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>?) = size > 45
     }
 
-    /** Информация из кэша (повторное открытие той же ссылки — мгновенно). */
+    /** Информация из кэша (повторное открытие той же ссылки — мгновенно, в том числе другой ссылкой на то же видео). */
     @Synchronized
     fun cached(url: String): MediaInfo? {
-        val (t, info) = cache[url] ?: return null
+        val (t, info) = cache[url] ?: cache[key(url)] ?: return null
         return if (System.currentTimeMillis() - t < CACHE_TTL) info else null
     }
+
+    /**
+     * Ключ ссылки: у одного видео YouTube много видов ссылок (youtu.be, watch, shorts, «?si=…»).
+     * Ссылка с плейлистом — отдельная запись, если плейлисты не отключены в настройках.
+     */
+    internal fun key(url: String, noPlaylist: Boolean): String =
+        youtubeId(url)?.takeIf { noPlaylist || "list=" !in url }?.let { "yt:$it" } ?: url
+
+    private fun key(url: String) = key(url, runCatching { Prefs.noPlaylist }.getOrDefault(false))
+
+    /** Идущие сейчас запросы (5.14): загрузка, начатая до ответа карточки, ждёт его, а не анализирует второй раз. */
+    private val running = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<MediaInfo>>()
 
     fun fetch(url: String, useCache: Boolean = true): MediaInfo {
         if (useCache) cached(url)?.let { AppLog.i(TAG, "Из кэша: $url"); return it }
         AppLog.i(TAG, "Запрос информации: $url")
-        val t = System.currentTimeMillis()
-        val resp = Engine.execute(flatRequest(url, Prefs.noPlaylist))
-        if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
-        val json = JSONObject(resp.out)
-        val info = parse(json, url).let { i ->
-            // сохраняем полный ответ: загрузка возьмёт его и не будет второй раз разбирать страницу
-            if (i.isPlaylist) expandSeasons(i) else i.copy(infoJson = saveInfoJson(url, resp.out))
+        val k = key(url)
+        val mine = kotlinx.coroutines.CompletableDeferred<MediaInfo>()
+        running[k] = mine
+        try {
+            return load(url).also { mine.complete(it) }
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            running.remove(k, mine)
         }
+    }
+
+    /** Ссылку сейчас анализирует карточка (ответа в кэше ещё нет). */
+    fun isRunning(url: String): Boolean = cached(url) == null && (running.containsKey(key(url)) || running.containsKey(url))
+
+    /**
+     * Ответ для загрузки: из кэша или от запроса, который идёт сейчас (не дольше [timeoutMs]).
+     * null — запроса нет, он не успел или не удался: загрузка проанализирует ссылку сама.
+     */
+    suspend fun forDownload(url: String, timeoutMs: Long): MediaInfo? {
+        cached(url)?.let { return it }
+        val d = running[key(url)] ?: running[url] ?: return null
+        return kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+            try {
+                d.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                if (!d.isCompleted) throw e
+                null
+            } catch (e: Throwable) {
+                null
+            }
+        }
+    }
+
+    /**
+     * 5.15: ссылка на файл (архив, документ, картинка, APK…) — карточка по заголовкам ответа
+     * сервера за доли секунды, без yt-dlp. null — это страница или видео: дальше обычный анализ.
+     */
+    fun fileInfo(url: String): MediaInfo? {
+        cached(url)?.let { return it.takeIf { c -> c.file != null } }
+        if (!FileProbe.worthProbing(url)) return null
+        val t = System.currentTimeMillis()
+        val rf = try {
+            // у страниц короткое ожидание: медленный сервер не должен задерживать обычный анализ
+            FileProbe.probe(url, timeoutMs = if (FileProbe.looksLikeFile(url)) 8_000 else 4_000)
+        } catch (e: HttpStatusException) {
+            // файл по ссылке видно, но сервер его не отдаёт — ошибку покажет загрузка; страницу разберёт yt-dlp
+            if (!FileProbe.looksLikeFile(url)) return null
+            AppLog.w(TAG, "Файл по ссылке не отдаётся: ${e.message}")
+            RemoteFile(url, FileProbe.nameFromUrl(url), null, -1, false, FileKind.FILE)
+        } catch (e: Exception) {
+            if (!FileProbe.looksLikeFile(url)) return null
+            throw e
+        }
+        if (rf.kind != FileKind.FILE) return null
+        val host = runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.")
+        val info = MediaInfo(
+            url = url, title = rf.name, uploader = host, thumbnail = rf.url.takeIf { rf.isImage }, duration = 0, views = 0,
+            uploadDate = null, platform = Links.platform(url), isLive = false, isPlaylist = false, entries = emptyList(),
+            formats = emptyList(), audioSize = 0, file = rf, images = rf.isImage,
+        )
+        AppLog.i(TAG, "Файл за ${System.currentTimeMillis() - t} мс: ${rf.name} (${rf.mime ?: "тип неизвестен"}, " +
+            (if (rf.size > 0) Formats.sizeText(rf.size) else "размер неизвестен") + ")")
         synchronized(this) { cache[url] = System.currentTimeMillis() to info }
+        return info
+    }
+
+    private fun load(url: String): MediaInfo {
+        val t = System.currentTimeMillis()
+        val ytId = youtubeId(url)
+        // YouTube: сначала быстрый анализ без JS (около секунды), при неудаче — обычный
+        val fast = if (ytId != null && Engine.fastYoutubeAllowed()) fetchFast(url, ytId) else null
+        val info = fast ?: try {
+            val resp = Engine.execute(flatRequest(url, Prefs.noPlaylist))
+            if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
+            Engine.logWarnings(TAG, resp.err)
+            val json = JSONObject(resp.out)
+            parse(json, url).let { i ->
+                // сохраняем полный ответ: загрузка возьмёт его и не будет второй раз разбирать страницу
+                if (i.isPlaylist) expandSeasons(i) else i.copy(infoJson = saveInfoJson(url, resp.out))
+            }
+        } catch (e: Exception) {
+            // 5.15: видео на странице нет — может, есть фото (пост, статья, Pinterest): предлагаем его
+            if (e is com.yausername.youtubedl_android.YoutubeDL.CanceledException || ytId != null ||
+                !YtErrors.isNoVideo(e.message.orEmpty())
+            ) throw e
+            AppLog.i(TAG, "Видео нет — ищу на странице картинки")
+            runCatching { PageImages.info(url) }.onFailure { AppLog.w(TAG, "Картинки не найдены: ${it.message}") }.getOrNull()
+                ?: throw e
+        }
+        synchronized(this) {
+            val now = System.currentTimeMillis()
+            cache[url] = now to info
+            key(url).takeIf { it != url }?.let { cache[it] = now to info }
+            if (!info.isPlaylist) key(info.url).takeIf { it != url }?.let { cache[it] = now to info }
+        }
         AppLog.i(
             TAG,
-            "Получено за ${System.currentTimeMillis() - t} мс: «${info.title}» [${info.platform}] " +
+            "Получено за ${System.currentTimeMillis() - t} мс" + (if (fast != null) " (быстрый анализ, без JS)" else "") +
+                ": «${info.title}» [${info.platform}] " +
                 if (info.isPlaylist) "плейлист, ${info.entries.size} шт." else "${info.formats.size} видеоформатов"
         )
         return info
     }
 
-    private fun flatRequest(url: String, noPlaylist: Boolean) = YoutubeDLRequest(url).apply {
+    /**
+     * Быстрый анализ YouTube (5.14): yt-dlp без JS-рантайма и cookies — клиент visionos отдаёт
+     * прямые ссылки на все качества за секунду, без скачивания и решения задач плеера (8–30 с
+     * с QuickJS на телефоне). null — не подошёл (вход, «вы не бот», неполный список): обычный путь.
+     */
+    private fun fetchFast(url: String, ytId: String): MediaInfo? {
+        val t = System.currentTimeMillis()
+        val resp = try {
+            Engine.execute(flatRequest(url, Prefs.noPlaylist, fast = true))
+        } catch (e: com.yausername.youtubedl_android.YoutubeDL.CanceledException) {
+            throw e
+        } catch (e: Exception) {
+            val err = e.message.orEmpty()
+            val bot = YtErrors.isBotCheck(err)
+            if (bot) Prefs.ytFastBlockedAt = System.currentTimeMillis()
+            AppLog.i(TAG, "Быстрый анализ не подошёл за ${System.currentTimeMillis() - t} мс: " +
+                YtErrors.lastError(err).take(160) + " → обычный анализ" +
+                if (bot) " (без входа YouTube просит подтвердить, что вы не бот: 2 ч сразу обычный)" else "")
+            return null
+        }
+        val parsed = runCatching { parse(JSONObject(resp.out), url) }.getOrNull()
+        val why = if (parsed == null) "ответ не разобран" else fastProblem(parsed, resp.err, YtQuick.cached(ytId))
+        Engine.logWarnings(TAG, resp.err)
+        if (parsed == null || why != null) {
+            AppLog.i(TAG, "Быстрый анализ за ${System.currentTimeMillis() - t} мс: $why → обычный анализ")
+            return null
+        }
+        return if (parsed.isPlaylist) expandSeasons(parsed) else parsed.copy(infoJson = saveInfoJson(url, resp.out))
+    }
+
+    /** Чем ответ быстрого анализа хуже обычного; null — подходит. [quick] — качества из прямого запроса, если есть. */
+    internal fun fastProblem(info: MediaInfo, stderr: String, quick: MediaInfo?): String? {
+        if (info.isPlaylist) return null
+        if (info.formats.isEmpty()) return "нет видеоформатов"
+        val err = stderr.lowercase()
+        if ("po token" in err || "formats have been skipped" in err || "only images are available" in err) {
+            return "часть форматов пропущена"
+        }
+        val have = info.formats.maxOf { it.height }
+        val known = quick?.formats?.maxOfOrNull { it.height } ?: 0
+        if (known > have) return "не все качества (до ${have}p, а есть ${known}p)"
+        return null
+    }
+
+    private fun flatRequest(url: String, noPlaylist: Boolean, fast: Boolean = false) = YoutubeDLRequest(url).apply {
         addOption("-J")
         addOption("--flat-playlist")
         // огромные каналы/плейлисты: первые записи приходят сразу, а не после обхода тысяч страниц
@@ -94,8 +246,9 @@ object InfoFetcher {
         if (noPlaylist) addOption("--no-playlist")
         addOption("--socket-timeout", "15")
         // меньше лишних запросов к YouTube — быстрее ответ
-        addOption("--extractor-args", Engine.ytExtractorArgs(Prefs.ytClient))
-        Engine.applyCommon(this)
+        addOption("--extractor-args", if (fast) Engine.FAST_YT_ARGS else Engine.ytExtractorArgs(Engine.ytClientOrder().first()))
+        Engine.applyCommon(this, cookies = !fast)
+        if (fast) Engine.disableJs(this)
     }
 
     private const val SEASON_LIMIT = 40
@@ -177,6 +330,7 @@ object InfoFetcher {
     /** Для «Очистить кэш»: забыть сохранённые ответы о видео и результаты поиска. */
     fun clearCaches() {
         synchronized(this) { cache.clear() }
+        YtQuick.clearCache()
         synchronized(searchCache) { searchCache.clear() }
         infoDir?.listFiles()?.forEach { it.delete() }
     }
@@ -346,6 +500,7 @@ object InfoFetcher {
             entries = entries,
             formats = formats,
             audioSize = audioSize,
+            subtitles = if (isPlaylist) emptyList() else runCatching { Subtitles.tracks(j) }.getOrDefault(emptyList()),
         )
     }
 

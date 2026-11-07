@@ -2,162 +2,166 @@
 <!-- Три вкладки настроек, внутри — разделы с заголовками -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceScreen app:key="tab_main" app:title="Загрузка" app:iconSpaceReserved="false">
-        <PreferenceCategory app:title="Качество и формат" app:iconSpaceReserved="false">
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="default_quality" app:title="Качество по умолчанию"
+    <PreferenceScreen app:key="tab_main" app:title="@string/settings_zagruzka" app:iconSpaceReserved="false">
+        <PreferenceCategory app:title="@string/pref_kachestvo_i_format" app:iconSpaceReserved="false">
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="default_quality" app:title="@string/pref_kachestvo_po_umolchaniyu"
             app:entries="@array/quality_names" app:entryValues="@array/quality_values"
             app:defaultValue="1080" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="prefer_h264" app:title="Совместимый кодек (H.264)" app:defaultValue="true"
-            app:summary="Лучше играет на старых телефонах и в любых плеерах" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="container" app:title="Формат видео"
+            app:key="prefer_h264" app:title="@string/pref_sovmestimyy_kodek_h_264" app:defaultValue="true"
+            app:summary="@string/pref_luchshe_igraet_na_staryh" app:iconSpaceReserved="false" />
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="container" app:title="@string/pref_format_video"
             app:entries="@array/container_names" app:entryValues="@array/container_values"
             app:defaultValue="mp4" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="audio_format" app:title="Формат звука"
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="audio_format" app:title="@string/pref_format_zvuka"
             app:entries="@array/audio_names" app:entryValues="@array/audio_values"
             app:defaultValue="m4a" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="Сохранение" app:iconSpaceReserved="false">
+        <PreferenceCategory app:title="@string/adapter_sohranenie" app:iconSpaceReserved="false">
             <Preference
-            app:key="save_location" app:title="Куда сохранять"
+            app:key="save_location" app:title="@string/settings_kuda_sohranyat"
             app:iconSpaceReserved="false" />
-            <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="folder" app:title="Папка в «Загрузках»" app:defaultValue="Grabbit"
+            <EditTextPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="folder" app:title="@string/pref_papka_v_zagruzkah" app:defaultValue="Grabbit"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="name_template" app:title="Имя файла"
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="name_template" app:title="@string/pref_imya_fayla"
             app:entries="@array/name_template_names" app:entryValues="@array/name_template_values"
-            app:defaultValue="%(title).120B [%(id)s].%(ext)s" app:useSimpleSummaryProvider="true"
+            app:defaultValue="%(title).200B.%(ext)s" app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="Что добавить в файл" app:iconSpaceReserved="false">
+        <PreferenceCategory app:title="@string/pref_chto_dobavit_v_fayl" app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
-            app:key="embed_thumbnail" app:title="Встраивать обложку" app:defaultValue="true" app:iconSpaceReserved="false" />
+            app:key="embed_thumbnail" app:title="@string/pref_vstraivat_oblozhku" app:defaultValue="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="embed_metadata" app:title="Встраивать метаданные" app:summary="Название, автор, описание, главы"
+            app:key="embed_metadata" app:title="@string/pref_vstraivat_metadannye" app:summary="@string/pref_nazvanie_avtor_opisanie_glavy"
             app:defaultValue="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="subtitles" app:title="Субтитры" app:summary="Встраивать субтитры в видео (если есть)"
+            app:key="subtitles" app:title="@string/pref_subtitry" app:summary="@string/pref_vstraivat_subtitry_v_video"
             app:defaultValue="false" app:iconSpaceReserved="false" />
-            <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="sub_langs" app:title="Языки субтитров" app:defaultValue="ru,en"
+            <EditTextPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="sub_langs" app:title="@string/pref_yazyki_subtitrov" app:defaultValue="ru,en"
             app:dependency="subtitles" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="sponsorblock" app:title="SponsorBlock" app:summary="Вырезать рекламные вставки авторов (YouTube)"
+            app:key="sponsorblock" app:title="@string/pref_sponsorblock" app:summary="@string/pref_vyrezat_reklamnye_vstavki_avtorov"
             app:defaultValue="false" app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 
-    <PreferenceScreen app:key="tab_app" app:title="Приложение" app:iconSpaceReserved="false">
-        <PreferenceCategory app:title="Аккаунт" app:iconSpaceReserved="false">
+    <PreferenceScreen app:key="tab_app" app:title="@string/settings_tab_app" app:iconSpaceReserved="false">
+        <PreferenceCategory app:title="@string/settings_akkaunt" app:iconSpaceReserved="false">
             <Preference
-            app:key="yt_login" app:title="Войти в YouTube"
-            app:summary="Видео 18+, только для спонсоров и при ошибке «Sign in to confirm» — cookies сохранятся сами"
+            app:key="yt_login" app:title="@string/fix_login"
+            app:summary="@string/pref_video_18_tolko_dlya"
             app:iconSpaceReserved="false" />
             <Preference
-            app:key="cookies_import" app:title="Загрузить cookies.txt"
-            app:summary="Для видео 18+, записей только для подписчиков Twitch и при ошибке «войдите в аккаунт»"
+            app:key="cookies_import" app:title="@string/pref_zagruzit_cookies_txt"
+            app:summary="@string/pref_dlya_video_18_zapisey"
             app:iconSpaceReserved="false" />
-            <Preference app:key="cookies_clear" app:title="Удалить cookies" app:iconSpaceReserved="false" />
+            <Preference app:key="cookies_clear" app:title="@string/pref_udalit_cookies" app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="Очередь и сеть" app:iconSpaceReserved="false">
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="parallel" app:title="Одновременных загрузок"
+        <PreferenceCategory app:title="@string/pref_ochered_i_set" app:iconSpaceReserved="false">
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="parallel" app:title="@string/pref_odnovremennyh_zagruzok"
             app:entries="@array/parallel_names" app:entryValues="@array/parallel_values"
-            app:defaultValue="1" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+            app:defaultValue="2" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="wifi_only" app:title="Только по Wi-Fi" app:defaultValue="false"
-            app:summary="По мобильной сети загрузки ждут Wi-Fi и продолжаются сами"
+            app:key="wifi_only" app:title="@string/pref_tolko_po_wi_fi" app:defaultValue="false"
+            app:summary="@string/pref_po_mobilnoy_seti_zagruzki"
             app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="auto_resume" app:title="Продолжать прерванные" app:defaultValue="true"
-            app:summary="Если приложение закрылось во время загрузки — продолжить при следующем открытии"
+            app:key="auto_resume" app:title="@string/pref_prodolzhat_prervannye" app:defaultValue="true"
+            app:summary="@string/pref_esli_prilozhenie_zakrylos_vo"
             app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="notify_done" app:title="Уведомлять о завершении" app:defaultValue="true" app:iconSpaceReserved="false" />
+            app:key="notify_done" app:title="@string/pref_uvedomlyat_o_zavershenii" app:defaultValue="true" app:iconSpaceReserved="false" />
+            <Preference app:key="background_help" app:title="@string/settings_fon_title" app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="Удобство" app:iconSpaceReserved="false">
+        <PreferenceCategory app:title="@string/pref_udobstvo" app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
-            app:key="clipboard_suggest" app:title="Предлагать ссылку из буфера"
-            app:summary="При открытии приложения" app:defaultValue="true" app:iconSpaceReserved="false" />
+            app:key="clipboard_suggest" app:title="@string/pref_predlagat_ssylku_iz_bufera"
+            app:summary="@string/pref_pri_otkrytii_prilozheniya" app:defaultValue="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="quick_share" app:title="Быстрая загрузка из «Поделиться»"
-            app:summary="Сразу качать в качестве по умолчанию, без выбора" app:defaultValue="false" app:iconSpaceReserved="false" />
+            app:key="quick_share" app:title="@string/pref_bystraya_zagruzka_iz_podelitsya"
+            app:summary="@string/pref_srazu_kachat_v_kachestve" app:defaultValue="false" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="no_playlist" app:title="Ссылка на видео из плейлиста — только это видео"
-            app:defaultValue="true" app:summary="Выключите, чтобы получать весь плейлист" app:iconSpaceReserved="false" />
+            app:key="no_playlist" app:title="@string/pref_ssylka_na_video_iz"
+            app:defaultValue="true" app:summary="@string/pref_vyklyuchite_chtoby_poluchat_ves" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="series_folder" app:title="Сериалы — в отдельную папку"
-            app:summary="Серии сериала или плейлиста сохраняются в папку с его названием, с номерами: «S01E05 - Название»"
+            app:key="series_folder" app:title="@string/pref_serialy_v_otdelnuyu_papku"
+            app:summary="@string/pref_serii_seriala_ili_pleylista"
             app:defaultValue="true" app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="Оформление" app:iconSpaceReserved="false">
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="theme" app:title="Тема"
+        <PreferenceCategory app:title="@string/pref_oformlenie" app:iconSpaceReserved="false">
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="theme" app:title="@string/pref_tema"
             app:entries="@array/theme_names" app:entryValues="@array/theme_values"
             app:defaultValue="system" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="dynamic_colors" app:title="Цвета обоев (Android 12+)"
-            app:summary="Применится после перезапуска" app:defaultValue="false" app:iconSpaceReserved="false" />
+            app:key="dynamic_colors" app:title="@string/pref_tsveta_oboev_android_12"
+            app:summary="@string/pref_primenitsya_posle_perezapuska" app:defaultValue="false" app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="О программе" app:iconSpaceReserved="false">
-            <Preference app:key="about" app:title="Grabbit" app:iconSpaceReserved="false" />
-            <Preference app:key="check_app_now" app:title="Проверить обновления приложения" app:iconSpaceReserved="false" />
+        <PreferenceCategory app:title="@string/settings_o_programme" app:iconSpaceReserved="false">
+            <Preference app:key="about" app:title="@string/app_name" app:iconSpaceReserved="false" />
+            <Preference app:key="check_app_now" app:title="@string/pref_proverit_obnovleniya_prilozheniya" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="check_app_updates" app:title="Сообщать о новых версиях" app:defaultValue="true" app:iconSpaceReserved="false" />
-            <Preference app:key="github_token" app:title="Токен GitHub"
-                app:summary="Нужен, чтобы обновляться из закрытого репозитория"
+            app:key="check_app_updates" app:title="@string/pref_soobschat_o_novyh_versiyah" app:defaultValue="true" app:iconSpaceReserved="false" />
+            <Preference app:key="github_token" app:title="@string/settings_token_github"
+                app:summary="@string/pref_nuzhen_chtoby_obnovlyatsya_iz"
                 app:iconSpaceReserved="false" />
-            <Preference app:key="open_github" app:title="Страница проекта на GitHub" app:summary="Список изменений и все версии" app:iconSpaceReserved="false" />
+            <Preference app:key="open_github" app:title="@string/pref_stranitsa_proekta_na_github" app:summary="@string/pref_spisok_izmeneniy_i_vse" app:iconSpaceReserved="false" />
             <Preference app:key="send_report" app:title="@string/report_otpravit"
                 app:summary="@string/report_opisanie" app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 
-    <PreferenceScreen app:key="tab_pro" app:title="Для опытных" app:iconSpaceReserved="false">
-        <PreferenceCategory app:title="Скорость" app:iconSpaceReserved="false">
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="downloader" app:title="Загрузчик"
+    <PreferenceScreen app:key="tab_pro" app:title="@string/settings_tab_pro" app:iconSpaceReserved="false">
+        <PreferenceCategory app:title="@string/settings_skorost" app:iconSpaceReserved="false">
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="downloader" app:title="@string/pref_zagruzchik"
             app:entries="@array/downloader_names" app:entryValues="@array/downloader_values"
             app:defaultValue="auto" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="connections" app:title="Соединений на файл (aria2c)"
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="connections" app:title="@string/pref_soedineniy_na_fayl_aria2c"
             app:entries="@array/conn_names" app:entryValues="@array/conn_values"
             app:defaultValue="16" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="fragments" app:title="Фрагментов параллельно (Twitch, 1–32)" app:defaultValue="8"
+            <EditTextPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="fragments" app:title="@string/pref_fragmentov_parallelno_twitch_1" app:defaultValue="8"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <ListPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="rate_limit" app:title="Ограничение скорости"
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="rate_limit" app:title="@string/pref_ogranichenie_skorosti"
             app:entries="@array/rate_names" app:entryValues="@array/rate_values"
             app:defaultValue="0" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-            <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="retries" app:title="Повторов при ошибке сети" app:defaultValue="10"
+            <EditTextPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="retries" app:title="@string/pref_povtorov_pri_oshibke_seti" app:defaultValue="10"
             app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="force_ipv4" app:title="Только IPv4" app:defaultValue="false"
-            app:summary="Включите, если загрузка долго «подключается»: у некоторых операторов и VPN медленный IPv6"
+            app:key="force_ipv4" app:title="@string/fix_ipv4" app:defaultValue="false"
+            app:summary="@string/pref_vklyuchite_esli_zagruzka_dolgo"
             app:iconSpaceReserved="false" />
         </PreferenceCategory>
-        <PreferenceCategory app:title="Движок yt-dlp" app:iconSpaceReserved="false">
-            <Preference app:key="update_now" app:title="Обновить сейчас" app:iconSpaceReserved="false" />
-            <SwitchPreferenceCompat
-            app:key="auto_update" app:title="Автообновление раз в сутки" app:defaultValue="true" app:iconSpaceReserved="false" />
-            <EditTextPreference app:negativeButtonText="Отмена" app:positiveButtonText="Готово"
-            app:key="extra_args" app:title="Доп. аргументы yt-dlp" app:summary="Для опытных, например: --geo-bypass"
-            app:defaultValue="" app:iconSpaceReserved="false" />
-        </PreferenceCategory>
-        <PreferenceCategory app:title="Обслуживание" app:iconSpaceReserved="false">
-            <Preference app:key="clear_cache" app:title="Очистить кэш"
-                app:summary="Превью, картинки, данные о видео и недокачанные части ошибок"
+        <PreferenceCategory app:title="@string/pref_dvizhok_yt_dlp" app:iconSpaceReserved="false">
+            <Preference app:key="update_now" app:title="@string/pref_obnovit_seychas" app:iconSpaceReserved="false" />
+            <Preference app:key="check_youtube" app:title="@string/pref_proverit_youtube"
+                app:summary="@string/pref_probnyy_zapros_k_youtube"
                 app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
-            app:key="verbose_logs" app:title="Подробные логи" app:summary="Записывать весь вывод yt-dlp"
+            app:key="auto_update" app:title="@string/pref_avtoobnovlenie_raz_v_sutki" app:defaultValue="true" app:iconSpaceReserved="false" />
+            <EditTextPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+            app:key="extra_args" app:title="@string/pref_dop_argumenty_yt_dlp" app:summary="@string/pref_dlya_opytnyh_naprimer_geo"
+            app:defaultValue="" app:iconSpaceReserved="false" />
+        </PreferenceCategory>
+        <PreferenceCategory app:title="@string/pref_obsluzhivanie" app:iconSpaceReserved="false">
+            <Preference app:key="clear_cache" app:title="@string/fix_clear_cache"
+                app:summary="@string/pref_kartinki_dannye_o_video"
+                app:iconSpaceReserved="false" />
+            <SwitchPreferenceCompat
+            app:key="verbose_logs" app:title="@string/pref_podrobnye_logi" app:summary="@string/pref_zapisyvat_ves_vyvod_yt"
             app:defaultValue="false" app:iconSpaceReserved="false" />
-            <Preference app:key="open_logs" app:title="Открыть логи" app:iconSpaceReserved="false" />
+            <Preference app:key="open_logs" app:title="@string/ui_sheet_task_otkryt_logi" app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 </PreferenceScreen>

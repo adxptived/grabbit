@@ -3,3 +3,8 @@ build/
 local.properties
 *.iml
 .idea/
+
+# ключи подписи — только в секретах CI (см. SIGNING.md)
+*.jks
+*.keystore
+*.p12

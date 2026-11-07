@@ -99,17 +99,17 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun saveAndFinish(manual: Boolean) {
-        val text = CookiesExport.netscape(
-            CookieManager.getInstance(),
-            listOf("https://www.youtube.com" to ".youtube.com", "https://accounts.google.com" to ".google.com"),
-        )
+        val text = CookiesExport.netscape(CookieManager.getInstance(), LOGIN_SITES)
         if (!isLoggedIn()) {
             if (manual) Toast.makeText(this, str(R.string.login_vhod_esche_ne_vypolnen), Toast.LENGTH_SHORT).show()
             return
         }
         saved = true
-        CookieManager.getInstance().flush()
         Prefs.cookiesFile().writeText(text)
+        // сессию из WebView убираем: иначе YouTube «обновит» её при просмотре во встроенном
+        // браузере, и сохранённые cookies устареют («подтвердите, что вы не бот»). Так советует wiki yt-dlp
+        CookiesExport.forget(CookieManager.getInstance(), LOGIN_SITES)
+        CookieManager.getInstance().flush()
         val n = text.lines().count { it.isNotBlank() && !it.startsWith("#") }
         AppLog.i("Login", "Вход в YouTube выполнен, сохранено cookies: $n")
         Toast.makeText(this, str(R.string.login_vhod_vypolnen_cookies_sohraneny), Toast.LENGTH_SHORT).show()
@@ -124,8 +124,29 @@ class LoginActivity : AppCompatActivity() {
     }
 }
 
+private val LOGIN_SITES = listOf("https://www.youtube.com" to ".youtube.com", "https://accounts.google.com" to ".google.com")
+
 /** Cookies из WebView в формате Netscape (cookies.txt), который понимает yt-dlp. */
 object CookiesExport {
+    /**
+     * Удаляет cookies сайтов из WebView: у CookieManager нет удаления по домену, поэтому
+     * каждую cookie перезаписываем просроченной — и для домена, и для самого хоста.
+     */
+    fun forget(cm: CookieManager, sites: List<Pair<String, String>>) {
+        for ((url, domain) in sites) {
+            val raw = cm.getCookie(url) ?: continue
+            for (name in names(raw)) {
+                val dead = "$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure"
+                if (!name.startsWith("__Host-")) cm.setCookie(url, "$dead; Domain=$domain")
+                cm.setCookie(url, dead)
+            }
+        }
+    }
+
+    /** Имена cookies из заголовка «a=1; b=2». */
+    fun names(raw: String): List<String> =
+        raw.split(';').mapNotNull { p -> p.trim().substringBefore('=').trim().takeIf { it.isNotEmpty() && '=' in p } }.distinct()
+
     fun netscape(cm: CookieManager, sites: List<Pair<String, String>>): String {
         val expires = System.currentTimeMillis() / 1000 + 365L * 24 * 3600
         val seen = HashSet<String>()

@@ -4,4 +4,5 @@
     <exclude domain="file" path="cookies.txt" />
     <exclude domain="file" path="logs/" />
     <exclude domain="file" path="github_token" />
+    <exclude domain="file" path="github_token.enc" />
 </full-backup-content>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Состояние превью у ImageView (ui/Thumbs.kt): что показано и что грузится -->
+    <item name="thumb_state" type="id" />
+</resources>

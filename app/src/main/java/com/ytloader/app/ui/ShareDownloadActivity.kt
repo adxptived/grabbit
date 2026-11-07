@@ -49,6 +49,7 @@ class ShareDownloadActivity : AppCompatActivity() {
             Toast.makeText(this, str(R.string.home_eto_video_uzhe_skachivaetsya), Toast.LENGTH_SHORT).show()
         } else {
             DownloadRepo.add(tasks)
+            com.ytloader.app.TitleFiller.fill(tasks)
             urls.forEach { Recents.addLink(it, null) }
             runCatching { DownloadService.start(this) }.onFailure { AppLog.e("Share", "Не удалось запустить загрузку", it) }
             Toast.makeText(this, str(R.string.share_skachivayu, tasks.size, o.label), Toast.LENGTH_SHORT).show()

@@ -12,7 +12,7 @@
         android:layout_height="?attr/actionBarSize"
         app:menu="@menu/logs_menu"
         app:navigationIcon="?attr/homeAsUpIndicator"
-        app:title="Логи" />
+        app:title="@string/ui_logs_logi" />
 
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/filterGroup"
@@ -29,14 +29,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Все" />
+            android:text="@string/ui_logs_vse" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/filterErrors"
             style="@style/App.PillChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Только ошибки" />
+            android:text="@string/ui_logs_tolko_oshibki" />
     </com.google.android.material.chip.ChipGroup>
 
     <com.google.android.material.card.MaterialCardView

@@ -51,7 +51,7 @@
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Убрать"
+        android:contentDescription="@string/sheet_ubrat"
         android:padding="15dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_close"

@@ -40,16 +40,28 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    /** Действие над одной задачей. Сервис может быть остановлен (ожидание сети) — поднимаем как foreground. */
+    private fun taskIntent(ctx: Context, action: String, id: String?, code: Int): PendingIntent {
+        val i = Intent(ctx, DownloadService::class.java).setAction(action).apply { if (id != null) putExtra(DownloadService.EXTRA_ID, id) }
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) PendingIntent.getForegroundService(ctx, code, i, flags)
+        else PendingIntent.getService(ctx, code, i, flags)
+    }
+
     /** Отпечаток содержимого сводного уведомления: если не изменился — уведомление не перестраиваем. */
     fun summaryKey(): String = DownloadRepo.tasks.value
         .filter { it.status == Status.RUNNING || it.status == Status.QUEUED }
-        .joinToString("|") { "${it.id}:${it.status}:${it.stage}:${it.progress.toInt()}:${it.speedBps / 102_400}:${it.eta}:${it.message}" }
+        .joinToString("|") { "${it.id}:${it.status}:${it.stage}:${it.progress.toInt()}:${it.speedBps / 102_400}:${it.eta}:${it.message}:${it.wait}" } +
+        ":" + (NetworkGate.block() == NetworkGate.Block.WIFI_ONLY)
 
     /** Сводное уведомление о всех активных загрузках. */
     fun summary(ctx: Context): android.app.Notification {
         val all = DownloadRepo.tasks.value
         val running = all.filter { it.status == Status.RUNNING }
         val queued = all.count { it.status == Status.QUEUED }
+        // все в очереди ждут сеть/Wi-Fi — пишем причину, а не «Запуск движка…»
+        val waiting = all.filter { it.status == Status.QUEUED && it.wait != Wait.QUEUE && !it.isScheduled }
+        val wifiWaiters = all.filter { DownloadRepo.waitsForWifi(it) }
         val speed = running.sumOf { it.speedBps }
         val avg = if (running.isEmpty()) 0 else running.map { it.progress }.average().toInt()
         val busy = running.isEmpty() || running.all { it.progress <= 0f } ||
@@ -58,19 +70,21 @@ object Notifications {
         val title = when {
             running.size == 1 -> running[0].title
             running.size > 1 -> str(R.string.dl_zagruzhaetsya, running.size)
+            waiting.isNotEmpty() && waiting.size == queued -> waiting[0].message.ifEmpty { str(R.string.notif_podgotovka) }
             queued > 0 -> str(R.string.notif_podgotovka)
             else -> "Grabbit"
         }
         val text = when {
             running.size == 1 -> taskLine(running[0])
             running.size > 1 -> listOfNotNull("$avg%", DownloadService.speedText(speed).ifEmpty { null }).joinToString(" · ")
+            waiting.isNotEmpty() && waiting.size == queued -> str(R.string.notif_zhdut, waiting.joinToString(", ") { it.title.take(30) })
             else -> str(R.string.notif_zapusk_dvizhka)
         }
         val style = NotificationCompat.InboxStyle()
         running.take(5).forEach { style.addLine("${it.title.take(40)} — ${taskLine(it)}") }
         if (queued > 0) style.setSummaryText(str(R.string.notif_v_ocheredi, queued))
 
-        return NotificationCompat.Builder(ctx, CH_PROGRESS)
+        val b = NotificationCompat.Builder(ctx, CH_PROGRESS)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)
@@ -82,15 +96,26 @@ object Notifications {
             .setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppIntent(ctx))
-            .addAction(R.drawable.ic_pause, str(R.string.adapter_pauza), serviceIntent(ctx, DownloadService.ACTION_PAUSE_ALL, 1))
-            .addAction(R.drawable.ic_close, str(R.string.dl_otmenit_vse), serviceIntent(ctx, DownloadService.ACTION_CANCEL_ALL, 2))
-            .build()
+        if (running.size == 1) {
+            // одна загрузка — кнопки действуют именно на неё (а не на всю очередь)
+            val id = running[0].id
+            b.addAction(R.drawable.ic_pause, str(R.string.adapter_pauza), taskIntent(ctx, DownloadService.ACTION_PAUSE, id, 4))
+            b.addAction(R.drawable.ic_close, str(R.string.adapter_otmenit), taskIntent(ctx, DownloadService.ACTION_CANCEL, id, 5))
+        } else {
+            b.addAction(R.drawable.ic_pause, str(R.string.adapter_pauza), serviceIntent(ctx, DownloadService.ACTION_PAUSE_ALL, 1))
+            b.addAction(R.drawable.ic_close, str(R.string.dl_otmenit_vse), serviceIntent(ctx, DownloadService.ACTION_CANCEL_ALL, 2))
+        }
+        // ждут Wi-Fi — можно разрешить мобильную сеть прямо из уведомления (D5)
+        if (wifiWaiters.isNotEmpty())
+            b.addAction(R.drawable.ic_retry, str(R.string.notif_po_mobilnoy),
+                taskIntent(ctx, DownloadService.ACTION_ALLOW_MOBILE, wifiWaiters.singleOrNull()?.id, 6))
+        return b.build()
     }
 
     /** Краткий статус задачи одной строкой. */
-    fun taskLine(t: DownloadTask): String = when (t.stage) {
+    fun taskLine(t: DownloadTask, withPercent: Boolean = true): String = when (t.stage) {
         Stage.VIDEO, Stage.AUDIO -> listOfNotNull(
-            "%.0f%%".format(t.progress),
+            if (!withPercent) null else if (t.isFileJob && t.total <= 0) Formats.bytes(t.downloaded) else "%.0f%%".format(t.progress),
             if (t.parts > 1) (if (t.stage == Stage.VIDEO) str(R.string.sheet_video) else str(R.string.sheet_zvuk)) else null,
             DownloadService.speedText(t.speedBps).ifEmpty { null },
             DownloadService.etaText(t.eta).ifEmpty { null }?.let { "~$it" },

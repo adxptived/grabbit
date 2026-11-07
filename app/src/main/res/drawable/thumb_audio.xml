@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5.15: превью строки без картинки (16:9) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="90dp"
+    android:viewportWidth="160" android:viewportHeight="90">
+    <path android:fillColor="#FF35294A" android:pathData="M0,0h160v90h-160z" />
+    <path android:fillColor="#FF4C3B69" android:pathData="M80,15a30,30 0,1 1,0 60a30,30 0,1 1,0 -60z" />
+    <group android:translateX="62" android:translateY="27" android:scaleX="1.5" android:scaleY="1.5">
+        <path android:fillColor="#FFEEF1F7" android:pathData="M12,3v10.55C11.41,13.21 10.73,13 10,13c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
+    </group>
+</vector>

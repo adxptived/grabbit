@@ -109,11 +109,18 @@ object TaskActions {
             .setMessage(str(R.string.del_udalit_vse_text, com.ytloader.app.Formats.bytes(size)))
             .setPositiveButton(str(R.string.dl_udalit)) { _, _ ->
                 val app = ctx.applicationContext
+                val activity = ctx.findActivity()
                 done.forEach { DownloadRepo.remove(it.id) }
                 com.ytloader.app.App.scope.launch {
-                    val n = done.count { deleteNow(app, it) }
-                    AppLog.i("UI", "Удалено файлов: $n из ${done.size}")
-                    withContext(kotlinx.coroutines.Dispatchers.Main) { toast(app, str(R.string.del_udaleno_n, n)) }
+                    val results = done.map { it to deleteNow(app, it) }
+                    val n = results.count { it.second.ok }
+                    val needConsent = results.filter { it.second.consentUri != null }
+                    AppLog.i("UI", "Удалено файлов: $n из ${done.size}" +
+                        if (needConsent.isNotEmpty()) ", ждут подтверждения: ${needConsent.size}" else "")
+                    withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (n > 0 || needConsent.isEmpty()) toast(app, str(R.string.del_udaleno_n, n))
+                        if (needConsent.isNotEmpty()) askConsent(activity, app, needConsent)
+                    }
                 }
             }
             .setNegativeButton(str(R.string.dl_otmena), null)
@@ -123,33 +130,145 @@ object TaskActions {
     /** Удаляет файл с телефона и запись из списка. */
     fun deleteFile(ctx: Context, t: DownloadTask) {
         val app = ctx.applicationContext
+        val activity = ctx.findActivity()
         DownloadRepo.remove(t.id)
         // удаление файла (обращение к медиатеке) — в фоне, интерфейс не ждёт
         com.ytloader.app.App.scope.launch {
-            val ok = deleteNow(app, t)
-            AppLog.i("UI", "Удалён файл «${t.title}»: ${if (ok) "да" else "не найден"}")
+            val r = deleteNow(app, t)
+            AppLog.i("UI", "Удалён файл «${t.title}»: " + when {
+                r.ok -> "да"
+                r.consentUri != null -> "нужно подтверждение"
+                else -> "не найден"
+            })
             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                toast(app, if (ok) str(R.string.task_fayl_udalen) else str(R.string.task_zapis_ubrana_fayl_ne))
+                when {
+                    r.ok -> toast(app, str(R.string.task_fayl_udalen))
+                    r.consentUri != null -> askConsent(activity, app, listOf(t to r))
+                    else -> toast(app, str(R.string.task_zapis_ubrana_fayl_ne))
+                }
             }
         }
     }
 
-    private fun deleteNow(ctx: Context, t: DownloadTask): Boolean {
+    /**
+     * Итог попытки удаления. [consentUri] — файл «чужой» для Android (создан до переустановки
+     * приложения), удалить его можно только с подтверждением пользователя (B1).
+     * [sender] — готовый запрос подтверждения от Android 10 (RecoverableSecurityException).
+     */
+    private class Deletion(
+        val ok: Boolean,
+        val consentUri: Uri? = null,
+        val sender: android.content.IntentSender? = null,
+    )
+
+    private fun deleteNow(ctx: Context, t: DownloadTask): Deletion {
         var ok = false
         try {
             val uri = t.resultUri?.let(Uri::parse)
             if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == "media") {
-                ok = ctx.contentResolver.delete(uri, null, null) > 0
+                try {
+                    ok = ctx.contentResolver.delete(uri, null, null) > 0
+                } catch (e: SecurityException) {
+                    // B1: на Android 10+ файл, созданный до переустановки, принадлежит «другому» приложению
+                    val sender = if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q)
+                        (e as? android.app.RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
+                    else null
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || sender != null) return Deletion(false, uri, sender)
+                    throw e
+                }
             }
             // файл в папке, выбранной через системный диалог
             if (!ok && uri != null && android.provider.DocumentsContract.isDocumentUri(ctx, uri)) {
                 ok = android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri)
             }
-            if (!ok) t.savedPath?.let { p -> File(p).takeIf { it.isAbsolute }?.let { ok = it.delete() } }
+            if (!ok) t.savedPath?.let { p ->
+                File(p).takeIf { it.isAbsolute }?.let { f ->
+                    ok = f.delete()
+                    // Android 9 и ниже: после File.delete() запись медиатеки остаётся «призраком» в галерее
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) forgetMediaRow(ctx, f)
+                }
+            }
         } catch (e: Exception) {
             AppLog.e("UI", "Не удалось удалить файл", e)
         }
-        return ok
+        return Deletion(ok)
+    }
+
+    /** Убирает запись удалённого файла из медиатеки (Android 9 и ниже). */
+    private fun forgetMediaRow(ctx: Context, f: File) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            ctx.contentResolver.delete(
+                android.provider.MediaStore.Files.getContentUri("external"),
+                android.provider.MediaStore.MediaColumns.DATA + "=?", arrayOf(f.absolutePath),
+            )
+        }.onFailure { AppLog.w("UI", "Запись медиатеки не удалена: ${it.message}") }
+        // на случай, если запись не удалилась: сканер увидит, что файла нет, и уберёт её сам
+        runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.absolutePath), null, null) }
+    }
+
+    /**
+     * B1: системное подтверждение удаления «чужих» файлов. Android 11+ — один запрос на все
+     * файлы (MediaStore.createDeleteRequest), Android 10 — по одному. Отказ — записи возвращаются.
+     */
+    private fun askConsent(activity: androidx.activity.ComponentActivity?, app: Context, items: List<Pair<DownloadTask, Deletion>>) {
+        if (items.isEmpty()) return
+        fun giveUp(list: List<Pair<DownloadTask, Deletion>>, msg: String) {
+            list.forEach { DownloadRepo.restore(it.first) }
+            toast(app, msg)
+        }
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            giveUp(items, str(R.string.del_nuzhno_podtverzhdenie)); return
+        }
+        val batch = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val now = if (batch) items else items.take(1)
+        val rest = if (batch) emptyList() else items.drop(1)
+        val sender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching {
+            android.provider.MediaStore.createDeleteRequest(app.contentResolver, now.mapNotNull { it.second.consentUri }).intentSender
+        }.onFailure { AppLog.e("UI", "Запрос на удаление не создан", it) }.getOrNull()
+        else now.first().second.sender
+        if (sender == null) { giveUp(items, str(R.string.task_zapis_ubrana_fayl_ne)); return }
+
+        val key = "grabbit-delete-" + System.nanoTime()
+        var launcher: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest>? = null
+        launcher = activity.activityResultRegistry.register(
+            key, androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+        ) { res ->
+            launcher?.unregister()
+            if (res.resultCode == android.app.Activity.RESULT_OK) {
+                if (batch) {
+                    AppLog.i("UI", "Удалено с подтверждением: ${now.size}")
+                    toast(app, if (now.size == 1) str(R.string.task_fayl_udalen) else str(R.string.del_udaleno_n, now.size))
+                } else {
+                    // Android 10: разрешение выдано — удаляем ещё раз сами
+                    com.ytloader.app.App.scope.launch {
+                        val ok = deleteNow(app, now.first().first).ok
+                        withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            if (ok) toast(app, str(R.string.task_fayl_udalen)) else giveUp(now, str(R.string.task_zapis_ubrana_fayl_ne))
+                            askConsent(activity, app, rest)
+                        }
+                    }
+                    return@register
+                }
+            } else giveUp(now, str(R.string.del_ne_podtverzhdeno))
+            askConsent(activity, app, rest)
+        }
+        runCatching { launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build()) }
+            .onFailure {
+                launcher.unregister()
+                AppLog.e("UI", "Не удалось запросить подтверждение удаления", it)
+                giveUp(items, str(R.string.del_nuzhno_podtverzhdenie))
+            }
+    }
+
+    /** Activity под контекстом (контекст диалога — обёртка над ней). */
+    private fun Context.findActivity(): androidx.activity.ComponentActivity? {
+        var c: Context? = this
+        while (c is android.content.ContextWrapper) {
+            if (c is androidx.activity.ComponentActivity) return c
+            c = c.baseContext
+        }
+        return null
     }
 
     private fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()

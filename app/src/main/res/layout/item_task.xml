@@ -31,7 +31,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="@drawable/thumb_placeholder"
-                    android:contentDescription="Превью"
+                    android:contentDescription="@string/ui_main_prevyu"
                     android:scaleType="centerCrop"
             app:shapeAppearanceOverlay="@style/Shape.App.12" />
 
@@ -92,6 +92,7 @@
             android:layout_marginTop="10dp" />
 
         <LinearLayout
+            android:id="@+id/statusRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"

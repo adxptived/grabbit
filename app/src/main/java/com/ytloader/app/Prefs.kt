@@ -15,6 +15,8 @@ object Prefs {
         sp = PreferenceManager.getDefaultSharedPreferences(ctx)
         // переименование YT Loader → Grabbit: стандартная папка тоже меняется
         if (sp.getString("folder", null) == "YTLoader") sp.edit().putString("folder", "Grabbit").apply()
+        // вариант «Название» стал длиннее (150 → 200 байт)
+        if (sp.getString("name_template", null) == "%(title).150B.%(ext)s") sp.edit().putString("name_template", DEFAULT_NAME).apply()
         filesDir = ctx.filesDir
     }
 
@@ -26,8 +28,11 @@ object Prefs {
     val preferH264 get() = bool("prefer_h264", true)
     val container get() = str("container", "mp4")
     val audioFormat get() = str("audio_format", "m4a")
-    val nameTemplate get() = str("name_template", "%(title).120B [%(id)s].%(ext)s")
-        .takeIf { it.contains("%(ext)s") } ?: "%(title).120B [%(id)s].%(ext)s"
+    // 5.9: по умолчанию без [id] — MediaStore сам добавит «(1)» при совпадении, а кириллица
+    // (2 байта на букву) больше не обрезается до ~60 символов
+    val nameTemplate get() = str("name_template", DEFAULT_NAME)
+        .takeIf { it.contains("%(ext)s") } ?: DEFAULT_NAME
+    const val DEFAULT_NAME = "%(title).200B.%(ext)s"
 
     /** Папка, выбранная через системный диалог (SD-карта, любая папка); пусто — «Загрузки» */
     var treeUri: String
@@ -41,12 +46,17 @@ object Prefs {
     /** Серии сериала/плейлиста — в отдельную папку, с номерами в имени */
     val seriesFolder get() = bool("series_folder", true)
     val retries get() = str("retries", "10")
-    val downloader get() = str("downloader", "auto")
+    var downloader: String
+        get() = str("downloader", "auto")
+        set(v) = sp.edit().putString("downloader", v).apply()
     val connections get() = str("connections", "16").toIntOrNull()?.coerceIn(1, 16) ?: 16
     val wifiOnly get() = bool("wifi_only", false)
     val autoResume get() = bool("auto_resume", true)
-    val forceIpv4 get() = bool("force_ipv4", false)
-    val parallel get() = str("parallel", "1").toIntOrNull()?.coerceIn(1, 3) ?: 1
+    var forceIpv4: Boolean
+        get() = bool("force_ipv4", false)
+        set(v) = sp.edit().putBoolean("force_ipv4", v).apply()
+    // 5.9: по умолчанию две загрузки сразу — у плейлистов коротких роликов узкое место в анализе страниц
+    val parallel get() = str("parallel", "2").toIntOrNull()?.coerceIn(1, 3) ?: 2
 
     // Файл
     val embedThumbnail get() = bool("embed_thumbnail", true)
@@ -119,9 +129,22 @@ object Prefs {
         get() = sp.getLong("last_update", 0L)
         set(v) = sp.edit().putLong("last_update", v).apply()
 
+    /** Когда быстрый анализ YouTube (без JS и cookies) упёрся в проверку «вы не бот» (5.14). */
+    var ytFastBlockedAt: Long
+        get() = if (::sp.isInitialized) sp.getLong("yt_fast_blocked_at", 0L) else 0L
+        set(v) = sp.edit().putLong("yt_fast_blocked_at", v).apply()
+
     var ytdlpVersion: String
         get() = sp.getString("ytdlp_version", "") ?: ""
         set(v) = sp.edit().putString("ytdlp_version", v).apply()
+
+    /** Версия yt-dlp или пусто, если настройки ещё не загружены (тесты, ранний запуск). */
+    fun ytdlpVersionOrEmpty(): String = if (::sp.isInitialized) ytdlpVersion else ""
+
+    /** Разрешение на уведомления уже спрашивали (U2: один раз, при первой загрузке, с пояснением). */
+    var notifAsked: Boolean
+        get() = sp.getBoolean("notif_asked", false)
+        set(v) = sp.edit().putBoolean("notif_asked", v).apply()
 
     fun cookiesFile(): File = File(filesDir, "cookies.txt")
 }

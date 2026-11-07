@@ -64,7 +64,8 @@ object AppLog {
                 java.io.BufferedWriter(java.io.OutputStreamWriter(java.io.FileOutputStream(f, true), Charsets.UTF_8), 8192)
             }.also { writer = it }
             w.write(line)
-            written += line.length
+            // лимит — в байтах: кириллица в UTF-8 занимает 2 байта на символ
+            written += utf8Size(line)
             if (written > MAX_SIZE) rotate(f)
             // очередь опустела — сбрасываем на диск; при потоке строк пишем пакетами
             else if (queue.isEmpty()) w.flush()
@@ -72,6 +73,23 @@ object AppLog {
             runCatching { writer?.close() }
             writer = null
         }
+    }
+
+    /** Размер строки в UTF-8 без создания массива байтов. */
+    internal fun utf8Size(s: String): Long {
+        var n = 0L
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            n += when {
+                c.code < 0x80 -> 1
+                c.code < 0x800 -> 2
+                Character.isHighSurrogate(c) && i + 1 < s.length && Character.isLowSurrogate(s[i + 1]) -> { i++; 4 }
+                else -> 3
+            }
+            i++
+        }
+        return n
     }
 
     private fun rotate(f: File) {

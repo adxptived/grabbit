@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/nav_home" android:icon="@drawable/ic_home" android:title="Скачать" />
-    <item android:id="@+id/nav_downloads" android:icon="@drawable/ic_download" android:title="Загрузки" />
+    <item android:id="@+id/nav_home" android:icon="@drawable/ic_home" android:title="@string/browser_skachat" />
+    <item android:id="@+id/nav_downloads" android:icon="@drawable/ic_download" android:title="@string/dl_zagruzki" />
 </menu>

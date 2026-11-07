@@ -34,6 +34,13 @@
 
     <color name="nav_idle">#EDEAF5</color>
 
+    <!-- плитки, чипы и дорожка переключателя внутри белой карточки -->
+    <color name="pill_off_card">#EFEBF8</color>
+    <color name="seg_track">#EEEAF8</color>
+    <!-- затухание списка под нижним меню: к цвету низа фона -->
+    <color name="nav_fade_mid">#B3F3F2F7</color>
+    <color name="nav_fade_end">#00F3F2F7</color>
+
     <color name="nav_pill">#1F6D4AFF</color>
     <color name="nav_idle_text">#3A3648</color>
     <color name="nav_bar">#EBFFFFFF</color>

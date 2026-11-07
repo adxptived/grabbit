@@ -5,6 +5,14 @@ plugins {
 
 val ytdlVersion = "0.18.1"
 
+// ---------- Подпись релиза (S1) ----------
+// Ключ — только из окружения: в CI из секретов KEYSTORE_BASE64 / KEYSTORE_PASSWORD (см. SIGNING.md),
+// локально — из своих переменных окружения. Значений по умолчанию нет: без ключа release-сборка
+// останавливается с понятной ошибкой, а не подписывается чем попало.
+val releaseStoreFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { file(it) }
+val releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+val hasReleaseKey = releaseStoreFile?.isFile == true && releaseStorePassword != null
+
 android {
     namespace = "com.ytloader.app"
     compileSdk = 35
@@ -13,19 +21,22 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 51
-        versionName = "5.7"
+        versionCode = 60
+        versionName = "5.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Постоянный ключ подписи — чтобы новые версии ставились поверх старых
+    // Постоянный ключ подписи — чтобы новые версии ставились поверх старых.
+    // Секрет не задан → конфигурации нет → release не собирается (проверка ниже, в taskGraph).
     signingConfigs {
-        create("release") {
-            // в CI ключ берётся из секрета KEYSTORE_BASE64 (см. build.yml), локально — из keystore/
-            storeFile = System.getenv("KEYSTORE_FILE")?.ifEmpty { null }?.let { file(it) } ?: rootProject.file("keystore/ytloader.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD")?.ifEmpty { null } ?: "ytloader-sign"
-            keyAlias = "ytloader"
-            keyPassword = System.getenv("KEYSTORE_PASSWORD")?.ifEmpty { null } ?: "ytloader-sign"
+        if (hasReleaseKey) create("release") {
+            storeFile = releaseStoreFile
+            storePassword = releaseStorePassword
+            keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "ytloader"
+            keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotEmpty() } ?: releaseStorePassword
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
@@ -41,14 +52,17 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            // отладочная сборка ставится рядом с релизной и подписывается своим debug-ключом
+            // Android SDK (~/.android/debug.keystore), а не релизным
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
         release {
             // R8: меньше APK и быстрее запуск. Правила для движка — в proguard-rules.pro
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else null
         }
     }
 
@@ -66,6 +80,8 @@ android {
         unitTests.isReturnDefaultValues = true
         // Robolectric: запуск экранов приложения в JVM (проверка старта без телефона)
         unitTests.isIncludeAndroidResources = true
+        // снимки экранов (Robolectric, настоящая отрисовка) — 20+ экранов в одном процессе: 512 МБ мало
+        unitTests.all { it.maxHeapSize = "1536m" }
     }
 
     lint {
@@ -105,6 +121,8 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
 
+    // утечки активити и фрагментов в отладочной сборке (в release не попадает)
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
@@ -114,4 +132,18 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     // настоящий org.json вместо заглушки из android.jar
     testImplementation("org.json:json:20240303")
+}
+
+// Release без ключа подписи не собирается: иначе получился бы неподписанный APK или APK,
+// подписанный случайным ключом, который нельзя поставить поверх установленной версии.
+// Тесты, lint и debug-сборки ключа не требуют. CI отдельно проверяет, что эта защита работает.
+gradle.taskGraph.whenReady {
+    val releasePackaging = setOf("packageRelease", "packageReleaseBundle", "signReleaseBundle", "packageReleaseUniversalApk")
+    val wantsRelease = allTasks.any { it.project == project && it.name in releasePackaging }
+    if (wantsRelease && !hasReleaseKey) {
+        throw GradleException(
+            "[NO_RELEASE_KEY] Нет ключа подписи релиза: задайте KEYSTORE_FILE (путь к .jks) и KEYSTORE_PASSWORD " +
+                "(в CI — секреты KEYSTORE_BASE64 и KEYSTORE_PASSWORD). Подробнее — SIGNING.md"
+        )
+    }
 }

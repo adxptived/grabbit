@@ -35,6 +35,11 @@
 
     <color name="nav_idle">#2C2A35</color>
 
+    <color name="pill_off_card">#29FFFFFF</color>
+    <color name="seg_track">#1CFFFFFF</color>
+    <color name="nav_fade_mid">#B30E0E11</color>
+    <color name="nav_fade_end">#000E0E11</color>
+
     <color name="nav_pill">#26FFFFFF</color>
     <color name="nav_idle_text">#E6E3F0</color>
     <color name="nav_bar">#E8121117</color>

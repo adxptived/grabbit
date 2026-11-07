@@ -25,7 +25,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="@drawable/thumb_placeholder"
-            android:contentDescription="Превью"
+            android:contentDescription="@string/ui_main_prevyu"
             android:scaleType="centerCrop"
             app:shapeAppearanceOverlay="@style/Shape.App.12" />
 

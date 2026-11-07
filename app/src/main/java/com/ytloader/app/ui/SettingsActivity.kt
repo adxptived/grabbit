@@ -155,6 +155,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
             listView.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.list_rise)
         }
         listView.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+        // без полоски прокрутки справа в карточке настроек
+        listView.isVerticalScrollBarEnabled = false
     }
 
     private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -239,6 +241,27 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
+        // «Проверить YouTube»: один пробный запрос и понятный итог вместо гадания по логам
+        findPreference<Preference>("check_youtube")?.setOnPreferenceClickListener { p ->
+            p.isEnabled = false
+            val old = p.summary
+            p.summary = str(R.string.settings_check_yt_running)
+            lifecycleScope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { Engine.awaitReady(); Engine.checkYoutube() }
+                }
+                p.isEnabled = true
+                p.summary = old
+                if (!isAdded) return@launch
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(str(R.string.settings_check_yt_title))
+                    .setMessage(r.getOrElse { str(R.string.settings_oshibka, it.message?.take(200)) })
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            true
+        }
+
         findPreference<Preference>("clear_cache")?.setOnPreferenceClickListener { p ->
             p.isEnabled = false
             p.summary = str(R.string.settings_ochischayu)
@@ -312,6 +335,14 @@ class SettingsFragment : PreferenceFragmentCompat() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${com.ytloader.app.AppUpdater.REPO}/releases")))
             true
         }
+        // «Работа в фоне»: экономия батареи у части производителей останавливает загрузки с выключенным экраном
+        findPreference<Preference>("background_help")?.setOnPreferenceClickListener {
+            val i = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            val ok = runCatching { startActivity(i) }.isSuccess ||
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }.isSuccess
+            if (ok) toast(str(R.string.settings_fon_toast))
+            true
+        }
         refreshVersion()
         refreshCookies()
         refreshCacheSize()
@@ -350,12 +381,29 @@ class SettingsFragment : PreferenceFragmentCompat() {
             else str(R.string.settings_versiya_esche_ne_opredelena)
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshBackground()
+    }
+
+    private fun refreshBackground() {
+        val ctx = context ?: return
+        val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+        val free = pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+        findPreference<Preference>("background_help")?.summary =
+            if (free) str(R.string.settings_fon_ok) else str(R.string.settings_fon_limited)
+    }
+
     private fun refreshCookies() {
         val f = Prefs.cookiesFile()
         val has = f.exists() && f.length() > 0
         findPreference<Preference>("cookies_clear")?.apply {
             isEnabled = has
-            summary = if (has) str(R.string.settings_zagruzheny_kb, f.length() / 1024) else str(R.string.settings_ne_zagruzheny)
+            // когда выполнен вход — чтобы было видно, не устарели ли cookies (проверка — «Проверить YouTube»)
+            summary = if (has) str(R.string.settings_cookies_since,
+                android.text.format.DateUtils.getRelativeTimeSpanString(f.lastModified(), System.currentTimeMillis(),
+                    android.text.format.DateUtils.DAY_IN_MILLIS), f.length() / 1024)
+            else str(R.string.settings_ne_zagruzheny)
         }
     }
 

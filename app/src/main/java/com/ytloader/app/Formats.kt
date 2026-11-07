@@ -7,44 +7,83 @@ data class QualityOption(
     val selector: String,    // формат yt-dlp
     val audioOnly: Boolean,
     val height: Int,         // 0 — «лучшее»/звук
+    /** Ожидаемый размер в байтах (0 — неизвестен): по нему проверяется свободное место (D12) */
+    val size: Long = 0,
+    /** Кодек видео, который скачается: «H.264», «VP9», «AV1» (D13) */
+    val codec: String? = null,
 )
 
 object Formats {
 
     /** Варианты для конкретного видео — по реально доступным форматам. */
-    fun forVideo(info: MediaInfo): List<QualityOption> {
-        val container = Prefs.container.uppercase()
+    fun forVideo(
+        info: MediaInfo,
+        container: String = Prefs.container,
+        preferH264: Boolean = Prefs.preferH264,
+        av1: Boolean = Device.av1Hardware,
+    ): List<QualityOption> {
         val byHeight = info.formats.groupBy { it.height }.toSortedMap(compareByDescending { it })
         val list = mutableListOf<QualityOption>()
         for ((h, fmts) in byHeight) {
             val fps = fmts.maxOf { it.fps }
             val videoOnly = fmts.filter { it.acodec == "none" }
-            val size = if (videoOnly.isNotEmpty()) {
-                val preferred = if (Prefs.preferH264) videoOnly.filter { it.vcodec.startsWith("avc") } else emptyList()
-                (preferred.ifEmpty { videoOnly }).maxOf { it.size } + info.audioSize
-            } else fmts.maxOf { it.size }
+            // формат, который выберет селектор, — его кодек и размер показываем в чипе
+            val picked = pickVideo(videoOnly.ifEmpty { fmts }, h, preferH264, av1)
+            val size = if (videoOnly.isNotEmpty()) (picked?.size ?: videoOnly.maxOf { it.size }) + info.audioSize
+                else fmts.maxOf { it.size }
+            val codec = picked?.let { Engine.codecName(it.vcodec) }?.takeIf { it != "—" }
             list += QualityOption(
-                label = "${h}p" + (if (fps > 30) "$fps" else "") ,
-                sub = listOfNotNull(container, badge(h), sizeText(size)).joinToString(" · "),
-                selector = videoSelector(h),
+                label = "${h}p" + (if (fps > 30) "$fps" else ""),
+                sub = listOfNotNull(container.uppercase(), codec, badge(h), sizeText(size)).joinToString(" · "),
+                selector = videoSelector(h, container, preferH264, av1),
                 audioOnly = false,
                 height = h,
+                size = size,
+                codec = codec,
             )
         }
         if (list.isEmpty()) {
-            list += QualityOption("Лучшее", container, "bv*+ba/b", false, 0)
+            list += QualityOption("Лучшее", container.uppercase(), "bv*+ba/b", false, 0)
         }
-        list += audioOption(sizeText(info.audioSize))
+        list += audioOption(sizeText(info.audioSize)).copy(size = info.audioSize)
         return list
+    }
+
+    /**
+     * Какой видеопоток высоты h возьмёт [videoSelector]: H.264 (если предпочитается), иначе как
+     * yt-dlp по умолчанию — AV1 > VP9 > H.264, но AV1 только с аппаратным декодером.
+     */
+    internal fun pickVideo(fmts: List<VideoFormat>, h: Int, preferH264: Boolean, av1: Boolean): VideoFormat? {
+        val atH = fmts.filter { it.height == h }
+        if (preferH264) atH.filter { it.vcodec.startsWith("avc") }.maxByOrNull { it.size }?.let { return it }
+        fun rank(v: String) = when {
+            v.startsWith("av01") -> 3
+            v.startsWith("vp09") || v.startsWith("vp9") -> 2
+            v.startsWith("avc") -> 1
+            else -> 0
+        }
+        val allowed = atH.filter { av1 || !it.vcodec.startsWith("av01") }.ifEmpty { atH }
+        return allowed.maxWithOrNull(compareBy<VideoFormat>({ rank(it.vcodec) }, { it.size }))
     }
 
     /** Варианты для плейлиста/сериала — форматы заранее неизвестны. */
     fun presets(): List<QualityOption> {
         val c = Prefs.container.uppercase()
         val heights = listOf(2160, 1440, 1080, 720, 480, 360)
-        return listOf(QualityOption("Лучшее", c, "bv*+ba/b", false, 0)) +
+        return listOf(QualityOption("Лучшее", c, bestSelector(), false, 0)) +
             heights.map { QualityOption("${it}p", listOfNotNull(c, badge(it)).joinToString(" · "), videoSelector(it), false, it) } +
             audioOption(null)
+    }
+
+    /** «Лучшее» без ограничения высоты — с теми же правилами совместимости, что и [videoSelector]. */
+    fun bestSelector(container: String = Prefs.container, av1: Boolean = Device.av1Hardware): String {
+        val noAv1 = if (av1) "" else "[vcodec!^=av01]"
+        val parts = mutableListOf<String>()
+        if (container == "mp4") parts += "bv*$noAv1+ba[ext=m4a]"
+        parts += "bv*$noAv1+ba"
+        parts += "bv*+ba"
+        parts += "b"
+        return parts.distinct().joinToString("/")
     }
 
     private fun audioOption(size: String?): QualityOption {
@@ -61,14 +100,25 @@ object Formats {
      * Видео высотой h. Сначала пытаемся взять H.264 ровно этой высоты (лучше
      * воспроизводится на телефонах), иначе лучший поток не выше h.
      * Для Twitch (там видео и звук вместе) срабатывает вариант b[height<=h].
+     *
+     * D13: в MP4 — звук AAC (m4a): Opus в MP4 не воспроизводят часть плееров, телевизоров и iOS.
+     * AV1 без аппаратного декодера тормозит и разряжает батарею — берётся, только если другого нет.
      */
-    fun videoSelector(h: Int): String {
+    fun videoSelector(
+        h: Int,
+        container: String = Prefs.container,
+        preferH264: Boolean = Prefs.preferH264,
+        av1: Boolean = Device.av1Hardware,
+    ): String {
+        val noAv1 = if (av1) "" else "[vcodec!^=av01]"
         val parts = mutableListOf<String>()
-        if (Prefs.preferH264) parts += "bv[height=$h][vcodec^=avc]+ba[ext=m4a]"
-        parts += "bv[height<=$h]+ba"
+        if (preferH264) parts += "bv[height=$h][vcodec^=avc]+ba[ext=m4a]"
+        if (container == "mp4") parts += "bv[height<=$h]$noAv1+ba[ext=m4a]"
+        parts += "bv[height<=$h]$noAv1+ba"
+        if (!av1) parts += "bv[height<=$h]+ba"
         parts += "b[height<=$h]"
         parts += "bv*+ba/b"
-        return parts.joinToString("/")
+        return parts.distinct().joinToString("/")
     }
 
     /** Индекс варианта по умолчанию из настроек. */

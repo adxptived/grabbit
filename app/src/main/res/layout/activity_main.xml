@@ -27,7 +27,7 @@
             <com.google.android.material.imageview.ShapeableImageView
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:contentDescription="Grabbit"
+                android:contentDescription="@string/app_name"
                 android:src="@drawable/ic_launcher"
                 app:shapeAppearanceOverlay="@style/Shape.App.12" />
 
@@ -41,7 +41,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Grabbit"
+                    android:text="@string/app_name"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -83,7 +83,7 @@
                 android:layout_marginEnd="10dp"
                 android:background="@drawable/bg_icon_square"
                 android:clickable="true"
-                android:contentDescription="Логи"
+                android:contentDescription="@string/ui_logs_logi"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless">
 
@@ -102,7 +102,7 @@
                 android:layout_height="40dp"
                 android:background="@drawable/bg_icon_square"
                 android:clickable="true"
-                android:contentDescription="Настройки"
+                android:contentDescription="@string/ui_main_nastroyki"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless">
 
@@ -128,6 +128,7 @@
             android:id="@+id/homeContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:animateLayoutChanges="true"
             android:paddingStart="16dp"
@@ -154,7 +155,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Что скачаем?"
+                    android:text="@string/ui_main_chto_skachaem"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="30sp"
                     android:textStyle="bold" />
@@ -164,7 +165,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="Ссылка с любого сайта или поиск по YouTube"
+                    android:text="@string/ui_main_ssylka_s_lyubogo_sayta"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
@@ -201,7 +202,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:text="Обновить" />
+                        android:text="@string/browser_obnovit" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -235,7 +236,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Найдена ссылка"
+                            android:text="@string/ui_main_naydena_ssylka"
                             android:textAppearance="?attr/textAppearanceTitleSmall"
                             android:textColor="?attr/colorOnSecondaryContainer" />
 
@@ -254,14 +255,14 @@
                         style="@style/App.Button.Pill"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Открыть" />
+                        android:text="@string/adapter_otkryt" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/clipCardClose"
                         style="@style/Widget.Material3.Button.IconButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:contentDescription="Скрыть"
+                        android:contentDescription="@string/ui_main_skryt"
                         app:icon="@drawable/ic_close" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -273,7 +274,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Ссылка или поиск по YouTube"
+                android:hint="@string/ui_main_ssylka_ili_poisk_po"
                 app:endIconContentDescription="Вставить"
                 app:endIconDrawable="@drawable/ic_paste"
                 app:endIconMode="custom">
@@ -321,11 +322,13 @@
                             app:tint="@color/seg_fg" />
 
                         <TextView
+                            android:id="@+id/modeVideoLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:duplicateParentState="true"
-                            android:text="Видео"
+                            android:maxLines="1"
+                            android:text="@string/home_video"
                             android:textColor="@color/seg_fg"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -351,11 +354,13 @@
                             app:tint="@color/seg_fg" />
 
                         <TextView
+                            android:id="@+id/modeAudioLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:duplicateParentState="true"
-                            android:text="Только звук"
+                            android:maxLines="1"
+                            android:text="@string/ui_main_tolko_zvuk"
                             android:textColor="@color/seg_fg"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -368,7 +373,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:layout_marginTop="8dp"
-                android:text="Найти"
+                android:text="@string/ui_main_nayti"
                 android:textSize="16sp"
                 app:icon="@drawable/ic_search"
                 app:iconGravity="textStart" />
@@ -392,7 +397,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Недавние"
+                        android:text="@string/browser_nedavnie"
                         android:textAppearance="?attr/textAppearanceTitleSmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -404,7 +409,7 @@
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minHeight="36dp"
-                        android:text="Очистить"
+                        android:text="@string/home_ochistit"
                         android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
 
@@ -464,7 +469,7 @@
                         android:id="@+id/errorTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Не получилось"
+                        android:text="@string/ui_main_ne_poluchilos"
                         android:textAppearance="?attr/textAppearanceTitleSmall"
                         android:textColor="?attr/colorOnErrorContainer"
                         android:textStyle="bold" />
@@ -489,7 +494,7 @@
                             style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Повторить"
+                            android:text="@string/adapter_povtorit"
                             app:icon="@drawable/ic_retry" />
 
                         <com.google.android.material.button.MaterialButton
@@ -506,7 +511,7 @@
                             style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Обновить движок"
+                            android:text="@string/fix_update_engine"
                             app:icon="@drawable/ic_download" />
 
                         <com.google.android.material.button.MaterialButton
@@ -514,7 +519,7 @@
                             style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Логи"
+                            android:text="@string/ui_logs_logi"
                             app:icon="@drawable/ic_logs" />
                     </com.google.android.material.chip.ChipGroup>
                 </LinearLayout>
@@ -548,7 +553,7 @@
                         <ImageView
                             android:layout_width="56dp"
                             android:layout_height="56dp"
-                            android:contentDescription="Grabbit"
+                            android:contentDescription="@string/app_name"
                             android:src="@drawable/ic_launcher" />
 
                         <LinearLayout
@@ -561,14 +566,14 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Что скачаем?"
+                                android:text="@string/ui_main_chto_skachaem"
                                 android:textAppearance="?attr/textAppearanceHeadlineMedium"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Видео, стримы, музыка — с любых сайтов"
+                                android:text="@string/ui_main_video_strimy_muzyka_s"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?android:attr/textColorSecondary" />
                         </LinearLayout>
@@ -609,6 +614,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:theme="@style/ThemeOverlay.App.OnCard"
                 android:visibility="gone"
                 app:cardCornerRadius="28dp">
 
@@ -626,7 +632,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:background="@drawable/thumb_placeholder"
-                            android:contentDescription="Превью"
+                            android:contentDescription="@string/ui_main_prevyu"
                             android:scaleType="centerCrop" />
 
                         <View
@@ -690,8 +696,9 @@
                         android:orientation="vertical"
                         android:padding="16dp">
 
-                        <!-- Действия: три одинаковые стеклянные кнопки -->
+                        <!-- Действия: одинаковые стеклянные кнопки -->
                         <LinearLayout
+                            android:id="@+id/actionsRow"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="horizontal">
@@ -702,7 +709,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Обложка"
+                                android:text="@string/ui_main_oblozhka"
                                 app:icon="@drawable/ic_image" />
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/clipChip"
@@ -711,17 +718,28 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:layout_marginStart="8dp"
-                                android:layout_marginEnd="8dp"
                                 android:checkable="true"
-                                android:text="Фрагмент"
+                                android:text="@string/step_fragment"
                                 app:icon="@drawable/ic_cut" />
+                            <!-- 5.15: субтитры отдельно — .srt или текстом -->
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/subsChip"
+                                style="@style/App.ActionTile"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:layout_marginStart="8dp"
+                                android:text="@string/subs_tile"
+                                android:visibility="gone"
+                                app:icon="@drawable/ic_subtitles" />
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/openChip"
                                 style="@style/App.ActionTile"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Браузер"
+                                android:layout_marginStart="8dp"
+                                android:text="@string/browser_nazvanie"
                                 app:icon="@drawable/ic_open" />
                         </LinearLayout>
 
@@ -740,7 +758,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginEnd="8dp"
                                 android:layout_weight="1"
-                                android:hint="С (мм:сс)">
+                                android:hint="@string/ui_main_s_mm_ss">
 
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/clipStart"
@@ -757,7 +775,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="По (мм:сс)">
+                                android:hint="@string/ui_main_po_mm_ss">
 
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/clipEnd"
@@ -768,12 +786,21 @@
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
 
+                        <!-- Быстрая обрезка по ключевым кадрам или точная с перекодированием -->
+                        <com.google.android.material.checkbox.MaterialCheckBox
+                            android:id="@+id/clipPrecise"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_clip_precise"
+                            android:visibility="gone" />
+
                         <TextView
+                            android:id="@+id/qualityTitle"
                             style="@style/SectionTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="18dp"
-                            android:text="Качество"
+                            android:text="@string/ui_main_kachestvo"
                             android:textSize="18sp" />
 
                         <!-- Быстрый выбор: капсула с тремя вариантами -->
@@ -788,6 +815,7 @@
 
                             <TextView
                                 android:id="@+id/quickBest"
+                                android:maxLines="1"
                                 android:layout_width="0dp"
                                 android:layout_height="40dp"
                                 android:layout_weight="1"
@@ -795,12 +823,13 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
-                                android:text="Лучшее"
+                                android:text="@string/ui_main_luchshee"
                                 android:textColor="@color/seg_fg"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
                             <TextView
                                 android:id="@+id/quickEco"
+                                android:maxLines="1"
                                 android:layout_width="0dp"
                                 android:layout_height="40dp"
                                 android:layout_weight="1"
@@ -810,12 +839,13 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
-                                android:text="Экономно"
+                                android:text="@string/ui_main_ekonomno"
                                 android:textColor="@color/seg_fg"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
                             <TextView
                                 android:id="@+id/quickAudio"
+                                android:maxLines="1"
                                 android:layout_width="0dp"
                                 android:layout_height="40dp"
                                 android:layout_weight="1"
@@ -823,7 +853,7 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
-                                android:text="Звук"
+                                android:text="@string/adapter_zvuk_2"
                                 android:textColor="@color/seg_fg"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -844,6 +874,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             app:chipSpacingHorizontal="8dp"
+                            app:chipSpacingVertical="0dp"
                             app:selectionRequired="true"
                             app:singleSelection="true" />
 
@@ -882,7 +913,7 @@
                                     style="@style/App.Button.Pill.Small"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Снять все" />
+                                    android:text="@string/home_snyat_vse" />
                             </LinearLayout>
 
                             <androidx.recyclerview.widget.RecyclerView
@@ -903,7 +934,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="60dp"
                                 android:layout_weight="1"
-                                android:text="Скачать"
+                                android:text="@string/browser_skachat"
                                 android:textSize="17sp"
                                 app:icon="@drawable/ic_download"
                                 app:iconGravity="textStart"
@@ -943,14 +974,25 @@
                     style="@style/SectionTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Результаты поиска" />
+                    android:text="@string/ui_main_rezultaty_poiska" />
 
                 <!-- Что искать: обычные видео или сериалы (плейлисты, сезоны) -->
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/searchKindGroup"
+                <!-- крупный шрифт и узкий экран: чипы прокручиваются, а не обрезаются -->
+                <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="-16dp"
                     android:layout_marginTop="8dp"
+                    android:layout_marginEnd="-16dp"
+                    android:clipToPadding="false"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/searchKindGroup"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     app:chipSpacingHorizontal="8dp"
                     app:selectionRequired="true"
                     app:singleLine="true"
@@ -972,6 +1014,7 @@
                         android:checkable="true"
                         android:text="@string/home_search_series" />
                 </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
 
                 <com.google.android.material.card.MaterialCardView
                     style="@style/App.Card"
@@ -997,6 +1040,7 @@
         android:id="@+id/downloadsPane"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipToPadding="false"
         android:orientation="vertical"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
@@ -1013,16 +1057,17 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:visibility="gone"
-                app:cardBackgroundColor="@android:color/transparent"
-                app:strokeWidth="0dp"
                 app:cardCornerRadius="28dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@android:color/transparent"
+                    android:background="@drawable/bg_hero"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:paddingStart="18dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="14dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -1040,6 +1085,8 @@
                                 android:id="@+id/panelTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="2"
                                 android:textAppearance="?attr/textAppearanceTitleSmall"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textStyle="bold" />
@@ -1048,16 +1095,20 @@
                                 android:id="@+id/panelSub"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="2"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
-                                android:textColor="?attr/colorOnSurface" />
+                                android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
 
                         <TextView
                             android:id="@+id/panelPercent"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
                             android:textAppearance="?attr/textAppearanceDisplaySmall"
-                            android:textColor="?attr/colorOnSurface"
+                            android:textColor="?attr/colorPrimary"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -1065,15 +1116,15 @@
                         android:id="@+id/panelProgress"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:max="100"
-                        app:trackCornerRadius="4dp"
+                        app:trackCornerRadius="3dp"
                         app:trackThickness="6dp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="12dp"
                         android:gravity="end"
                         android:orientation="horizontal">
 
@@ -1082,7 +1133,7 @@
                             style="@style/App.Button.Pill.Small"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Пауза"
+                            android:text="@string/adapter_pauza"
                             app:icon="@drawable/ic_pause" />
 
                         <com.google.android.material.button.MaterialButton
@@ -1091,7 +1142,7 @@
                             android:layout_marginStart="8dp"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Отменить всё"
+                            android:text="@string/dl_otmenit_vse"
                             app:icon="@drawable/ic_close" />
                     </LinearLayout>
                 </LinearLayout>
@@ -1103,7 +1154,7 @@
                 android:id="@+id/downloadsHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -1113,14 +1164,14 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Загрузки" />
+                    android:text="@string/dl_zagruzki" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/searchBtn"
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:contentDescription="Поиск по загрузкам"
+                    android:contentDescription="@string/ui_main_poisk_po_zagruzkam"
                     app:icon="@drawable/ic_search" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1128,7 +1179,7 @@
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:contentDescription="Сортировка"
+                    android:contentDescription="@string/ui_main_sortirovka"
                     app:icon="@drawable/ic_sort" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1136,7 +1187,7 @@
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:contentDescription="Действия"
+                    android:contentDescription="@string/ui_main_deystviya"
                     app:icon="@drawable/ic_more" />
             </LinearLayout>
 
@@ -1147,7 +1198,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="6dp"
-                android:hint="Название, сайт или качество"
+                android:hint="@string/ui_main_nazvanie_sayt_ili_kachestvo"
                 android:visibility="gone"
                 app:endIconMode="clear_text"
                 app:startIconDrawable="@drawable/ic_search">
@@ -1161,10 +1212,16 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- фильтры листаются от края до края экрана, а не обрезаются по полю -->
             <HorizontalScrollView
                 android:id="@+id/filterScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="-16dp"
+                android:layout_marginEnd="-16dp"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:scrollbars="none">
 
                 <com.google.android.material.chip.ChipGroup
@@ -1181,28 +1238,28 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        android:text="Все" />
+                        android:text="@string/ui_logs_vse" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/fActive"
                         style="@style/App.PillChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Активные" />
+                        android:text="@string/dl_aktivnye_2" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/fDone"
                         style="@style/App.PillChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Готовые" />
+                        android:text="@string/dl_gotovye_2" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/fFailed"
                         style="@style/App.PillChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ошибки" />
+                        android:text="@string/dl_oshibki_2" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 
@@ -1224,7 +1281,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:layout_gravity="center"
-                        android:contentDescription="Загрузки"
+                        android:contentDescription="@string/dl_zagruzki"
                         android:src="@drawable/ic_download"
                         app:tint="?attr/colorOnPrimaryContainer" />
                 </com.google.android.material.card.MaterialCardView>
@@ -1233,7 +1290,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Пока пусто"
+                    android:text="@string/ui_main_poka_pusto"
                     android:textAppearance="?attr/textAppearanceTitleLarge"
                     android:textStyle="bold" />
 
@@ -1245,7 +1302,7 @@
                 android:gravity="center"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
-                android:text="Здесь появятся ваши загрузки.\nСовет: в YouTube или Twitch нажмите «Поделиться» → Grabbit"
+                android:text="@string/ui_main_zdes_poyavyatsya_vashi_zagruzki"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -1257,7 +1314,7 @@
                     android:layout_marginTop="16dp"
                     android:paddingStart="28dp"
                     android:paddingEnd="28dp"
-                    android:text="Найти видео"
+                    android:text="@string/ui_main_nayti_video"
                     app:icon="@drawable/ic_search" />
             </LinearLayout>
 
@@ -1269,6 +1326,16 @@
                 android:clipToPadding="false"
                 android:paddingBottom="112dp" />
     </LinearLayout>
+
+    <!-- Список загрузок плавно гаснет под нижним меню (только на вкладке «Загрузки») -->
+    <View
+        android:id="@+id/navFade"
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_nav_fade"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
 
     <!-- Мини-панель текущей загрузки (на вкладке «Скачать») -->
     <com.google.android.material.card.MaterialCardView
@@ -1303,7 +1370,7 @@
                     android:layout_width="56dp"
                     android:layout_height="40dp"
                     android:background="@drawable/thumb_placeholder"
-                    android:contentDescription="Превью"
+                    android:contentDescription="@string/ui_main_prevyu"
                     android:scaleType="centerCrop"
                     app:shapeAppearanceOverlay="@style/Shape.App.12" />
 
@@ -1378,6 +1445,7 @@
 
             <LinearLayout
                 android:id="@+id/navHome"
+                android:contentDescription="@string/browser_skachat"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:layout_width="76dp"
@@ -1413,13 +1481,14 @@
                     android:layout_marginTop="2dp"
                     android:duplicateParentState="true"
                     android:maxLines="1"
-                    android:text="Скачать"
+                    android:text="@string/browser_skachat"
                     android:textColor="@color/nav_fg"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
             <LinearLayout
                 android:id="@+id/navDownloads"
+                android:contentDescription="@string/dl_zagruzki"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:layout_width="76dp"
@@ -1470,7 +1539,7 @@
                     android:layout_marginTop="2dp"
                     android:duplicateParentState="true"
                     android:maxLines="1"
-                    android:text="Загрузки"
+                    android:text="@string/dl_zagruzki"
                     android:textColor="@color/nav_fg"
                     android:textSize="13sp"
                     android:textStyle="bold" />

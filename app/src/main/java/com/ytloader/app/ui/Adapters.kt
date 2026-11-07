@@ -51,7 +51,8 @@ class EntriesAdapter(
         val d = formatDuration(e.duration)
         h.b.duration.text = d
         h.b.duration.visibility = if (d.isEmpty()) View.GONE else View.VISIBLE
-        h.b.thumb.load(e.thumbnail) { crossfade(true) }
+        // «Выбрать все» перерисовывает список — картинки не перезагружаются
+        h.b.thumb.showThumb(e.thumbnail, e.url)
         h.b.root.setOnClickListener {
             e.checked = !e.checked
             h.b.check.isChecked = e.checked
@@ -78,21 +79,22 @@ class TasksAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         VH(ItemTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
-    override fun onBindViewHolder(h: VH, position: Int) {
-        val t = getItem(position)
-        val b = h.b
-        b.title.text = t.title
-        b.quality.text = "${t.platform} · ${t.quality.replace(" ✂", " · фрагмент")}"
-        val thumb = com.ytloader.app.ThumbCache.model(t)
-        if (b.thumb.tag != thumb) {
-            b.thumb.tag = thumb
-            b.thumb.load(thumb) { crossfade(true) }
-        }
+    /** Изменился только прогресс — обновляем строку на месте: без мерцания, без перепривязки превью и кнопок. */
+    override fun onBindViewHolder(h: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it === PROGRESS }) bindProgress(h.b, getItem(position))
+        else onBindViewHolder(h, position)
+    }
 
+    private fun bindProgress(b: ItemTaskBinding, t: DownloadTask) {
         // Значок на превью
         b.stateBadge.text = when (t.status) {
             Status.RUNNING -> when (t.stage) {
-                Stage.VIDEO -> if (t.parts > 1) str(R.string.adapter_video, t.part.coerceAtLeast(1), t.parts) else "%.0f%%".format(t.progress)
+                Stage.VIDEO -> when {
+                    t.parts > 1 -> str(R.string.adapter_video, t.part.coerceAtLeast(1), t.parts)
+                    // 5.15: файл без известного размера — сколько уже скачано
+                    t.isFileJob && t.total <= 0 -> Formats.bytes(t.downloaded)
+                    else -> "%.0f%%".format(t.progress)
+                }
                 Stage.AUDIO -> if (t.parts > 1) str(R.string.adapter_zvuk, t.part, t.parts) else str(R.string.adapter_zvuk_2)
                 Stage.MERGING -> str(R.string.adapter_skleyka)
                 Stage.POSTPROCESS -> str(R.string.adapter_obrabotka)
@@ -110,7 +112,11 @@ class TasksAdapter(
         val (status, details) = when (t.status) {
             Status.RUNNING -> when (t.stage) {
                 Stage.VIDEO, Stage.AUDIO -> {
-                    val sizes = if (t.total > 0) "${Formats.bytes(t.downloaded)} / ${Formats.bytes(t.total)}" else "%.1f%%".format(t.progress)
+                    val sizes = when {
+                        t.total > 0 -> "${Formats.bytes(t.downloaded)} / ${Formats.bytes(t.total)}"
+                        t.isFileJob -> Formats.bytes(t.downloaded)
+                        else -> "%.1f%%".format(t.progress)
+                    }
                     val right = listOfNotNull(
                         DownloadService.speedText(t.speedBps).ifEmpty { null },
                         DownloadService.etaText(t.eta).ifEmpty { null }?.let { "~$it" },
@@ -123,12 +129,12 @@ class TasksAdapter(
                 // запланировано — показываем, когда начнётся (раньше было «Ждёт своей очереди»)
                 t.isScheduled -> str(R.string.sched_nachnetsya_v, com.ytloader.app.Scheduler.timeText(t.startAt)) to ""
                 // «Жду Wi-Fi», «Нет сети» и т. п. — причина ожидания важнее общего текста
-                t.message.isNotBlank() && t.message != "В очереди" && !t.message.startsWith("Начнётся") -> t.message to ""
+                t.wait != com.ytloader.app.Wait.QUEUE && t.message.isNotBlank() -> t.message to ""
                 else -> str(R.string.adapter_zhdet_svoey_ocheredi) to ""
             }
             Status.PAUSED -> t.message.ifEmpty { str(R.string.adapter_pauza) } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
             Status.DONE -> listOfNotNull(str(R.string.adapter_gotovo), t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · ") to
-                (if (t.finishedAt > 0 && t.startedAt > 0) str(R.string.adapter_za) + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else "")
+                (if (t.startedAt > 0 && t.finishedAt > t.startedAt) str(R.string.adapter_za) + DownloadService.durationText((t.finishedAt - t.startedAt) / 1000) else "")
             Status.ERROR -> t.message to ""
             Status.CANCELED -> str(R.string.adapter_otmeneno) to ""
         }
@@ -146,9 +152,26 @@ class TasksAdapter(
             )
         )
 
-        // Пошаговый прогресс
-        b.steps.visibility = if (t.status == Status.CANCELED || t.status == Status.DONE) View.GONE else View.VISIBLE
-        TaskSteps.apply(b.steps, t)
+        // Пошаговый прогресс — только у начатых загрузок: у ждущих, ошибок и готовых пустые полосы ничего не говорят
+        val started = t.status == Status.RUNNING ||
+            (t.status == Status.PAUSED && (t.progress > 0f || t.stage != Stage.WAITING))
+        b.steps.visibility = if (started) View.VISIBLE else View.GONE
+        if (started) TaskSteps.apply(b.steps, t)
+        (b.statusRow.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            val top = ((if (started) 4 else 8) * b.root.resources.displayMetrics.density).toInt()
+            if (lp.topMargin != top) { lp.topMargin = top; b.statusRow.layoutParams = lp }
+        }
+    }
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val t = getItem(position)
+        val b = h.b
+        b.title.text = t.title
+        b.quality.text = "${t.platform} · ${t.quality.replace(" ✂", " · фрагмент")}"
+        // сохранённая копия сменяет ссылку без перезагрузки — превью не мигает
+        b.thumb.showThumb(com.ytloader.app.ThumbCache.model(t), t.id)
+
+        bindProgress(b, t)
 
         // Кнопки
         val (icon, desc) = when {
@@ -156,13 +179,13 @@ class TasksAdapter(
             else -> when (t.status) {
             Status.QUEUED, Status.RUNNING -> R.drawable.ic_pause to str(R.string.adapter_pauza)
             Status.PAUSED -> R.drawable.ic_play to str(R.string.adapter_prodolzhit)
-            Status.DONE -> R.drawable.ic_play to str(R.string.adapter_otkryt)
+            Status.DONE -> (if (t.opensAsMedia) R.drawable.ic_play else R.drawable.ic_open) to str(R.string.adapter_otkryt)
             Status.ERROR, Status.CANCELED -> R.drawable.ic_retry to str(R.string.adapter_povtorit)
             }
         }
         b.actionBtn.setIconResource(icon)
         b.actionBtn.contentDescription = desc
-        b.actionBtn.setOnClickListener { onPrimary(t) }
+        b.actionBtn.setOnClickListener { onPrimary(current(h, t)) }
 
         val cancelable = t.isActive || t.status == Status.PAUSED
         val deletable = t.status == Status.DONE && t.resultUri != null
@@ -171,17 +194,32 @@ class TasksAdapter(
         b.secondBtn.setIconResource(if (deletable) R.drawable.ic_delete else R.drawable.ic_close)
         b.secondBtn.contentDescription = if (deletable) str(R.string.del_udalit_video_korotko) else str(R.string.adapter_otmenit)
         b.secondBtn.setOnClickListener { v ->
-            if (deletable) TaskActions.confirmDelete(v.context, t) else onSecondary(t, v)
+            if (deletable) TaskActions.confirmDelete(v.context, current(h, t)) else onSecondary(current(h, t), v)
         }
 
-        b.root.setOnClickListener { onClick(t) }
-        b.root.setOnLongClickListener { onSecondary(t, b.secondBtn); true }
+        b.root.setOnClickListener { onClick(current(h, t)) }
+        b.root.setOnLongClickListener { onSecondary(current(h, t), b.secondBtn); true }
     }
 
+    /** После обновлений «только прогресс» в обработчиках — свежая копия задачи, а не та, что была при привязке. */
+    private fun current(h: VH, fallback: DownloadTask): DownloadTask =
+        h.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION && it < itemCount }?.let { getItem(it) }
+            ?.takeIf { it.id == fallback.id } ?: fallback
+
     companion object {
+        private val PROGRESS = Any()
+
+        /** Поля, которые меняются при каждом шаге загрузки и показываются в [bindProgress]. */
+        private fun DownloadTask.withoutProgress() = copy(
+            progress = 0f, partProgress = 0f, downloaded = 0, total = 0, speed = "", speedBps = 0, eta = 0,
+            fragment = "", connections = 0, message = "", stage = Stage.WAITING, part = 0, parts = 0,
+        )
+
         val DIFF = object : DiffUtil.ItemCallback<DownloadTask>() {
             override fun areItemsTheSame(a: DownloadTask, b: DownloadTask) = a.id == b.id
             override fun areContentsTheSame(a: DownloadTask, b: DownloadTask) = a == b
+            override fun getChangePayload(a: DownloadTask, b: DownloadTask): Any? =
+                if (a.status == b.status && a.withoutProgress() == b.withoutProgress()) PROGRESS else null
         }
     }
 }

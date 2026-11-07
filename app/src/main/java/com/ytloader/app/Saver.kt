@@ -29,13 +29,14 @@ object Saver {
         name.replace(Regex("[\\\\/:*?\"<>|%\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ")
             .trim().trim('.').take(80).trim().takeIf { it.isNotEmpty() }
 
-    fun save(ctx: Context, src: File, subfolder: String? = null): SavedFile {
+    /** [onProgress] — доля скопированного 0..1: для файлов в несколько ГБ копирование идёт десятки секунд. */
+    fun save(ctx: Context, src: File, subfolder: String? = null, onProgress: ((Float) -> Unit)? = null): SavedFile {
         val mime = mimeOf(src)
         val sub = subfolder?.let { safeFolderName(it) }
         // своя папка (SD-карта и т.п.) — через системный доступ к документам
         Prefs.treeUri.takeIf { it.isNotEmpty() }?.let { tree ->
             try {
-                return saveToTree(ctx, Uri.parse(tree), src, mime, sub)
+                return saveToTree(ctx, Uri.parse(tree), src, mime, sub, onProgress)
             } catch (e: Exception) {
                 AppLog.e("Saver", "Не удалось сохранить в выбранную папку — сохраняю в «Загрузки»", e)
             }
@@ -53,7 +54,7 @@ object Saver {
                 ?: error("Не удалось создать файл в «Загрузках»")
             try {
                 resolver.openFileDescriptor(uri, "w")!!.use { pfd ->
-                    java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out) }
+                    java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out, onProgress) }
                 }
             } catch (e: Exception) {
                 resolver.delete(uri, null, null)
@@ -62,13 +63,15 @@ object Saver {
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            SavedFile(uri, "Download/$folder/${src.name}", mime)
+            // MediaStore мог переименовать файл («видео (1).mp4») — в карточке показываем настоящее имя
+            val name = displayName(ctx, uri) ?: src.name
+            SavedFile(uri, "Download/$folder/$name", mime)
         } else {
             @Suppress("DEPRECATION")
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
             dir.mkdirs()
             val dst = uniqueFile(dir, src.name)
-            java.io.FileOutputStream(dst).channel.use { out -> fastCopy(src, out) }
+            java.io.FileOutputStream(dst).channel.use { out -> fastCopy(src, out, onProgress) }
             MediaScannerConnection.scanFile(ctx, arrayOf(dst.absolutePath), arrayOf(mime), null)
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", dst)
             SavedFile(uri, dst.absolutePath, mime)
@@ -85,20 +88,62 @@ object Saver {
         return f
     }
 
-    private fun saveToTree(ctx: Context, tree: Uri, src: File, mime: String, sub: String?): SavedFile {
+    private fun saveToTree(ctx: Context, tree: Uri, src: File, mime: String, sub: String?, onProgress: ((Float) -> Unit)?): SavedFile {
         val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)
             ?.takeIf { it.canWrite() } ?: error("Нет доступа к выбранной папке — выберите её заново в настройках")
-        val dir = sub?.let { n -> root.findFile(n)?.takeIf { it.isDirectory } ?: root.createDirectory(n) } ?: root
-        val doc = dir.createFile(mime, src.name) ?: error("Не удалось создать файл в выбранной папке")
+        val dir = sub?.let { n -> childDir(ctx, tree, root, n) } ?: root
+        // MIME, для которого система знает расширение, — имя без расширения, иначе провайдер
+        // документов допишет второе («видео.mp4.mp4»); неизвестный MIME — имя как есть
+        val ext = src.extension.lowercase()
+        val known = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+        val docMime = if (known != null && known == ext) mime else "application/octet-stream"
+        val docName = if (known != null && known == ext) src.nameWithoutExtension else src.name
+        val doc = dir.createFile(docMime, docName) ?: error("Не удалось создать файл в выбранной папке")
         try {
             ctx.contentResolver.openFileDescriptor(doc.uri, "w")!!.use { pfd ->
-                java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out) }
+                java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out, onProgress) }
             }
         } catch (e: Exception) {
             doc.delete()
             throw e
         }
         return SavedFile(doc.uri, "${dir.name ?: "Папка"}/${doc.name ?: src.name}", mime)
+    }
+
+    /** Имя файла, под которым MediaStore его записал. */
+    private fun displayName(ctx: Context, uri: Uri): String? = runCatching {
+        ctx.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /**
+     * Подпапка выбранной папки: один запрос к провайдеру по имени, а не DocumentFile.findFile,
+     * который перебирает (и создаёт объект для) каждого файла в папке — медленно на больших папках.
+     */
+    private fun childDir(
+        ctx: Context, tree: Uri, root: androidx.documentfile.provider.DocumentFile, name: String,
+    ): androidx.documentfile.provider.DocumentFile? {
+        val found = runCatching {
+            val parentId = android.provider.DocumentsContract.getDocumentId(root.uri)
+            val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            ctx.contentResolver.query(
+                children,
+                arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE),
+                null, null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getString(1) == name && c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
+                        return@runCatching androidx.documentfile.provider.DocumentFile.fromTreeUri(
+                            ctx, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)))
+                    }
+                }
+                null
+            }
+        }.getOrNull()
+        return found ?: root.createDirectory(name)
     }
 
     /** Понятное имя выбранной папки для настроек. */
@@ -112,14 +157,17 @@ object Saver {
     }.getOrNull()
 
     /** Копирование через FileChannel — заметно быстрее потокового для больших видео. */
-    private fun fastCopy(src: File, out: java.nio.channels.FileChannel) {
+    private fun fastCopy(src: File, out: java.nio.channels.FileChannel, onProgress: ((Float) -> Unit)? = null) {
         java.io.FileInputStream(src).channel.use { input ->
             val size = input.size()
             var pos = 0L
+            // кусками по 16 МБ — чтобы показывать проценты на этапе «Сохраняю»
+            val step = if (onProgress != null) 16L shl 20 else 64L shl 20
             while (pos < size) {
-                val n = input.transferTo(pos, minOf(64L shl 20, size - pos), out)
+                val n = input.transferTo(pos, minOf(step, size - pos), out)
                 if (n <= 0) break
                 pos += n
+                onProgress?.invoke(if (size > 0) pos.toFloat() / size else 1f)
             }
             if (pos < size) error("Скопировано не полностью: $pos из $size")
         }

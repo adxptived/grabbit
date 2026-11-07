@@ -15,15 +15,22 @@ import androidx.core.content.ContextCompat
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Фоновый сервис загрузок: несколько воркеров берут задачи из очереди,
@@ -32,10 +39,20 @@ import java.util.concurrent.atomic.AtomicInteger
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + App.crashGuard)
-    private val workers = AtomicInteger(0)
+
+    /**
+     * Под этим замком принимаются оба решения — «запустить воркер» и «остановиться» (D3).
+     * Иначе воркер, уже решивший выйти, мог остановить сервис с id нового запуска,
+     * и только что добавленная задача висела «В очереди».
+     */
+    private val gate = Any()
+    private var workers = 0          // только под gate
+    private var lastStartId = 0      // только под gate
+    private var destroyed = false    // только под gate
+    /** Android ≤ 11: очередь ждёт сеть без сервиса — его поднимет JobScheduler (D6). Только под gate. */
+    private var parked = false
     private var ticker: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    @Volatile private var lastStartId = 0
 
     /** Промежуточное состояние разбора вывода для каждой задачи. */
     private class Track {
@@ -44,13 +61,16 @@ class DownloadService : Service() {
         var lastUi = 0L
         var lastLine = ""
         var lastPct = 0f
+        /** Размеры частей (видео, звук) в байтах: из info.json, затем — по факту загрузки. 0 — неизвестно. */
+        val sizes = LongArray(2)
+        /** Общий прогресс не идёт назад, даже когда уточнились размеры частей. */
+        var lastOverall = 0f
     }
     private val tracks = ConcurrentHashMap<String, Track>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        lastStartId = startId
         when (intent?.action) {
             ACTION_PAUSE_ALL -> DownloadRepo.pauseAll()
             ACTION_CANCEL_ALL -> DownloadRepo.cancelAll()
@@ -59,21 +79,39 @@ class DownloadService : Service() {
                 DownloadRepo.resume(id)
                 NotificationManagerCompat.from(this).cancel(id.hashCode())
             }
+            ACTION_PAUSE -> intent.getStringExtra(EXTRA_ID)?.let { DownloadRepo.pause(it) }
+            ACTION_CANCEL -> intent.getStringExtra(EXTRA_ID)?.let { DownloadRepo.cancel(it) }
+            // без id — все, кто ждёт Wi-Fi
+            ACTION_ALLOW_MOBILE -> (intent.getStringExtra(EXTRA_ID)?.let { listOf(it) }
+                ?: DownloadRepo.tasks.value.filter { DownloadRepo.waitsForWifi(it) }.map { it.id })
+                .forEach { DownloadRepo.allowMobile(it) }
         }
         startForegroundCompat()
-        if (DownloadRepo.hasQueued()) {
-            acquireWakeLock()
-            startTicker()
-            watchNetwork()
-            val want = Prefs.parallel
-            while (workers.get() < want) {
-                workers.incrementAndGet()
-                scope.launch { workerLoop() }
+        synchronized(gate) {
+            lastStartId = startId
+            parked = false
+            if (DownloadRepo.hasQueued()) {
+                watchWakeLock()
+                startTicker()
+                watchNetwork()
+                ensureWorkersLocked()
+            } else if (workers == 0) {
+                // делать нечего: остановка; ресурсы освобождает onDestroy
+                stopSelfResult(startId)
             }
-        } else if (workers.get() == 0) {
-            finish()
         }
         return START_NOT_STICKY
+    }
+
+    /** Доводит число воркеров до настройки «Параллельно», но не больше, чем есть задач. Только под gate. */
+    private fun ensureWorkersLocked() {
+        if (destroyed) return
+        val want = Prefs.parallel.coerceAtLeast(1)
+        val add = minOf(want - workers, DownloadRepo.queuedNowCount())
+        repeat(add.coerceAtLeast(0)) {
+            workers++
+            scope.launch { workerLoop() }
+        }
     }
 
     private fun startForegroundCompat() {
@@ -88,51 +126,100 @@ class DownloadService : Service() {
     }
 
     private suspend fun workerLoop() {
-        try { workerLoopInner() } finally { Scheduler.arm(this) }
+        try {
+            workerLoopInner()
+        } finally {
+            Scheduler.arm(this)
+            synchronized(gate) {
+                workers--
+                when {
+                    // очередь ждёт сеть через JobScheduler — сервис и wakelock не нужны
+                    parked -> if (workers == 0) stopSelfResult(lastStartId)
+                    // задачу добавили, пока воркер выходил, — новый воркер вместо остановки
+                    DownloadRepo.hasQueued() -> ensureWorkersLocked()
+                    // вернёт false, если уже пришёл новый startService: тогда сервис продолжит работу
+                    workers == 0 -> stopSelfResult(lastStartId)
+                }
+            }
+        }
     }
 
     private suspend fun workerLoopInner() {
         try {
-            try {
-                Engine.awaitReady()
-            } catch (e: Exception) {
-                AppLog.e(TAG, "Движок не готов", e)
-                while (true) {
-                    val t = DownloadRepo.claimNext() ?: break
-                    DownloadRepo.update(t.id) { it.copy(status = Status.ERROR, message = "Движок не запустился", error = e.message) }
-                }
-                return
-            }
+            Engine.awaitReady()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Движок не готов", e)
             while (true) {
-                // нет сети или включено «Только по Wi-Fi» — очередь ждёт, а не падает с ошибкой
-                NetworkGate.waitReason()?.let { reason ->
-                    if (!DownloadRepo.hasQueued()) return
-                    DownloadRepo.markQueued(reason)
-                    AppLog.i(TAG, reason)
-                    NetworkGate.awaitAllowed()
-                    DownloadRepo.markQueued("В очереди")
-                    AppLog.i(TAG, "Сеть появилась — продолжаю")
-                }
-                val task = DownloadRepo.claimNext() ?: break
-                runTask(task)
+                val t = DownloadRepo.claimNext() ?: break
+                DownloadRepo.update(t.id) { it.copy(status = Status.ERROR, message = "Движок не запустился", error = e.message) }
             }
-        } finally {
-            if (workers.decrementAndGet() == 0) finish()
+            return
+        }
+        while (true) {
+            // нет сети или включено «Только по Wi-Fi» — очередь ждёт, а не падает с ошибкой;
+            // конвертация и обрезка готовых файлов сеть не используют и идут сразу, а задачи
+            // с «Скачать по мобильной сети» не ждут Wi-Fi (D5)
+            val reason = NetworkGate.waitReason()
+            val task = if (reason == null) DownloadRepo.claimNext() else DownloadRepo.claimNext { NetworkGate.allowedFor(it) }
+            if (task != null) {
+                runTask(task)
+                continue
+            }
+            if (reason == null || !DownloadRepo.hasQueued()) break
+            DownloadRepo.markQueued(reason, NetworkGate.waitKind()) { !NetworkGate.allowedFor(it) }
+            AppLog.i(TAG, reason)
+            // Android ≤ 11: не держим сервис и wakelock, пока нет сети, — JobScheduler запустит
+            // загрузки, когда появится подходящая сеть (D6). На 12+ запуск сервиса из фона запрещён.
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R && DownloadRepo.runningCount() == 0 &&
+                NetworkJob.schedule(this, unmetered = NetworkGate.block() == NetworkGate.Block.WIFI_ONLY)
+            ) {
+                synchronized(gate) { parked = true }
+                AppLog.i(TAG, "Жду сеть без фоновой службы — продолжу, когда она появится")
+                break
+            }
+            awaitClaimable()
+            DownloadRepo.markQueued("В очереди", Wait.QUEUE) { NetworkGate.allowedFor(it) }
+            AppLog.i(TAG, "Сеть появилась — продолжаю")
         }
     }
 
-    private fun finish() {
-        ticker?.cancel()
-        releaseWakeLock()
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelfResult(lastStartId)
+    /**
+     * Ждёт, пока какую-нибудь задачу можно будет начать: сеть появилась, разрешили мобильную сеть
+     * для задачи или очередь опустела. Настройку «Только по Wi-Fi» перечитывает раз в 5 секунд.
+     */
+    private suspend fun awaitClaimable() {
+        while (true) {
+            val ok = withTimeoutOrNull(5_000) {
+                combine(NetworkGate.state, DownloadRepo.tasks) { n, l ->
+                    val waiting = l.filter { it.status == Status.QUEUED && !it.isScheduled }
+                    waiting.isEmpty() || waiting.any { NetworkGate.allowedFor(it, n) }
+                }.first { it }
+            }
+            if (ok == true) return
+        }
     }
 
     // ---------- Одна загрузка ----------
 
-    private fun runTask(
+    /** JSON о видео от карточки: готовый или из идущего сейчас анализа (не дольше [CARD_WAIT_MS]). */
+    private suspend fun cardInfo(task: DownloadTask): String? {
+        val t = System.currentTimeMillis()
+        if (InfoFetcher.isRunning(task.url)) DownloadRepo.update(task.id) {
+            if (it.status == Status.RUNNING && it.stage == Stage.CONNECTING) it.copy(message = "Получаю данные о видео…") else it
+        }
+        val info = InfoFetcher.forDownload(task.url, CARD_WAIT_MS) ?: return null
+        val path = info.takeIf { !it.isPlaylist }?.infoJson ?: return null
+        val waited = System.currentTimeMillis() - t
+        AppLog.i(TAG, "Данные о видео — из карточки" + if (waited > 300) " (ждал ${waited} мс)" else "")
+        DownloadRepo.update(task.id) { if (it.infoJson == null) it.copy(infoJson = path) else it }
+        return path
+    }
+
+    private suspend fun runTask(
         task: DownloadTask, forceNative: Boolean = false, afterUpdate: Boolean = false,
-        noInfoJson: Boolean = false, clientIdx: Int = 0,
+        noInfoJson: Boolean = false, clientIdx: Int = 0, ipv4: Boolean = false,
     ) {
         val isYt = task.platform == "YouTube"
         val clients = Engine.ytClientOrder()
@@ -144,26 +231,51 @@ class DownloadService : Service() {
         AppLog.i(TAG, (if (resumed) "Продолжение" else "Старт") + ": «${task.title}» [${task.quality}] ${task.url}")
         AppLog.d(TAG, "Формат: ${task.selector}")
 
+        // D12: в пике нужно около двух размеров файла (части + склейка, кэш + копия в «Загрузки»)
         val free = runCatching { StatFs(cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
-        if (free < MIN_FREE) {
-            fail(task, "Мало места на телефоне: свободно ${Formats.sizeText(free)}", "free=$free")
+        val have = if (resumed) dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+        val need = requiredSpace(task.expectedSize, have)
+        if (free < need) {
+            AppLog.w(TAG, "Мало места: нужно ${Formats.bytes(need)}, свободно ${Formats.bytes(free)}")
+            fail(task, noSpaceText(need, free), "free=$free need=$need expected=${task.expectedSize}")
             return
         }
 
-        // конвертация / обрезка уже скачанного файла — ffmpeg, без сети
+        // 5.15: файл по прямой ссылке и субтитры — свои загрузчики; конвертация, обрезка и сжатие — ffmpeg без сети
         if (task.job != null) {
-            try { runJob(task, dir) } finally { tracks.remove(id) }
+            try {
+                when {
+                    task.isFileJob -> runFile(task, dir)
+                    task.isSubsJob -> runSubs(task, dir, clientIdx, ipv4)
+                    else -> runJob(task, dir)
+                }
+            } finally { tracks.remove(id) }
             return
+        }
+        // 5.15: по ссылке видно, что это файл (архив, документ, картинка…), — yt-dlp тут не нужен
+        if (!isYt && task.section == null && task.infoJson == null && FileProbe.looksLikeFile(task.url)) {
+            AppLog.i(TAG, "Ссылка на файл, а не на видео — качаю как файл")
+            tracks.remove(id)
+            val file = toFileTask(task, name = FileProbe.nameFromUrl(task.url)) ?: return
+            return runTask(file)
         }
 
         val useAria = !forceNative && task.section == null && Engine.aria2Ready && when (Prefs.downloader) {
             "aria2c" -> true
             "native" -> false
-            else -> true   // YouTube — с меньшим числом соединений, при отказе — стандартный
+            // «Авто»: с решёнными JS-задачами (D2) YouTube быстрее и стабильнее отдаёт поток одному
+            // соединению кусками по 10 МБ — много параллельных запросов к googlevideo чаще ловят 403;
+            // aria2c — для остальных сайтов и прямых файлов. При отказе aria2c — стандартный.
+            else -> !(isYt && Engine.jsRuntime != null)
         }
-        val conns = if (task.platform == "YouTube" && Prefs.downloader == "auto") minOf(Prefs.connections, 8) else Prefs.connections
+        // YouTube: общее число соединений (параллельно × на файл) не больше 8 — иначе ловим 429/403
+        val conns = if (isYt) minOf(Prefs.connections, maxOf(2, 8 / Prefs.parallel.coerceAtLeast(1))) else Prefs.connections
+        // 5.14: «Скачать» нажали, пока карточка ещё анализирует ссылку (качества уже показаны прямым
+        // запросом), — ждём её ответ: обычно это секунды, а второй такой же анализ параллельно лишь мешает
+        val infoJson = task.infoJson
+            ?: if (isYt && !noInfoJson && clientIdx == 0 && task.section == null) cardInfo(task) else null
         // готовый JSON из карточки видео: загрузка стартует без повторного анализа страницы
-        val infoFile = task.infoJson?.let { File(it) }?.takeIf {
+        val infoFile = infoJson?.let { File(it) }?.takeIf {
             !noInfoJson && clientIdx == 0 && task.section == null && it.exists() &&
                 System.currentTimeMillis() - it.lastModified() < InfoFetcher.INFO_TTL
         }
@@ -172,11 +284,16 @@ class DownloadService : Service() {
             (if (infoFile != null) ", быстрый старт (без повторного анализа)" else ""))
 
         val resultFile = DownloadRepo.resultPathFile(id).apply { delete() }
+        // aria2c/ffmpeg прошлой попытки (пауза, обрыв сети) не должны писать в те же файлы (D1)
+        if (!TaskProcesses.ensureGone(dir)) AppLog.w(TAG, "Процессы прошлой попытки не завершились за 3 с")
+        if (stoppedByUser(id)) { tracks.remove(id); return }
         try {
-            val resp = Engine.execute(buildRequest(task, dir, useAria, conns, infoFile, client, resultFile), processId = id, callback = { p: Float, eta: Long, line: String ->
+            val req = buildRequest(task, dir, useAria, conns, infoFile, client, resultFile, ipv4)
+            val resp = Engine.execute(req, processId = id, callback = { p: Float, eta: Long, line: String ->
                 onLine(id, p, eta, line)
             })
             if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.takeLast(4000)}")
+            Engine.logWarnings(TAG, resp.err)
             if (stoppedByUser(id)) return
 
             val file = finalFile(dir, resultFile) ?: error("Файл не найден после загрузки")
@@ -184,15 +301,18 @@ class DownloadService : Service() {
             DownloadRepo.update(id) {
                 it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0)
             }
-            val saved = Saver.save(this, file, task.folder)
+            val saved = Saver.save(this, file, task.folder, saveProgress(id))
             val size = file.length()
+            val actual = readActual(id, task.audioOnly)
             val sec = (System.currentTimeMillis() - (DownloadRepo.get(id)?.startedAt ?: System.currentTimeMillis())) / 1000
             AppLog.i(TAG, "Готово за ${DownloadService.durationText(sec)}: ${saved.path} (${Formats.sizeText(size)})")
 
             DownloadRepo.update(id) {
                 it.copy(
                     status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f,
-                    message = "Готово", fileSize = size, finishedAt = System.currentTimeMillis(),
+                    message = doneMessage(it, actual),
+                    actual = actual ?: it.actual,
+                    fileSize = size, finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                     speed = "", speedBps = 0, eta = 0,
                     // добавлено списком ссылок — название узнаём только из готового файла
@@ -200,6 +320,7 @@ class DownloadService : Service() {
                 )
             }
             dir.deleteRecursively()
+            DownloadRepo.cookieFile(id).delete()
             netRetries.remove(id)
             if (isYt && client != Prefs.ytClient) {
                 AppLog.i(TAG, "Запоминаю рабочий клиент YouTube: ${client.ifEmpty { "по умолчанию" }}")
@@ -207,8 +328,12 @@ class DownloadService : Service() {
             }
             DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
         } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             if (stoppedByUser(id)) return
-            if (useAria && (e.message ?: "").contains("aria2c", true)) {
+            val raw = e.message ?: ""
+            Engine.logWarnings(TAG, raw)
+            val errText = YtErrors.errorPart(raw)
+            if (useAria && errText.contains("aria2c", true)) {
                 // aria2c не справился — повторяем тем же заданием через стандартный загрузчик
                 AppLog.w(TAG, "aria2c ошибся (${e.message?.lineSequence()?.lastOrNull { it.isNotBlank() }}), повторяю стандартным загрузчиком")
                 DownloadRepo.update(id) { it.copy(message = "Повтор стандартным загрузчиком…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
@@ -223,15 +348,53 @@ class DownloadService : Service() {
                 tracks.remove(id)
                 return runTask(task, forceNative = forceNative, afterUpdate = afterUpdate, noInfoJson = true, clientIdx = clientIdx)
             }
-            val raw = e.message ?: ""
-            val is403 = "HTTP Error 403" in raw || "Sign in to confirm" in raw || "Requested format is not available" in raw
+            // 5.15: видео по ссылке нет — может, это файл (по заголовкам ответа) или страница с картинкой
+            if (!isYt && task.section == null && YtErrors.isNoVideo(errText)) {
+                val alt = runCatching { fileOrImage(task) }
+                    .onFailure { AppLog.w(TAG, "Не вышло проверить ссылку как файл: ${it.message}") }.getOrNull()
+                if (alt != null) {
+                    tracks.remove(id)
+                    dir.deleteRecursively(); dir.mkdirs()
+                    return runTask(alt)
+                }
+            }
+            // субтитры не скачались (чаще всего HTTP 429) — видео важнее: повтор без них (D7)
+            if ("unable to download video subtitles" in errText.lowercase() && !task.noSubs && !task.audioOnly) {
+                AppLog.w(TAG, "Субтитры не скачались — повторяю без них: ${YtErrors.lastError(raw)}")
+                DownloadRepo.update(id) {
+                    if (it.status != Status.RUNNING) it
+                    else it.copy(noSubs = true, message = "Субтитры недоступны — качаю без них…", stage = Stage.CONNECTING)
+                }
+                tracks.remove(id)
+                val again = DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return
+                return runTask(again, forceNative, afterUpdate, noInfoJson, clientIdx)
+            }
+            // «Формат недоступен» — не блокировка, а неподходящий селектор (D8): смена клиента и
+            // обновление движка не помогут. Повтор с мягким селектором, итоговое качество — в карточке
+            if ("requested format is not available" in errText.lowercase()) {
+                val soft = if (task.audioOnly) "ba/b" else "bv*+ba/b"
+                if (task.selector != soft) {
+                    AppLog.w(TAG, "Выбранного формата нет — повторяю с лучшим доступным ($soft)")
+                    DownloadRepo.update(id) {
+                        if (it.status != Status.RUNNING) it
+                        else it.copy(selector = soft, quality = it.quality + " → доступное",
+                            message = "Нужного качества нет — качаю лучшее доступное…", stage = Stage.CONNECTING,
+                            progress = 0f, partProgress = 0f)
+                    }
+                    tracks.remove(id)
+                    val again = DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return
+                    return runTask(again, forceNative, afterUpdate, noInfoJson, clientIdx, ipv4)
+                }
+            }
+            val is403 = "HTTP Error 403" in errText || "Sign in to confirm" in errText
             if (is403 && isYt) {
                 // 1) yt-dlp давно не обновлялся — обновляем и повторяем тем же клиентом
                 val stale = System.currentTimeMillis() - Prefs.lastUpdate > 6 * 60 * 60 * 1000L
                 if (!afterUpdate && stale) {
                     AppLog.w(TAG, "403 от YouTube — пробую обновить yt-dlp (${Prefs.ytdlpVersion})")
                     DownloadRepo.update(id) { it.copy(message = "Обновляю yt-dlp…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
-                    if (runCatching { Engine.update(applicationContext) }.onFailure { AppLog.w(TAG, "Обновить не удалось: ${it.message}") }.isSuccess) {
+                    // только если yt-dlp больше ничем не занят: ожидание блокировало бы остальные загрузки
+                    if (runCatching { Engine.update(applicationContext, waitMs = 0) }.onFailure { AppLog.w(TAG, "Обновить не удалось: ${it.message}") }.isSuccess) {
                         tracks.remove(id)
                         return runTask(task, forceNative, afterUpdate = true, noInfoJson = true, clientIdx = clientIdx)
                     }
@@ -249,28 +412,340 @@ class DownloadService : Service() {
                     return runTask(task, forceNative, afterUpdate = true, noInfoJson = true, clientIdx = clientIdx + 1)
                 }
             }
-            // обрыв сети: недокачанное сохраняется, загрузка ждёт сеть и продолжается сама
-            if (isNetworkError(raw)) {
-                val n = (netRetries[id] ?: 0) + 1
-                if (n <= 5 || !NetworkGate.allowed()) {
-                    netRetries[id] = n
-                    val reason = NetworkGate.waitReason() ?: "Обрыв связи — повторяю…"
-                    AppLog.w(TAG, "Сетевая ошибка ($n): ${raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(200)} — $reason")
-                    DownloadRepo.update(id) {
-                        it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = reason, speed = "", speedBps = 0, eta = 0)
-                    }
-                    // пауза перед повтором при живой сети, чтобы не долбить сайт
-                    if (NetworkGate.allowed()) Thread.sleep(n * 3000L)
-                    return
+            // D14: ссылка со страницы встроенного браузера устарела или привязана к сессии —
+            // повтор через адрес самой страницы: yt-dlp найдёт видео заново и возьмёт свежую ссылку
+            val gone = "HTTP Error 403" in errText || "HTTP Error 410" in errText || "HTTP Error 401" in errText
+            if (gone && !isYt && task.referer != null && task.url != task.referer) {
+                AppLog.w(TAG, "Ссылка со страницы отклонена (${YtErrors.lastError(raw).take(120)}) — пробую через адрес страницы")
+                DownloadRepo.update(id) {
+                    if (it.status != Status.RUNNING) it
+                    else it.copy(url = task.referer, message = "Ссылка устарела — ищу видео на странице заново…",
+                        stage = Stage.CONNECTING, progress = 0f, partProgress = 0f)
                 }
+                tracks.remove(id)
+                dir.deleteRecursively(); dir.mkdirs()
+                val again = DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return
+                return runTask(again, forceNative, afterUpdate, noInfoJson = true, clientIdx = clientIdx, ipv4 = ipv4)
             }
+            // обрыв сети: недокачанное сохраняется, загрузка ждёт сеть и продолжается сама
+            if (isNetworkError(raw) && networkRetry(task, raw, ipv4) { again, v4 ->
+                    runTask(again, forceNative, afterUpdate, noInfoJson = true, clientIdx = clientIdx, ipv4 = v4)
+                }) return
             netRetries.remove(id)
-            AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${e.message}", e)
-            fail(task, humanError(e.message ?: e.toString()), e.message ?: e.toString())
+            AppLog.e(TAG, "Ошибка загрузки «${task.title}»: ${YtErrors.lastError(raw.ifEmpty { e.toString() })}", e)
+            fail(task, humanError(raw.ifEmpty { e.toString() }), raw.ifEmpty { e.toString() })
         } finally {
             tracks.remove(id)
             resultFile.delete()
             if (DownloadRepo.get(id)?.status == Status.CANCELED) dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * Обрыв сети (общий для yt-dlp, файлов и субтитров): сети нет — задача ждёт её в очереди,
+     * сеть есть — повтор через паузу 3, 6, 9… с. Повторные таймауты — дальше через IPv4.
+     * false — повторы кончились, пора показать ошибку.
+     */
+    private suspend fun networkRetry(
+        task: DownloadTask, raw: String, ipv4: Boolean, again: suspend (DownloadTask, Boolean) -> Unit,
+    ): Boolean {
+        val id = task.id
+        val n = (netRetries[id] ?: 0) + 1
+        if (n > 5 && NetworkGate.allowed()) return false
+        netRetries[id] = n
+        val last = YtErrors.lastError(raw).take(200)
+        val reason = NetworkGate.waitReason()
+        if (reason != null) {
+            // сети нет — в очередь; воркер дождётся сети и продолжит с того же места
+            AppLog.w(TAG, "Сетевая ошибка ($n): $last — $reason")
+            DownloadRepo.update(id) {
+                if (it.status != Status.RUNNING) it
+                else it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = reason,
+                    wait = NetworkGate.waitKind(), speed = "", speedBps = 0, eta = 0)
+            }
+            return true
+        }
+        // сеть есть — пауза перед повтором, чтобы не долбить сайт; поток воркера не блокируется,
+        // а пауза или отмена во время ожидания срабатывают сразу
+        val waitSec = n * 3
+        val hint = if (NetworkGate.noInternet()) "сеть без доступа в интернет" else "обрыв связи"
+        val useIpv4 = ipv4 || (n >= 2 && !Prefs.forceIpv4 && "timed out" in YtErrors.errorPart(raw).lowercase())
+        if (useIpv4 && !ipv4) AppLog.i(TAG, "Повторные таймауты — следующая попытка через IPv4")
+        AppLog.w(TAG, "Сетевая ошибка ($n): $last — повтор через $waitSec с")
+        DownloadRepo.update(id) {
+            if (it.status != Status.RUNNING) it
+            else it.copy(stage = Stage.WAITING, message = "Повтор через $waitSec с: $hint…", speed = "", speedBps = 0, eta = 0)
+        }
+        tracks.remove(id)
+        if (!stillRunningAfter(id, waitSec * 1000L)) return true
+        val t = DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return true
+        DownloadRepo.update(id) { if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = "Подключение…") else it }
+        again(t, useIpv4)
+        return true
+    }
+
+    // ---------- 5.15: файлы по прямой ссылке ----------
+
+    /** Заголовки, с которыми сайт отдаёт файл: UA и cookies встроенного браузера, страница-источник. */
+    private fun fileHeaders(task: DownloadTask): Map<String, String> = buildMap {
+        put("User-Agent", task.userAgent ?: BROWSER_UA)
+        task.referer?.takeIf { it != task.url }?.let { put("Referer", it) }
+        DownloadRepo.cookieHeader(task.id)?.let { put("Cookie", it) }
+    }
+
+    /** Задача становится загрузкой файла: ссылка оказалась файлом или картинкой со страницы. */
+    private fun toFileTask(
+        task: DownloadTask, url: String = task.url, referer: String? = task.referer, thumb: String? = task.thumbnail,
+        name: String, mime: String? = null, title: String? = null,
+    ): DownloadTask? {
+        DownloadRepo.update(task.id) {
+            if (it.status != Status.RUNNING) it
+            else it.copy(
+                job = "file", url = url, referer = referer, thumbnail = thumb ?: it.thumbnail, selector = "", audioOnly = false,
+                quality = FileProbe.qualityLabel(name, mime), section = null,
+                // добавлено списком ссылок — названия ещё нет: имя файла или заголовок страницы
+                title = if (it.title == it.url || it.title.isBlank()) title ?: name else it.title,
+                stage = Stage.CONNECTING, message = "Подключение…", progress = 0f, partProgress = 0f,
+            )
+        }
+        return DownloadRepo.get(task.id)?.takeIf { it.status == Status.RUNNING }
+    }
+
+    /** Ссылка без видео: файл (по заголовкам ответа) или главная картинка страницы; null — ни то ни другое. */
+    private fun fileOrImage(task: DownloadTask): DownloadTask? {
+        val rf = FileProbe.probe(task.url, fileHeaders(task))
+        if (rf.kind == FileKind.FILE) {
+            AppLog.i(TAG, "Ссылка — файл, а не видео: ${rf.name} (${rf.mime ?: "тип неизвестен"})")
+            return toFileTask(task, name = rf.name, mime = rf.mime)
+        }
+        if (rf.kind != FileKind.PAGE) return null
+        val page = PageImages.fetch(task.url, task.userAgent) ?: return null
+        val img = page.images.firstOrNull() ?: return null
+        AppLog.i(TAG, "На странице нет видео — качаю главную картинку: ${img.take(200)}")
+        return toFileTask(task, url = img, referer = task.url, thumb = img, name = FileProbe.nameFromUrl(img), title = page.title)
+    }
+
+    /**
+     * Файл по прямой ссылке (архив, документ, картинка, APK…): без yt-dlp, с докачкой после паузы
+     * и обрыва; большие файлы — в несколько соединений (как aria2c у видео).
+     */
+    private suspend fun runFile(task: DownloadTask, dir: File) {
+        val id = task.id
+        val headers = fileHeaders(task)
+        try {
+            DownloadRepo.update(id) {
+                if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = "Подключение…", part = 1, parts = 1) else it
+            }
+            val rf = FileProbe.probe(task.url, headers)
+            if (stoppedByUser(id)) return
+            if (rf.kind == FileKind.PAGE) {
+                AppLog.w(TAG, "Вместо файла сайт отдал страницу: ${rf.mime} ${rf.url.take(200)}")
+                fail(task, str(R.string.file_err_page), "Content-Type: ${rf.mime} ${rf.url}")
+                return
+            }
+            val name = fileName(task, rf)
+            val out = File(dir, name)
+            val have = File(out.path + ".part").length()
+            val free = runCatching { StatFs(cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
+            val need = requiredSpace(rf.size, have)
+            if (rf.size > 0 && free < need) {
+                AppLog.w(TAG, "Мало места для файла: нужно ${Formats.bytes(need)}, свободно ${Formats.bytes(free)}")
+                fail(task, noSpaceText(need, free), "free=$free need=$need size=${rf.size}")
+                return
+            }
+            val conns = Prefs.connections.coerceIn(1, FileDownloader.MAX_CONNECTIONS)
+            AppLog.i(TAG, "Файл: $name, " + (if (rf.size > 0) Formats.sizeText(rf.size) else "размер неизвестен") +
+                (if (rf.ranges) ", докачка есть" else ", без докачки") + (if (have > 0) ", уже есть ${Formats.sizeText(have)}" else "") +
+                (if (rf.ranges && rf.size >= FileDownloader.SPLIT_MIN && conns > 1) ", соединений до $conns" else ""))
+            DownloadRepo.update(id) {
+                if (it.status != Status.RUNNING) it
+                else it.copy(
+                    title = if (it.title == it.url || it.title.isBlank()) name else it.title,
+                    quality = if (it.quality.isBlank()) FileProbe.qualityLabel(name, rf.mime) else it.quality,
+                    expectedSize = if (rf.size > 0) rf.size else it.expectedSize, total = rf.size.coerceAtLeast(0),
+                    stage = Stage.VIDEO, message = "Загрузка файла",
+                )
+            }
+            var lastUi = 0L
+            var mark = -1L
+            var markAt = 0L
+            var bps = 0.0
+            val d = FileDownloader(out, FileProbe.headersFor(rf.url, task.url, headers), conns) progress@{ done, total, used ->
+                val now = System.currentTimeMillis()
+                if (mark < 0) { mark = done; markAt = now }
+                if (now - markAt >= 1000) {
+                    val inst = (done - mark) * 1000.0 / (now - markAt)
+                    bps = if (bps <= 0.0) inst else bps * 0.7 + inst * 0.3
+                    mark = done; markAt = now
+                }
+                if (now - lastUi < UI_INTERVAL && (total <= 0 || done < total)) return@progress
+                lastUi = now
+                val pct = if (total > 0) (done * 100f / total).coerceIn(0f, 100f) else 0f
+                val speed = bps.toLong().coerceAtLeast(0)
+                DownloadRepo.update(id) {
+                    if (it.status != Status.RUNNING) it
+                    else it.copy(
+                        stage = Stage.VIDEO, part = 1, parts = 1, progress = pct, partProgress = pct,
+                        downloaded = done, total = if (total > 0) total else 0, speedBps = speed, speed = speedText(speed),
+                        eta = if (speed > 0 && total > done) (total - done) / speed else 0, connections = used,
+                        message = "Загрузка файла",
+                    )
+                }
+            }
+            FileTransfers.register(id, d)
+            try {
+                // пауза или отмена между проверкой и регистрацией — не начинаем
+                if (stoppedByUser(id)) return
+                d.run(rf)
+            } finally {
+                FileTransfers.unregister(id, d)
+            }
+            if (stoppedByUser(id)) return
+            DownloadRepo.update(id) {
+                it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0, connections = 0)
+            }
+            if (rf.isImage) ThumbCache.fromImageFile(id, out)
+            val saved = Saver.save(this, out, task.folder, saveProgress(id))
+            val size = out.length()
+            val sec = (System.currentTimeMillis() - (DownloadRepo.get(id)?.startedAt ?: System.currentTimeMillis())) / 1000
+            AppLog.i(TAG, "Готово за ${durationText(sec)}: ${saved.path} (${Formats.sizeText(size)})")
+            DownloadRepo.update(id) {
+                it.copy(
+                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f, message = "Готово",
+                    fileSize = size, downloaded = size, total = size, finishedAt = System.currentTimeMillis(),
+                    resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
+                    speed = "", speedBps = 0, eta = 0, connections = 0,
+                )
+            }
+            dir.deleteRecursively()
+            DownloadRepo.cookieFile(id).delete()
+            netRetries.remove(id)
+            DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (stoppedByUser(id)) return
+            val raw = e.toString()
+            val msg = e.message.orEmpty()
+            if ("ENOSPC" in msg || "No space left" in msg) {
+                AppLog.e(TAG, "Нет места для файла «${task.title}»", e)
+                fail(task, str(R.string.file_err_space), raw)
+                return
+            }
+            val net = e is java.io.IOException && e !is HttpStatusException && e !is FileDownloader.Incomplete &&
+                e !is javax.net.ssl.SSLHandshakeException && e !is java.net.MalformedURLException
+            if (net && networkRetry(task, raw, ipv4 = false) { again, _ -> runFile(again, dir) }) return
+            netRetries.remove(id)
+            AppLog.e(TAG, "Файл «${task.title}» не скачался: $raw", e)
+            val text = when (val res = FileErrors.textFor(e)) {
+                null -> str(R.string.file_err_other, msg.lineSequence().firstOrNull().orEmpty().ifEmpty { e.javaClass.simpleName })
+                R.string.file_err_http -> str(res, (e as? HttpStatusException)?.code ?: 0)
+                else -> str(res)
+            }
+            fail(task, text, raw)
+        }
+    }
+
+    /** Имя файла: название задачи с расширением файла, иначе имя от сайта. */
+    private fun fileName(task: DownloadTask, rf: RemoteFile): String {
+        val ext = rf.ext
+        val title = task.title.trim()
+        val raw = when {
+            title.isEmpty() || title == task.url || title.startsWith("http://") || title.startsWith("https://") -> rf.name
+            ext.isEmpty() || FileProbe.extOf(title) == ext -> title
+            else -> "$title.$ext"
+        }
+        return (task.prefix.orEmpty() + raw).let { FileProbe.sanitize(it) }.ifEmpty { rf.name.ifEmpty { "file" } }
+    }
+
+    // ---------- 5.15: субтитры отдельно от видео ----------
+
+    /** Субтитры видео — файлом .srt или сплошным текстом .txt; само видео не качается. */
+    private suspend fun runSubs(task: DownloadTask, dir: File, clientIdx: Int, ipv4: Boolean) {
+        val id = task.id
+        val sel = Subtitles.parseSelector(task.selector)
+        if (sel == null) { fail(task, str(R.string.subs_err_none), "selector=${task.selector}"); return }
+        val isYt = task.platform == "YouTube"
+        val clients = Engine.ytClientOrder()
+        val client = if (isYt) clients.getOrElse(clientIdx) { "" } else ""
+        try {
+            DownloadRepo.update(id) {
+                if (it.status != Status.RUNNING) it
+                else it.copy(stage = Stage.VIDEO, part = 1, parts = 1, progress = 0f, partProgress = 0f, message = "Загрузка субтитров…")
+            }
+            dir.listFiles()?.forEach { it.deleteRecursively() }
+            val infoFile = task.infoJson?.let { File(it) }?.takeIf {
+                clientIdx == 0 && it.exists() && System.currentTimeMillis() - it.lastModified() < InfoFetcher.INFO_TTL
+            }
+            val req = (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
+                if (infoFile != null) addOption("--load-info-json", infoFile.absolutePath)
+                addOption("--skip-download")
+                addOption(if (sel.auto) "--write-auto-subs" else "--write-subs")
+                addOption("--sub-langs", Subtitles.langPattern(sel.lang))
+                addOption("--sub-format", "vtt/srt/best")
+                addOption("-o", dir.absolutePath + "/subs.%(ext)s")
+                addOption("--no-playlist")
+                addOption("--socket-timeout", "20")
+                if (isYt) addOption("--extractor-args", Engine.ytExtractorArgs(client))
+                if (ipv4 && !Prefs.forceIpv4) addOption("--force-ipv4")
+                task.referer?.let { addOption("--referer", it) }
+                Engine.applyCommon(this)
+            }
+            val resp = Engine.execute(req, processId = id)
+            Engine.logWarnings(TAG, resp.err)
+            if (stoppedByUser(id)) return
+            val got = dir.listFiles()?.filter { it.isFile && it.name.startsWith("subs.") && it.length() > 0 && !it.name.endsWith(".part") }
+                ?.maxByOrNull { it.length() }
+            if (got == null) {
+                AppLog.w(TAG, "Субтитров «${sel.lang}» нет: ${YtErrors.warnings(resp.err).lastOrNull().orEmpty()}")
+                val busy = "429" in resp.err
+                fail(task, str(if (busy) R.string.subs_err_429 else R.string.subs_err_none), resp.err.ifEmpty { "no subtitle file" })
+                return
+            }
+            DownloadRepo.update(id) { if (it.status == Status.RUNNING) it.copy(stage = Stage.POSTPROCESS, progress = 60f, message = "Обработка…") else it }
+            val ext = got.extension.lowercase()
+            val text = if (ext == "vtt" || ext == "srt") got.readText()
+            else {
+                // ttml, srv3, ass… — ffmpeg переводит в SRT
+                val conv = File(dir, "conv.srt")
+                FFmpegTool.run(this, id, listOf("-hide_banner", "-y", "-i", got.absolutePath, conv.absolutePath), 0) { }
+                conv.readText()
+            }
+            var cues = Subtitles.parse(text)
+            if (sel.auto) cues = Subtitles.dedupeRolling(cues)
+            if (cues.isEmpty()) { fail(task, str(R.string.subs_err_empty), "empty: ${got.name}"); return }
+            val base = FileProbe.sanitize(task.title.ifBlank { "subtitles" }, 150)
+            val code = sel.lang.removeSuffix("-orig")
+            val outFile = if (task.job == "text") File(dir, "$base.$code.txt").apply { writeText(Subtitles.toText(cues)) }
+            else File(dir, "$base.$code.srt").apply { writeText(Subtitles.toSrt(cues)) }
+            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f) }
+            val saved = Saver.save(this, outFile, task.folder, null)
+            AppLog.i(TAG, "Субтитры готовы: ${saved.path} (${cues.size} реплик)")
+            DownloadRepo.update(id) {
+                it.copy(
+                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f, message = "Готово",
+                    fileSize = outFile.length(), finishedAt = System.currentTimeMillis(),
+                    resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
+                )
+            }
+            dir.deleteRecursively()
+            DownloadRepo.cookieFile(id).delete()
+            netRetries.remove(id)
+            DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (stoppedByUser(id)) return
+            val raw = e.message ?: e.toString()
+            Engine.logWarnings(TAG, raw)
+            val errText = YtErrors.errorPart(raw)
+            // YouTube отказал этому клиенту — следующий, как у видео
+            if (isYt && ("HTTP Error 403" in errText || "Sign in to confirm" in errText) && clientIdx + 1 < clients.size) {
+                AppLog.w(TAG, "Субтитры: 403 с клиентом «${client.ifEmpty { "по умолчанию" }}» — пробую следующий")
+                return runSubs(DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return, dir, clientIdx + 1, ipv4)
+            }
+            if (isNetworkError(raw) && networkRetry(task, raw, ipv4) { again, v4 -> runSubs(again, dir, clientIdx, v4) }) return
+            netRetries.remove(id)
+            AppLog.e(TAG, "Субтитры «${task.title}» не скачались: ${YtErrors.lastError(raw)}", e)
+            fail(task, if ("429" in errText) str(R.string.subs_err_429) else humanError(raw), raw)
         }
     }
 
@@ -282,42 +757,75 @@ class DownloadService : Service() {
             val src = Uri.parse(task.url)
             val name = (task.title.ifBlank { "file" }).replace(Regex("[\\\\/:*?\"<>|%]"), "_").take(100)
             val srcExt = sourceName(src).substringAfterLast('.', "").lowercase().takeIf { it.length in 2..4 } ?: "mp4"
-            val input = File(dir, "input.$srcExt")
-            if (!input.exists() || input.length() == 0L) {
-                (if (src.scheme == "file" || src.scheme == null) java.io.FileInputStream(File(src.path ?: task.url))
-                else contentResolver.openInputStream(src) ?: error("Нет доступа к файлу"))
-                    .use { inp -> input.outputStream().use { inp.copyTo(it, 1 shl 20) } }
+            // 5.15: файл, присланный в приложение («Поделиться»), уже лежит у нас — без второй копии
+            val local = if (src.scheme == "file" || src.scheme == null) File(src.path ?: task.url) else null
+            if (local != null && !local.isFile) { fail(task, str(R.string.job_err_source), "missing: $local"); return }
+            val input = local ?: File(dir, "input.$srcExt")
+            if (local == null && (!input.exists() || input.length() == 0L)) {
+                val inp = try {
+                    contentResolver.openInputStream(src)
+                } catch (e: Exception) {
+                    // файл удалили, переместили или доступ к нему отозван
+                    AppLog.w(TAG, "Исходный файл недоступен: ${e.message}")
+                    null
+                }
+                if (inp == null) { fail(task, str(R.string.job_err_source), "no access: $src"); return }
+                inp.use { i -> input.outputStream().use { i.copyTo(it, 1 shl 20) } }
             }
             val job = task.job!!
             val trim = task.section?.let { sectionBounds(it) }
-            val suffix = if (trim != null) " (${durationText(trim.first).ifEmpty { "0:00" }}–${durationText(trim.second)})" else ""
+            val height = if (job == "compress") task.selector.toIntOrNull()?.takeIf { it in 144..2160 } ?: 720 else 0
+            val suffix = when {
+                trim != null -> " (${durationText(trim.first).ifEmpty { "0:00" }}–${durationText(trim.second)})"
+                job == "compress" -> " (${height}p)"
+                else -> ""
+            }
             val out = File(dir, "$name$suffix.${FFmpegTool.outExt(job, input.name)}")
             if (out.absolutePath == input.absolutePath) error("Имя результата совпало с исходным")
             DownloadRepo.update(id) {
-                it.copy(stage = Stage.POSTPROCESS, message = if (job == "trim") "Вырезаю фрагмент…" else "Конвертирую в ${job.uppercase()}…")
+                it.copy(stage = Stage.POSTPROCESS, message = when (job) {
+                    "trim" -> "Вырезаю фрагмент…"
+                    "compress" -> "Сжимаю видео до ${height}p…"
+                    else -> "Конвертирую в ${job.uppercase()}…"
+                })
             }
             val hint = trim?.let { it.second - it.first } ?: 0L
             var lastUi = 0L
-            FFmpegTool.run(this, id, FFmpegTool.args(job, input, out, trim), hint) { pct ->
+            // обложку переносим, только если она есть в исходнике как картинка, а не кадр видео
+            val cover = if (job == "mp3" || job == "m4a") FFmpegTool.coverStream(this, input) else null
+            val onPct: (Float) -> Unit = { pct ->
                 val now = System.currentTimeMillis()
                 if (now - lastUi > 400) {
                     lastUi = now
                     DownloadRepo.update(id) { it.copy(progress = pct, partProgress = pct) }
                 }
             }
+            try {
+                FFmpegTool.run(this, id, FFmpegTool.args(job, input, out, trim, cover, height), hint, onPct)
+            } catch (e: Exception) {
+                if (job != "compress" || stoppedByUser(id) || "libx264" !in e.message.orEmpty()) throw e
+                AppLog.w(TAG, "В ffmpeg нет x264 — сжимаю кодером MPEG-4")
+                FFmpegTool.run(this, id, FFmpegTool.args(job, input, out, trim, cover, height, encoder = "mpeg4"), hint, onPct)
+            }
             if (stoppedByUser(id)) return
             if (!out.exists() || out.length() == 0L) error("ffmpeg не создал файл")
             DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f) }
-            val saved = Saver.save(this, out, task.folder)
+            val saved = Saver.save(this, out, task.folder, saveProgress(id))
             AppLog.i(TAG, "Готово: ${saved.path} (${Formats.sizeText(out.length())})")
+            // сжатие, которое не уменьшило файл (видео и так маленькое), — честно об этом
+            val notSmaller = job == "compress" && out.length() >= input.length()
+            if (job == "compress") AppLog.i(TAG, "Сжатие: ${Formats.sizeText(input.length())} → ${Formats.sizeText(out.length())}")
             DownloadRepo.update(id) {
                 it.copy(
                     status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f,
-                    message = "Готово", fileSize = out.length(), finishedAt = System.currentTimeMillis(),
+                    message = if (notSmaller) "Готово · файл не стал меньше" else "Готово",
+                    fileSize = out.length(), finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                 )
             }
             dir.deleteRecursively()
+            // копия присланного файла больше не нужна
+            if (local != null && LocalFiles.isIncoming(this, local)) local.delete()
             DownloadRepo.get(id)?.let { Notifications.done(this, it, true) }
         } catch (e: Throwable) {
             if (stoppedByUser(id)) return
@@ -366,34 +874,42 @@ class DownloadService : Service() {
         return st == Status.PAUSED || st == Status.CANCELED || st == Status.QUEUED || st == null
     }
 
+    /** Ждёт [ms]; false — задачу за это время остановили (пауза, отмена, возврат в очередь). */
+    private suspend fun stillRunningAfter(id: String, ms: Long): Boolean =
+        withTimeoutOrNull(ms) {
+            DownloadRepo.tasks.first { l -> l.find { it.id == id }?.status != Status.RUNNING }
+        } == null
+
     private var netWatcher: Job? = null
 
-    /** Пропала сеть (или осталась только мобильная при «Только по Wi-Fi») — идущие загрузки встают в очередь. */
+    /**
+     * Пропала сеть (или осталась только мобильная при «Только по Wi-Fi») — идущие загрузки встают
+     * в очередь. Не сразу (D4): если сеть вернулась за несколько секунд, ничего не трогаем —
+     * yt-dlp и aria2c сами переживают короткий обрыв (--retries, --max-tries).
+     */
+    @OptIn(FlowPreview::class)
     private fun watchNetwork() {
         if (netWatcher?.isActive == true) return
         netWatcher = scope.launch {
-            NetworkGate.state.collect { n ->
-                val reason = NetworkGate.waitReason(n) ?: return@collect
-                DownloadRepo.tasks.value.filter { it.status == Status.RUNNING && it.stage != Stage.SAVING }.forEach {
-                    AppLog.w(TAG, "$reason: «${it.title}» ждёт")
-                    DownloadRepo.requeue(it.id, reason)
+            NetworkGate.state
+                .debounce { n -> NetworkGate.stopDelay(n) }
+                .collect { n ->
+                    val reason = NetworkGate.waitReason(n) ?: return@collect
+                    // конвертация и обрезка готового файла сеть не используют
+                    DownloadRepo.tasks.value.filter {
+                        it.status == Status.RUNNING && it.stage != Stage.SAVING && !NetworkGate.allowedFor(it, n)
+                    }.forEach {
+                        AppLog.w(TAG, "$reason: «${it.title}» ждёт")
+                        DownloadRepo.requeue(it.id, reason, NetworkGate.waitKind(n))
+                    }
                 }
-            }
         }
     }
 
     /** Сколько раз загрузка уже вставала в очередь из-за сетевой ошибки. */
     private val netRetries = ConcurrentHashMap<String, Int>()
 
-    private fun isNetworkError(raw: String): Boolean {
-        val r = raw.lowercase()
-        return listOf(
-            "unable to resolve host", "network is unreachable", "timed out", "connection reset",
-            "connection refused", "connection aborted", "temporary failure in name resolution",
-            "failed to resolve", "no address associated", "software caused connection abort",
-            "remote end closed connection", "incompleteread", "errno 101", "errno 104", "errno 110",
-        ).any { it in r }
-    }
+    private fun isNetworkError(raw: String): Boolean = YtErrors.isNetworkError(raw)
 
     private fun fail(task: DownloadTask, msg: String, raw: String) {
         DownloadRepo.update(task.id) {
@@ -405,18 +921,27 @@ class DownloadService : Service() {
 
     private fun buildRequest(
         task: DownloadTask, dir: File, useAria: Boolean, conns: Int, infoFile: File?, client: String, resultFile: File,
+        ipv4: Boolean = false,
     ) = (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
         if (infoFile != null) addOption("--load-info-json", infoFile.absolutePath)
         // точный путь готового файла (после склейки и всех обработок); в отличие от --print
         // не включает тихий режим, поэтому строки прогресса продолжают приходить
         // у опции два аргумента, поэтому она передаётся целиком как отдельные команды
         addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath.replace("%", "%%")))
+        // что скачалось на самом деле — для карточки («1080p · H.264 · AAC»)
+        addCommands(listOf("--print-to-file", "after_move:%(height)s|%(vcodec)s|%(acodec)s",
+            DownloadRepo.formatInfoFile(task.id).absolutePath.replace("%", "%%")))
+        if (ipv4 && !Prefs.forceIpv4) addOption("--force-ipv4")
         if (task.platform == "YouTube") addOption("--extractor-args", Engine.ytExtractorArgs(client))
         addOption("-f", task.selector)
         // видео со страницы во встроенном браузере: сайт отдаёт поток только «своим»
         task.referer?.let {
             addOption("--referer", it)
-            addOption("--add-header", "User-Agent:" + BROWSER_UA)
+            // D14: тот же UA и cookies, что у WebView, — CDN часто привязывает ссылку к сессии
+            addOption("--add-header", "User-Agent:" + (task.userAgent ?: BROWSER_UA))
+            DownloadRepo.cookieHeader(task.id)?.let { c -> addOption("--add-header", "Cookie:$c") }
+            // повтор через адрес страницы: на ней может быть несколько роликов — берём первый
+            if (task.url == it) addOption("--playlist-items", "1")
         }
         // номер серии — обычный текст в начале шаблона (знак % в нём экранирован)
         addOption("-o", dir.absolutePath + "/" + (task.prefix?.replace("%", "%%") ?: "") + Prefs.nameTemplate)
@@ -430,7 +955,8 @@ class DownloadService : Service() {
             // фрагмент вырезает только ffmpeg — никаких других загрузчиков, иначе скачается всё видео
             addOption("--download-sections", it)
             addOption("--downloader", "ffmpeg")
-            addOption("--force-keyframes-at-cuts")
+            // «Точно» — с перекодированием (долго, греет телефон); по умолчанию — по ключевым кадрам
+            if (task.preciseCut) addOption("--force-keyframes-at-cuts")
         }
         addOption("--newline")
         // строка прогресса не чаще двух раз в секунду: меньше работы Python и разбора вывода
@@ -465,10 +991,12 @@ class DownloadService : Service() {
             addOption("--audio-quality", "0")
         } else {
             addOption("--merge-output-format", Prefs.container)
-            if (Prefs.subtitles) {
+            if (Prefs.subtitles && !task.noSubs) {
                 addOption("--write-subs")
                 addOption("--sub-langs", Prefs.subLangs)
                 addOption("--embed-subs")
+                // YouTube отвечает 429 на частые запросы субтитров — пауза в секунду между языками (D7)
+                if (task.platform == "YouTube") addOption("--sleep-subtitles", "1")
             }
         }
         if (Prefs.embedThumbnail && !(task.audioOnly && Prefs.audioFormat == "opus")) {
@@ -494,7 +1022,10 @@ class DownloadService : Service() {
         if (task.status != Status.RUNNING) return
 
         FORMATS_RE.find(l)?.let { m ->
-            tr.parts = if (task.audioOnly) 1 else m.groupValues[1].split('+').size.coerceIn(1, 2)
+            val ids = m.groupValues[1].split('+')
+            tr.parts = if (task.audioOnly) 1 else ids.size.coerceIn(1, 2)
+            // настоящие доли видео и звука вместо «90 / 10»: размеры форматов из info.json карточки
+            if (tr.parts == 2) formatSizes(task.infoJson, ids).take(2).forEachIndexed { i, v -> tr.sizes[i] = v }
             DownloadRepo.update(id) { it.copy(parts = tr.parts) }
             return
         }
@@ -550,14 +1081,16 @@ class DownloadService : Service() {
             if (tr.part == 0) tr.part = 1
             else if (pct + 50f < tr.lastPct && tr.part < tr.parts) tr.part++
             tr.lastPct = pct
+            noteSize(tr, total)
             val now2 = System.currentTimeMillis()
             if (now2 - tr.lastUi < UI_INTERVAL) return
             tr.lastUi = now2
             val stage = stageFor(task, tr)
+            val allEta = overallEta(tr, pct, bps, eta)
             DownloadRepo.update(id) {
                 it.copy(
                     stage = stage, part = tr.part, parts = tr.parts, partProgress = pct, progress = overall(tr, pct),
-                    total = total, downloaded = done, speedBps = bps, speed = speedText(bps), eta = eta,
+                    total = total, downloaded = done, speedBps = bps, speed = speedText(bps), eta = allEta,
                     connections = conn, fragment = "", message = stage.title,
                 )
             }
@@ -577,14 +1110,18 @@ class DownloadService : Service() {
             val frag = if (m.groupValues[6].isNotEmpty()) "${m.groupValues[6]}/${m.groupValues[7]}" else ""
             if (tr.part == 0) tr.part = 1
             tr.lastPct = pct
+            // у фрагментных потоков (HLS/DASH) «~» — оценка, она плавает; верим только точному размеру
+            if (!l.contains(" of ~")) noteSize(tr, total)
             val stage = stageFor(task, tr)
+            val bps = parseSpeed(speedTxt)
+            val allEta = overallEta(tr, pct, bps, eta)
             DownloadRepo.update(id) {
                 it.copy(
                     stage = stage, part = tr.part, parts = tr.parts, connections = 0,
                     partProgress = pct, progress = overall(tr, pct),
                     total = total, downloaded = (total * pct / 100).toLong(),
                     speed = speedTxt.replace("iB", "Б").replace("B/s", "Б/с"),
-                    speedBps = parseSpeed(speedTxt), eta = eta, fragment = frag,
+                    speedBps = bps, eta = allEta, fragment = frag,
                     message = stage.title,
                 )
             }
@@ -602,12 +1139,37 @@ class DownloadService : Service() {
         else -> Stage.VIDEO
     }
 
-    /** Видео обычно ~90% объёма, звук ~10%. */
-    private fun overall(tr: Track, pct: Float): Float = when {
-        tr.parts < 2 -> pct
-        tr.part <= 1 -> pct * 0.9f
-        else -> 90f + pct * 0.1f
-    }.coerceIn(0f, 100f)
+    /** Общий прогресс по долям частей в байтах; не убывает в пределах попытки. */
+    private fun overall(tr: Track, pct: Float): Float {
+        val v = overallProgress(tr.parts, tr.part, pct, tr.sizes)
+        tr.lastOverall = maxOf(tr.lastOverall, v)
+        return tr.lastOverall
+    }
+
+    /** Точный размер текущей части — из строки прогресса (он надёжнее оценки из info.json). */
+    private fun noteSize(tr: Track, total: Long) {
+        if (total > 0 && tr.parts == 2 && tr.part in 1..2) tr.sizes[tr.part - 1] = total
+    }
+
+    /** Время до конца всей задачи (видео + звук), а не только текущей части. */
+    private fun overallEta(tr: Track, pct: Float, bps: Long, partEta: Long): Long {
+        if (tr.parts < 2 || tr.part >= 2 || bps <= 0) return partEta
+        val audio = tr.sizes[1].takeIf { it > 0 } ?: return partEta
+        return partEta + audio / bps
+    }
+
+    /** Прогресс копирования в «Загрузки» — для файлов в несколько ГБ это десятки секунд. */
+    private fun saveProgress(id: String): (Float) -> Unit {
+        var last = 0L
+        return { f ->
+            val now = System.currentTimeMillis()
+            if (now - last >= UI_INTERVAL) {
+                last = now
+                val pct = (f * 100).toInt().coerceIn(0, 100)
+                DownloadRepo.update(id) { it.copy(message = "Сохраняю в «Загрузки»… $pct%", partProgress = pct.toFloat()) }
+            }
+        }
+    }
 
     // ---------- Уведомление ----------
 
@@ -620,10 +1182,13 @@ class DownloadService : Service() {
                 val key = Notifications.summaryKey()
                 if (key != last) {
                     last = key
-                    try {
-                        NotificationManagerCompat.from(this@DownloadService)
-                            .notify(Notifications.ID_PROGRESS, Notifications.summary(this@DownloadService))
-                    } catch (_: SecurityException) {
+                    val n = Notifications.summary(this@DownloadService)
+                    // после onDestroy уведомление не публикуем — иначе оно «зависло» бы после остановки
+                    synchronized(gate) {
+                        if (!destroyed) try {
+                            NotificationManagerCompat.from(this@DownloadService).notify(Notifications.ID_PROGRESS, n)
+                        } catch (_: SecurityException) {
+                        }
                     }
                 }
                 delay(1000)
@@ -631,6 +1196,22 @@ class DownloadService : Service() {
         }
     }
 
+    private var lockWatcher: Job? = null
+
+    /**
+     * D6: wakelock держится, только пока что-то качается. Ожидание сети или Wi-Fi батарею не тратит —
+     * процесс разбудит NetworkCallback. Отпускаем через 3 с, чтобы не дёргать его между задачами.
+     */
+    private fun watchWakeLock() {
+        if (lockWatcher?.isActive == true) return
+        lockWatcher = scope.launch {
+            DownloadRepo.tasks.map { l -> l.any { it.status == Status.RUNNING } }.distinctUntilChanged().collectLatest { running ->
+                if (running) acquireWakeLock() else { delay(3_000); releaseWakeLock() }
+            }
+        }
+    }
+
+    @Synchronized
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(POWER_SERVICE) as PowerManager
@@ -640,8 +1221,17 @@ class DownloadService : Service() {
         }
     }
 
+    @Synchronized
     private fun releaseWakeLock() {
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+    }
+
+    /** Что скачалось на самом деле: «1080p · H.264 · AAC» (из --print-to-file). */
+    private fun readActual(id: String, audioOnly: Boolean): String? {
+        val f = DownloadRepo.formatInfoFile(id)
+        val line = runCatching { f.readLines() }.getOrNull()?.map { it.trim() }?.lastOrNull { it.isNotEmpty() }
+        f.delete()
+        return line?.let { actualText(it, audioOnly) }
     }
 
     /**
@@ -651,12 +1241,22 @@ class DownloadService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         AppLog.w(TAG, "Система остановила фоновые загрузки (лимит Android на 6 часов) — ставлю на паузу")
         DownloadRepo.pauseAll(reason = "Лимит Android на фоновую работу — нажмите «Продолжить»")
-        finish()
+        // остановиться нужно за несколько секунд, иначе система завершит приложение с ошибкой
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
+    /** Единственное место освобождения ресурсов (D3): сюда приходят все пути остановки. */
     override fun onDestroy() {
+        synchronized(gate) { destroyed = true }
+        ticker?.cancel()
+        netWatcher?.cancel()
+        lockWatcher?.cancel()
         scope.cancel()
         releaseWakeLock()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        // если что-то ещё в очереди (сервис убила система) — расписание подхватит
+        Scheduler.arm(this)
         super.onDestroy()
     }
 
@@ -666,9 +1266,82 @@ class DownloadService : Service() {
         const val ACTION_CANCEL_ALL = "com.ytloader.CANCEL_ALL"
         const val ACTION_RETRY = "com.ytloader.RETRY"
         const val ACTION_RESUME_ALL = "com.ytloader.RESUME_ALL"
+        const val ACTION_PAUSE = "com.ytloader.PAUSE"
+        const val ACTION_CANCEL = "com.ytloader.CANCEL"
+        const val ACTION_ALLOW_MOBILE = "com.ytloader.ALLOW_MOBILE"
         const val EXTRA_ID = "id"
         private const val UI_INTERVAL = 350L
         private const val MIN_FREE = 200L * 1024 * 1024
+        /** Сколько ждать ответа карточки видео, прежде чем анализировать ссылку самой загрузке. */
+        private const val CARD_WAIT_MS = 45_000L
+
+        /** Сколько места нужно для загрузки (D12): 2,1 × размер + 200 МБ запаса минус уже скачанное. */
+        fun requiredSpace(expected: Long, alreadyHave: Long = 0): Long =
+            if (expected <= 0) MIN_FREE else maxOf(MIN_FREE, (expected * 2.1).toLong() + MIN_FREE - alreadyHave)
+
+        fun noSpaceText(need: Long, free: Long): String =
+            "Мало места: нужно ≈ ${Formats.bytes(need)}, свободно ${Formats.bytes(free)}. " +
+                "Освободите место или очистите кэш (Настройки → Очистить кэш)"
+
+        /** «1080|avc1.640028|mp4a.40.2» → «1080p · H.264 · AAC» */
+        fun actualText(line: String, audioOnly: Boolean): String? {
+            val p = line.split('|')
+            val h = p.getOrNull(0)?.toIntOrNull()
+            val v = p.getOrNull(1).orEmpty().takeUnless { it == "none" || it == "NA" }.orEmpty()
+            val a = p.getOrNull(2).orEmpty().lowercase()
+            val audio = when {
+                a.startsWith("mp4a") || a == "aac" -> "AAC"
+                a.startsWith("opus") -> "Opus"
+                a.startsWith("mp3") -> "MP3"
+                a.startsWith("vorbis") -> "Vorbis"
+                a.startsWith("flac") -> "FLAC"
+                a.isEmpty() || a == "none" || a == "na" -> null
+                else -> a.substringBefore('.')
+            }
+            val parts = if (audioOnly || v.isEmpty()) listOfNotNull(audio)
+                else listOfNotNull(h?.let { "${it}p" }, Engine.codecName(v).takeIf { it != "—" }, audio)
+            return parts.joinToString(" · ").ifEmpty { null }
+        }
+
+        /** «Готово», «Готово · без субтитров», «Готово · 720p — выбранного качества не было». */
+        fun doneMessage(t: DownloadTask, actual: String?): String = buildString {
+            append("Готово")
+            if (t.quality.endsWith("→ доступное") && actual != null) append(" · ").append(actual.substringBefore(" · ")).append(" — выбранного качества не было")
+            if (t.noSubs) append(" · без субтитров")
+        }
+
+        /**
+         * Общий прогресс задачи из видео и звука. Доли — по размерам частей [sizes] (байты),
+         * если оба известны; иначе прежнее приближение «видео ≈ 90%, звук ≈ 10%».
+         */
+        fun overallProgress(parts: Int, part: Int, pct: Float, sizes: LongArray): Float {
+            if (parts < 2) return pct.coerceIn(0f, 100f)
+            val v = sizes.getOrElse(0) { 0L }
+            val a = sizes.getOrElse(1) { 0L }
+            val wv = if (v > 0 && a > 0) (v.toDouble() / (v + a)).toFloat().coerceIn(0.05f, 0.995f) else 0.9f
+            val r = if (part <= 1) pct * wv else wv * 100f + pct * (1 - wv)
+            return r.coerceIn(0f, 100f)
+        }
+
+        /** Размеры форматов «137», «140» из info.json карточки (filesize или filesize_approx); 0 — неизвестно. */
+        fun formatSizes(infoJson: String?, ids: List<String>): List<Long> {
+            val f = infoJson?.let { File(it) }?.takeIf { it.isFile && it.length() < 32L shl 20 } ?: return emptyList()
+            return try {
+                val formats = org.json.JSONObject(f.readText()).optJSONArray("formats") ?: return emptyList()
+                ids.map { want ->
+                    var size = 0L
+                    for (i in 0 until formats.length()) {
+                        val o = formats.optJSONObject(i) ?: continue
+                        if (o.optString("format_id") != want) continue
+                        size = o.optLong("filesize").takeIf { it > 0 } ?: o.optDouble("filesize_approx", 0.0).toLong()
+                        break
+                    }
+                    size
+                }
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
 
         /** «Песня [dQw4w9WgXcQ].mp4» → «Песня» */
         fun titleFromFile(f: File): String =
@@ -767,32 +1440,7 @@ class DownloadService : Service() {
             else -> "%.0f КБ/с".format(bps / 1024.0)
         }
 
-        /** Понятное объяснение частых ошибок yt-dlp. */
-        fun humanError(raw: String): String {
-            val r = raw.lowercase()
-            return when {
-                "sign in to confirm" in r || "not a bot" in r ->
-                    "YouTube просит вход: Настройки → Аккаунт → «Войти в YouTube»"
-                "private video" in r -> "Видео приватное"
-                "subscriber" in r && "only" in r -> "Только для подписчиков — войдите в аккаунт: Настройки → Аккаунт"
-                "members-only" in r || "join this channel" in r -> "Только для спонсоров канала"
-                "age" in r && ("restricted" in r || "confirm your age" in r) -> "Ограничение по возрасту — войдите в YouTube: Настройки → Аккаунт"
-                "aria2c exited" in r -> "Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»"
-                "drm" in r -> "Видео защищено DRM, скачать нельзя"
-                "unsupported url" in r -> "Сайт не поддерживается"
-                "http error 403" in r && "older than" in r -> "YouTube отклонил запрос: yt-dlp устарел. Обновите движок (нужен интернет без обрывов)"
-                "http error 403" in r -> "Доступ запрещён (403). Обновите движок yt-dlp или загрузите cookies"
-                "failed to update" in r -> "Не удалось обновить yt-dlp: обрыв соединения. Попробуйте без VPN или позже"
-                "http error 429" in r || "too many requests" in r -> "Слишком много запросов. Подождите и повторите"
-                "http error 404" in r || "not found" in r -> "Видео не найдено (404)"
-                "unable to resolve host" in r || "network is unreachable" in r || "timed out" in r ||
-                    "connection reset" in r -> "Проблема с интернетом"
-                "no space left" in r -> "Недостаточно места на телефоне"
-                "requested format is not available" in r -> "Выбранное качество недоступно"
-                "is offline" in r -> "Стрим сейчас не идёт"
-                else -> "Ошибка: " + raw.lineSequence().lastOrNull { it.contains("ERROR", true) }
-                    ?.substringAfter("ERROR:")?.trim()?.take(160).orEmpty().ifEmpty { raw.take(160) }
-            }
-        }
+        /** Понятное объяснение частых ошибок yt-dlp (D10: по строкам «ERROR:» и целым фразам). */
+        fun humanError(raw: String): String = YtErrors.human(raw)
     }
 }

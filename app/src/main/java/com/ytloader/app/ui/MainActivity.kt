@@ -23,7 +23,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.appcompat.widget.PopupMenu
-import coil.load
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -57,6 +56,9 @@ class MainActivity : AppCompatActivity() {
         /** Встроенный браузер: открыть эту страницу */
         const val EXTRA_URL = "url"
         private const val KEY_TAB = "tab"
+        /** Время последнего проверенного содержимого буфера обмена (U1) */
+        @Volatile internal var lastClipStamp = 0L
+
         /** Общая кривая анимаций: мягкий старт и плавный «доезд» */
         internal val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
     }
@@ -72,6 +74,10 @@ class MainActivity : AppCompatActivity() {
 
     internal val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** 5.15: «Файл с телефона…» — видео и звук для MP3, сжатия и фрагмента */
+    internal val localPicker =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> onLocalPicked(uris) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -115,6 +121,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.engineUpdateBtn.setOnClickListener { updateEngine() }
+        // подписи в рядах кнопок — целиком и одного размера (узкий экран, крупный шрифт)
+        fitTextRow(listOf(b.coverChip, b.clipChip, b.subsChip, b.openChip), maxSp = 12f)
+        fitTextRow(listOf(b.quickBest, b.quickEco, b.quickAudio), maxSp = 14f)
+        fitTextRow(listOf(b.modeVideoLabel, b.modeAudioLabel), maxSp = 15f)
         setupFriendlyUi()
         setupTabs()
         hero = HeroController(
@@ -129,8 +139,12 @@ class MainActivity : AppCompatActivity() {
             },
         )
         renderRecents()
-        b.clipChip.addOnCheckedChangeListener { _, on -> b.clipSection.visibility = if (on) View.VISIBLE else View.GONE }
+        b.clipChip.addOnCheckedChangeListener { _, on ->
+            b.clipSection.visibility = if (on) View.VISIBLE else View.GONE
+            b.clipPrecise.visibility = b.clipSection.visibility
+        }
         b.coverChip.setOnClickListener { saveCover() }
+        b.subsChip.setOnClickListener { pressBounce(it); askSubtitles() }
         b.openChip.setOnClickListener {
             info?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) } }
         }
@@ -162,12 +176,22 @@ class MainActivity : AppCompatActivity() {
 
         observe()
         resumeInterruptedDownloads()
-        offerCrashReport()
-        askNotificationPermission()
         if (savedInstanceState == null) handleIntent(intent)
         // после выгрузки из памяти возвращаемся на ту же вкладку
         if (savedInstanceState?.getInt(KEY_TAB) == R.id.nav_downloads) b.root.post { openTab(R.id.nav_downloads) }
-        checkAppUpdate()
+        showStartupDialog()
+    }
+
+    /**
+     * U2: не больше одного диалога за запуск, по важности: отчёт о сбое → знакомство →
+     * новая версия. Разрешение на уведомления — не здесь, а при первой загрузке.
+     */
+    internal fun showStartupDialog() {
+        when {
+            offerCrashReport() -> Unit
+            !Prefs.onboarded -> showOnboarding()
+            else -> checkAppUpdate()
+        }
     }
 
     override fun onDestroy() {
@@ -215,9 +239,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Прошлый запуск закончился падением — предлагаем отправить отчёт. */
-    internal fun offerCrashReport() {
-        if (!com.ytloader.app.CrashReport.pending()) return
+    /** Прошлый запуск закончился падением — предлагаем отправить отчёт. true — диалог показан. */
+    internal fun offerCrashReport(): Boolean {
+        if (!com.ytloader.app.CrashReport.pending()) return false
         MaterialAlertDialogBuilder(this)
             .setTitle(str(R.string.main_grabbit_zakrylsya_s_oshibkoy))
             .setMessage(str(R.string.main_otpravte_otchet_razrabotchiku_tak))
@@ -228,6 +252,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(str(R.string.main_ne_otpravlyat)) { _, _ -> com.ytloader.app.CrashReport.dismiss() }
             .setOnCancelListener { com.ytloader.app.CrashReport.dismiss() }
             .show()
+        return true
     }
 
     /** Приложение закрылось во время загрузок — продолжаем их, как только история прочитана. */
@@ -240,10 +265,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    internal fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    /**
+     * U2: разрешение на уведомления спрашиваем один раз — при первой загрузке и с пояснением,
+     * зачем оно (прогресс и «готово»), а не системным окном поверх знакомства с приложением.
+     */
+    internal fun askNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33 || Prefs.notifAsked || isFinishing) return
+        Prefs.notifAsked = true
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        MaterialAlertDialogBuilder(this)
+            .setIcon(R.drawable.ic_notify)
+            .setTitle(str(R.string.notif_ask_title))
+            .setMessage(str(R.string.notif_ask_text))
+            .setPositiveButton(str(R.string.notif_ask_ok)) { _, _ -> notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            .setNegativeButton(str(R.string.notif_ask_no), null)
+            .show()
     }
 
     // ---------- Ввод ссылки ----------
@@ -268,6 +304,15 @@ class MainActivity : AppCompatActivity() {
             fetch()
             return
         }
+        // 5.15: прислали видео или звук (галерея, файлы, мессенджер) — обработать без интернета
+        if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+            val streams = sharedStreams(intent)
+            if (streams.isNotEmpty()) {
+                intent.action = null
+                receiveShared(streams)
+                return
+            }
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         val urls = extractUrls(shared)
@@ -283,6 +328,25 @@ class MainActivity : AppCompatActivity() {
 
     internal var pendingPaste = false
 
+    /**
+     * U1: буфер читаем, только если его содержимое сменилось с прошлой проверки. Время копирования
+     * (Android 8+) хранится на весь процесс — после поворота экрана тоже не перечитываем.
+     */
+    private fun clipChanged(desc: android.content.ClipDescription): Boolean {
+        if (Build.VERSION.SDK_INT < 26) return true
+        val stamp = desc.timestamp
+        if (stamp != 0L && stamp == lastClipStamp) return false
+        lastClipStamp = stamp
+        return true
+    }
+
+    /** Android 12+: система уже классифицировала текст — если на ссылку не похоже, не читаем. */
+    private fun mayBeLink(desc: android.content.ClipDescription): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        if (desc.classificationStatus != android.content.ClipDescription.CLASSIFICATION_COMPLETE) return true
+        return desc.getConfidenceScore(android.view.textclassifier.TextClassifier.TYPE_URL) >= 0.5f
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && pendingPaste) { pendingPaste = false; pasteFromClipboard(); return }
@@ -290,8 +354,11 @@ class MainActivity : AppCompatActivity() {
         // буфер обмена на некоторых прошивках бросает исключения — не падаем из-за него
         val text = runCatching {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            // описание буфера читается без системного тоста «вставлено из буфера» — само содержимое нет (U1)
             val desc = cm.primaryClipDescription ?: return
+            if (!clipChanged(desc)) return
             if (!desc.hasMimeType("text/plain") && !desc.hasMimeType("text/uri-list") && !desc.hasMimeType("text/html")) return
+            if (!mayBeLink(desc)) return
             cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
         }.getOrNull().orEmpty()
         val url = extractUrl(text) ?: return
@@ -299,8 +366,7 @@ class MainActivity : AppCompatActivity() {
         lastOfferedClip = url
         b.clipCardUrl.text = url
         b.clipCard.reveal()
-        // скорее всего, ссылку сейчас откроют — начинаем получать информацию заранее
-        vm.prefetch(url)
+        // U1: без автопредзагрузки — ссылка уходит в сеть, только когда пользователь нажмёт «Открыть»
         b.clipCardOpen.setOnClickListener {
             b.clipCard.visibility = View.GONE
             b.urlInput.setText(url)
@@ -340,7 +406,7 @@ class MainActivity : AppCompatActivity() {
         if (System.currentTimeMillis() - Prefs.lastAppUpdateCheck < 6 * 60 * 60 * 1000L) return
         lifecycleScope.launch {
             val rel = withContext(Dispatchers.IO) { runCatching { AppUpdater.check() }.getOrNull() } ?: return@launch
-            if (rel.version != Prefs.skippedVersion) UpdateDialog.show(this@MainActivity, rel)
+            if (rel.version != Prefs.skippedVersion && !isFinishing) UpdateDialog.show(this@MainActivity, rel)
         }
     }
 
@@ -391,7 +457,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (!Prefs.onboarded) showOnboarding()
     }
 
     internal var knownDone: Set<String>? = null
@@ -415,7 +480,6 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Мини-панель загрузки ----------
 
-    internal var miniThumbUrl: Any? = null
 
     internal val swipeDetector by lazy {
         android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
@@ -456,12 +520,16 @@ class MainActivity : AppCompatActivity() {
             val result = androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
             val ime = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
             b.navCard.visibility = if (ime) View.GONE else View.VISIBLE
+            updateNavFade()
             if (ime) b.miniBar.visibility = View.GONE else renderMiniBar(DownloadRepo.tasks.value)
             result
         }
         b.navHome.isSelected = true
         b.navHome.setOnClickListener { pressBounce(it); openTab(R.id.nav_home) }
         b.navDownloads.setOnClickListener { pressBounce(it); openTab(R.id.nav_downloads) }
+        // подсказка при долгом нажатии: у пунктов меню только значки
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(b.navHome, str(R.string.browser_skachat))
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(b.navDownloads, str(R.string.dl_zagruzki))
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (currentTab != R.id.nav_home) openTab(R.id.nav_home)
@@ -496,6 +564,7 @@ class MainActivity : AppCompatActivity() {
         }
         b.navHome.isSelected = home
         b.navDownloads.isSelected = !home
+        updateNavFade(animate = true)
         val show = if (home) b.scroll else b.downloadsPane
         val hide = if (home) b.downloadsPane else b.scroll
         b.navCard.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -521,6 +590,23 @@ class MainActivity : AppCompatActivity() {
             .setInterpolator(EASE).withLayer().start()
         if (!home) hideKeyboard()
         renderMiniBar(DownloadRepo.tasks.value)
+    }
+
+    /**
+     * Затухание под меню — на вкладке «Загрузки»: строки списка гаснут в фон, а не просвечивают под кнопками.
+     * На главной его нет — кнопка «Скачать» в карточке не должна тускнеть.
+     */
+    internal fun updateNavFade(animate: Boolean = false) {
+        val f = b.navFade
+        val show = currentTab != R.id.nav_home && b.navCard.visibility == View.VISIBLE
+        f.animate().cancel()
+        if (show) {
+            if (f.visibility != View.VISIBLE) { f.alpha = 0f; f.visibility = View.VISIBLE }
+            if (animate) f.animate().alpha(1f).setDuration(260).start() else f.alpha = 1f
+        } else if (f.visibility == View.VISIBLE) {
+            if (animate) f.animate().alpha(0f).setDuration(140).withEndAction { f.visibility = View.GONE }.start()
+            else f.visibility = View.GONE
+        }
     }
 
     internal fun openScreen(cls: Class<*>) {

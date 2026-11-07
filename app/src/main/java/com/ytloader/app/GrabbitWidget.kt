@@ -21,9 +21,9 @@ import com.ytloader.app.ui.BrowserActivity
 import com.ytloader.app.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 
 /**
@@ -101,7 +101,7 @@ class GrabbitWidget : AppWidgetProvider() {
                         DownloadService.speedText(t.speedBps).ifEmpty { null },
                         DownloadService.etaText(t.eta).ifEmpty { null }?.let { "~$it" },
                     ).filterNotNull().joinToString(" · ").let { if (t.stage == Stage.VIDEO || t.stage == Stage.AUDIO) it else t.message }
-                    Status.QUEUED -> t.message.takeIf { it.isNotBlank() && it != "В очереди" } ?: str(R.string.widget_v_ocheredi_zhdet)
+                    Status.QUEUED -> t.message.takeIf { it.isNotBlank() && t.wait != Wait.QUEUE } ?: str(R.string.widget_v_ocheredi_zhdet)
                     Status.PAUSED -> str(R.string.widget_na_pauze, "$pct%")
                     else -> str(R.string.widget_posledneye, listOfNotNull(t.platform, t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · "))
                 }
@@ -185,12 +185,15 @@ class GrabbitWidget : AppWidgetProvider() {
             return summary(tasks) + "|" + (t?.let { "${it.id}:${it.status}:${it.stage}:${it.progress.toInt()}:${it.speedBps / 204_800}:${it.title}" } ?: "-")
         }
 
-        /** Обновляет виджет при изменениях очереди (не чаще раза в секунду). */
+        /**
+         * Обновляет виджет при изменениях очереди не чаще раза в секунду (U3). sample, а не debounce:
+         * во время загрузки ключ меняется чаще раза в секунду, и debounce не пропускал бы ничего.
+         */
         @OptIn(FlowPreview::class)
         fun observe(ctx: Context, scope: CoroutineScope) {
             val app = ctx.applicationContext
             scope.launch {
-                DownloadRepo.tasks.map { key(it) }.distinctUntilChanged().debounce(1000).collect { render(app) }
+                DownloadRepo.tasks.map { key(it) }.distinctUntilChanged().sample(1000).collect { render(app) }
             }
         }
     }

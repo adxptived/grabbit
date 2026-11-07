@@ -14,6 +14,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import com.google.android.material.R as M
 import com.google.android.material.color.MaterialColors
 import com.ytloader.app.DownloadTask
@@ -85,6 +86,9 @@ class StepProgressView @JvmOverloads constructor(
         this.fraction = fraction
         this.mode = mode
         if (changed) { cutWidth = -1f; requestLayout() }
+        // TalkBack: «Этап 2 из 5: Видео · 45%» вместо безымянного View
+        val d = describe()
+        if (d != contentDescription?.toString()) contentDescription = d
         val needPulse = mode == Mode.RUNNING && fraction < 0f
         if (needPulse) startPulse() else stopPulse()
         // проценты растут — заливка плавно доезжает; новый этап или другая загрузка — сразу
@@ -101,6 +105,28 @@ class StepProgressView @JvmOverloads constructor(
             shown = fraction
         }
         invalidate()
+    }
+
+    private fun describe(): String {
+        if (labels.isEmpty() || current < 0) return ""
+        val step = labels.getOrNull(current.coerceAtMost(labels.size - 1)).orEmpty()
+        val pct = if (fraction >= 0f && mode != Mode.DONE) " · ${(fraction * 100).toInt()}%" else ""
+        return when (mode) {
+            Mode.DONE -> labels.last()
+            Mode.ERROR -> str(R.string.step_a11y_error, step)
+            Mode.PAUSED -> str(R.string.step_a11y_paused, step) + pct
+            else -> str(R.string.step_a11y_step, current + 1, labels.size, step) + pct
+        }
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = "android.widget.ProgressBar"
+        if (fraction >= 0f && mode != Mode.DONE) {
+            @Suppress("DEPRECATION")
+            info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+                AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT, 0f, 100f, (fraction * 100f).coerceIn(0f, 100f))
+        }
     }
 
     private fun labelsFor(seg: Float): Array<String> {
@@ -215,6 +241,18 @@ object TaskSteps {
 
     private fun keys(t: DownloadTask): List<Pair<Stage, String>> = buildList {
         add(Stage.CONNECTING to str(R.string.adapter_start))
+        // 5.15: файл, субтитры и обработка файла с телефона — свои короткие этапы
+        val short = when {
+            t.isFileJob -> Stage.VIDEO to str(R.string.settings_zagruzka)
+            t.isSubsJob -> Stage.VIDEO to str(R.string.subs_tile)
+            t.isLocalJob -> Stage.POSTPROCESS to str(R.string.adapter_obrabotka)
+            else -> null
+        }
+        if (short != null) {
+            add(short)
+            add(Stage.SAVING to str(R.string.adapter_gotovo))
+            return@buildList
+        }
         when {
             t.audioOnly -> add(Stage.AUDIO to str(R.string.adapter_zvuk_2))
             t.section != null -> add(Stage.VIDEO to str(R.string.step_fragment))
@@ -231,9 +269,11 @@ object TaskSteps {
 
     private fun applyKeyed(v: StepProgressView, t: DownloadTask) {
         val steps = keys(t)
-        val key = when (t.stage) {
-            Stage.MERGING -> Stage.POSTPROCESS
-            Stage.AUDIO -> if (!t.audioOnly && t.parts <= 1) Stage.VIDEO else Stage.AUDIO
+        val key = when {
+            // субтитры: перевод в SRT/текст — часть этапа «Субтитры»
+            t.isSubsJob && t.stage == Stage.POSTPROCESS -> Stage.VIDEO
+            t.stage == Stage.MERGING -> Stage.POSTPROCESS
+            t.stage == Stage.AUDIO -> if (!t.audioOnly && t.parts <= 1) Stage.VIDEO else Stage.AUDIO
             else -> t.stage
         }
         val idx = when {
@@ -241,8 +281,9 @@ object TaskSteps {
             t.stage == Stage.WAITING -> -1
             else -> steps.indexOfFirst { it.first == key }.coerceAtLeast(0)
         }
-        val downloading = key == Stage.VIDEO || key == Stage.AUDIO
-        val fraction = if (downloading && t.partProgress > 0f) t.partProgress / 100f else -1f
+        // у обработки файла с телефона прогресс ffmpeg — тоже доля этапа
+        val downloading = key == Stage.VIDEO || key == Stage.AUDIO || (t.isLocalJob && key == Stage.POSTPROCESS)
+        val fraction = if (downloading && t.partProgress > 0f && !(t.isFileJob && t.total <= 0)) t.partProgress / 100f else -1f
         val mode = when (t.status) {
             Status.DONE -> StepProgressView.Mode.DONE
             Status.RUNNING -> StepProgressView.Mode.RUNNING

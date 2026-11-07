@@ -26,20 +26,23 @@ object AppUpdater {
     )
 
     /**
-     * Токен GitHub для закрытого репозитория. Лежит в отдельном файле, который
-     * не попадает в резервные копии (см. backup_rules), а не в общих настройках.
+     * Токен GitHub для закрытого репозитория. Хранится зашифрованным ключом из Android Keystore
+     * (U4) в отдельном файле, который не попадает в резервные копии (см. backup_rules).
+     * Открытый файл прошлых версий переносится при первом чтении.
      */
-    private var tokenFile: java.io.File? = null
+    private var tokenBox: Secrets.Box? = null
 
     fun init(ctx: Context) {
-        tokenFile = java.io.File(ctx.filesDir, "github_token")
+        tokenBox = Secrets.Box(
+            enc = java.io.File(ctx.filesDir, "github_token.enc"),
+            legacy = java.io.File(ctx.filesDir, "github_token"),
+        )
     }
 
     var token: String
-        get() = runCatching { tokenFile?.readText()?.trim() }.getOrNull().orEmpty()
+        get() = runCatching { tokenBox?.read() }.getOrNull().orEmpty()
         set(v) {
-            val f = tokenFile ?: return
-            if (v.isBlank()) f.delete() else f.writeText(v.trim())
+            tokenBox?.write(v)
         }
 
     private fun HttpURLConnection.auth() {
@@ -202,13 +205,16 @@ object AppUpdater {
                     out.delete()
                     error("контрольная сумма не совпала — файл повреждён")
                 }
-                nm.cancel(nid)
                 AppLog.i(TAG, "Обновление скачано" + if (expected != null) ", контрольная сумма совпала" else "")
-                val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", out)
-                app.startActivity(
-                    Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+                // U4: тем же ключом, что и установленная версия (или его преемником по ротации)?
+                // Иначе Android откажет с невнятным «Приложение не установлено».
+                val sig = checkSigner(app, out)
+                if (sig == SignerCheck.MISMATCH) {
+                    out.delete()
+                    error("файл подписан другим ключом — установить его поверх этой версии нельзя")
+                }
+                nm.cancel(nid)
+                readyToInstall(app, rel, out)
             } catch (e: Exception) {
                 out.delete()
                 AppLog.e(TAG, "Не удалось скачать обновление", e)
@@ -216,6 +222,102 @@ object AppUpdater {
             }
         }
     }
+
+    /** Intent установки скачанного APK (через FileProvider). */
+    private fun installIntent(app: Context, apk: java.io.File): Intent {
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", apk)
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /** Можно ли приложению запускать установку (Android 8+: «Установка неизвестных приложений»). */
+    fun canInstall(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ctx.packageManager.canRequestPackageInstalls()
+
+    /** Экран системного разрешения «Установка неизвестных приложений» для Grabbit. */
+    fun installPermissionIntent(ctx: Context): Intent =
+        Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /**
+     * U4: файл готов. Уведомление «Обновление готово — Установить» показываем всегда: из фона
+     * (Android 10+) запуск установщика запрещён и молча не сработал бы. Если пользователь
+     * сейчас в приложении — открываем установку (или сначала экран разрешения) сразу.
+     */
+    private fun readyToInstall(app: Context, rel: Release, apk: java.io.File) {
+        val allowed = canInstall(app)
+        val target = if (allowed) installIntent(app, apk) else installPermissionIntent(app)
+        runCatching {
+            val pi = android.app.PendingIntent.getActivity(
+                app, 7, installIntent(app, apk),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+            )
+            val n = androidx.core.app.NotificationCompat.Builder(app, Notifications.CH_DONE)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle(app.getString(R.string.update_ready_title, rel.version))
+                .setContentText(app.getString(if (allowed) R.string.update_ready_text else R.string.update_ready_need_permission))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .addAction(0, app.getString(R.string.update_ready_install), pi)
+            if (!allowed) {
+                val perm = android.app.PendingIntent.getActivity(
+                    app, 8, installPermissionIntent(app),
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+                )
+                n.addAction(0, app.getString(R.string.update_ready_allow), perm)
+            }
+            if (Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(
+                    app, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) androidx.core.app.NotificationManagerCompat.from(app).notify(7, n.build())
+        }.onFailure { AppLog.w(TAG, "Уведомление об обновлении не показано: ${it.message}") }
+        if (App.isForeground) {
+            runCatching { app.startActivity(target) }
+                .onFailure { AppLog.w(TAG, "Не удалось открыть установку: ${it.message}") }
+        } else AppLog.i(TAG, "Приложение в фоне — установка ждёт нажатия на уведомление")
+    }
+
+    enum class SignerCheck { MATCH, MISMATCH, UNKNOWN }
+
+    /** Сравнивает подпись скачанного APK с установленной версией (U4). */
+    private fun checkSigner(app: Context, apk: java.io.File): SignerCheck = try {
+        val pm = app.packageManager
+        val installed: Set<String>
+        val incoming: Set<String>
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val flag = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            val mine = pm.getPackageInfo(app.packageName, flag).signingInfo
+            val theirs = pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signingInfo
+            installed = mine?.apkContentsSigners.orEmpty().map { sha256(it.toByteArray()) }.toSet()
+            incoming = if (theirs == null) emptySet() else (
+                theirs.apkContentsSigners.orEmpty().toList() +
+                    (if (!theirs.hasMultipleSigners()) theirs.signingCertificateHistory.orEmpty().toList() else emptyList())
+                ).map { sha256(it.toByteArray()) }.toSet()
+        } else {
+            @Suppress("DEPRECATION")
+            val flag = android.content.pm.PackageManager.GET_SIGNATURES
+            @Suppress("DEPRECATION")
+            installed = pm.getPackageInfo(app.packageName, flag).signatures.orEmpty().map { sha256(it.toByteArray()) }.toSet()
+            @Suppress("DEPRECATION")
+            incoming = pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signatures.orEmpty().map { sha256(it.toByteArray()) }.toSet()
+        }
+        signerVerdict(installed, incoming).also { AppLog.i(TAG, "Подпись обновления: $it") }
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Не удалось сверить подпись обновления: ${e.message}")
+        SignerCheck.UNKNOWN
+    }
+
+    /**
+     * Вердикт по отпечаткам: обновление годится, если среди подписей APK (с историей ротации
+     * ключа) есть все текущие подписи установленной версии. Не прочитали — не мешаем установке.
+     */
+    fun signerVerdict(installed: Set<String>, incoming: Set<String>): SignerCheck = when {
+        installed.isEmpty() || incoming.isEmpty() -> SignerCheck.UNKNOWN
+        incoming.containsAll(installed) -> SignerCheck.MATCH
+        else -> SignerCheck.MISMATCH
+    }
+
+    private fun sha256(b: ByteArray) =
+        java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     fun openPage(ctx: Context, rel: Release) {
         runCatching {

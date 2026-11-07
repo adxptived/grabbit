@@ -54,33 +54,35 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
         // 1) кэш — мгновенно
         InfoFetcher.cached(url)?.let { _screen.value = Screen.Loaded(it); return }
 
-        // 2) для YouTube — мгновенное превью, пока yt-dlp получает форматы
+        // 2) для YouTube — мгновенное превью, пока yt-dlp получает форматы;
+        //    качества уже получены прямым запросом (предзагрузка из буфера обмена) — сразу карточка
         val ytId = InfoFetcher.youtubeId(url)
-        _screen.value = Screen.Loading(url, ytId)
+        val quick = ytId?.let { com.ytloader.app.YtQuick.cached(it) }
+        _screen.value = if (quick != null) Screen.Loaded(quick) else Screen.Loading(url, ytId)
         val started = System.currentTimeMillis()
         job = viewModelScope.launch {
-            if (ytId != null) launch {
+            if (ytId != null && quick == null) launch {
                 val p = withContext(Dispatchers.IO) { InfoFetcher.quickPreview(url) } ?: return@launch
                 val cur = _screen.value
                 if (cur is Screen.Loading && cur.url == url) _screen.value = cur.copy(title = p.first, author = p.second)
             }
             // YouTube: качества одним прямым запросом — карточка готова, пока yt-dlp ещё думает;
             // его полный ответ потом тихо подменит данные (для быстрого старта загрузки)
-            if (ytId != null) launch {
+            if (ytId != null && quick == null) launch {
                 val q = withContext(Dispatchers.IO) {
                     runCatching { com.ytloader.app.YtQuick.info(ytId) }
-                        .onFailure { AppLog.d("Info", "Быстрые качества не получены: ${it.message}") }
+                        .onFailure { AppLog.w("Info", "Быстрые качества не получены: ${it.message}") }
                         .getOrNull()
                 } ?: return@launch
                 val cur = _screen.value
                 if (cur is Screen.Loading && cur.url == url) {
-                    AppLog.d("UI", "Качества напрямую за ${System.currentTimeMillis() - started} мс")
+                    AppLog.i("UI", "Качества напрямую за ${System.currentTimeMillis() - started} мс")
                     _screen.value = Screen.Loaded(q)
                 }
             }
             try {
                 val info = obtain(url).await()
-                AppLog.d("UI", "Карточка видео за ${System.currentTimeMillis() - started} мс")
+                AppLog.i("UI", "Карточка видео за ${System.currentTimeMillis() - started} мс")
                 _screen.value = Screen.Loaded(info)
             } catch (e: CancellationException) {
                 throw e
@@ -107,6 +109,10 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
         prefetchJob = viewModelScope.launch {
             if (delayMs > 0) delay(delayMs)
             AppLog.d("Info", "Предзагрузка: $url")
+            // качества прямым запросом — к нажатию «Найти» карточка будет готова сразу
+            InfoFetcher.youtubeId(url)?.let { id ->
+                launch(Dispatchers.IO) { runCatching { com.ytloader.app.YtQuick.info(id) } }
+            }
             obtain(url)
         }
     }
@@ -115,8 +121,11 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
     private fun obtain(url: String): Deferred<MediaInfo> = synchronized(inflight) {
         inflight[url]?.takeIf { it.isActive || (it.isCompleted && !it.isCancelled && it.getCompletionExceptionOrNull() == null) }
             ?: viewModelScope.async(Dispatchers.IO) {
-                Engine.awaitReady()
-                InfoFetcher.fetch(url)
+                // 5.15: прямая ссылка на файл — карточка по ответу сервера, движок не нужен
+                InfoFetcher.fileInfo(url) ?: run {
+                    Engine.awaitReady()
+                    InfoFetcher.fetch(url)
+                }
             }.also { d ->
                 inflight[url] = d
                 d.invokeOnCompletion { synchronized(inflight) { if (inflight[url] === d) inflight.remove(url) } }

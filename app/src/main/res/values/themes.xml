@@ -191,7 +191,8 @@
         <item name="chipMinHeight">40dp</item>
         <item name="shapeAppearance">@style/Shape.App.12</item>
         <item name="android:textStyle">bold</item>
-        <item name="ensureMinTouchTargetSize">false</item>
+        <!-- область нажатия — стандартные 48 dp (видимая «таблетка» остаётся 40 dp) -->
+        <item name="ensureMinTouchTargetSize">true</item>
     </style>
 
     <!-- Кнопка-«таблетка»: серое полупрозрачное стекло, тонкая светлая обводка, белый текст (как «Done») -->
@@ -255,9 +256,17 @@
         <item name="android:insetBottom">0dp</item>
         <item name="android:paddingTop">9dp</item>
         <item name="android:paddingBottom">8dp</item>
-        <item name="android:paddingStart">4dp</item>
-        <item name="android:paddingEnd">4dp</item>
+        <!-- поля задаём и слева/справа: иначе остаются 24 dp родительской кнопки и «Фрагмент» обрезается -->
+        <item name="android:paddingLeft">6dp</item>
+        <item name="android:paddingRight">6dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
         <item name="shapeAppearance">@style/Shape.App.16</item>
+    </style>
+
+    <!-- Содержимое карточки видео: в светлой теме плитки, чипы и переключатель — мягкий сиреневый, а не белый на белом -->
+    <style name="ThemeOverlay.App.OnCard" parent="">
+        <item name="pillOff">@color/pill_off_card</item>
     </style>
 
     <!-- Белая карточка для главного содержимого: тёмный текст, чёрные «таблетки» -->

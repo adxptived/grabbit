@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:navigationIcon="?attr/homeAsUpIndicator"
-        app:title="Настройки" />
+        app:title="@string/ui_main_nastroyki" />
 
     <!-- Вкладки настроек: три равные «таблетки», под выбранной плавно едет подсветка -->
     <FrameLayout

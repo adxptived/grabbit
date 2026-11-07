@@ -27,7 +27,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="180dp"
                 android:background="@drawable/thumb_placeholder"
-                android:contentDescription="Превью"
+                android:contentDescription="@string/ui_main_prevyu"
                 android:scaleType="centerCrop"
             app:shapeAppearanceOverlay="@style/Shape.App.12" />
         </com.google.android.material.card.MaterialCardView>
@@ -129,13 +129,21 @@
                     android:textIsSelectable="true"
                     android:textSize="11sp" />
 
+                <!-- 5.9: что можно сделать с этой ошибкой -->
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/errorActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:chipSpacingVertical="4dp" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/copyErrorBtn"
                     style="@style/App.Button.Pill.Small"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Скопировать ошибку"
+                    android:text="@string/ui_sheet_task_skopirovat_oshibku"
                     app:icon="@drawable/ic_copy" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -174,6 +182,17 @@
                 android:layout_weight="1" />
         </LinearLayout>
 
+        <!-- D5: задача ждёт Wi-Fi — можно разрешить ей мобильную сеть -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mobileBtn"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/task_skachat_po_mobilnoy"
+            android:visibility="gone"
+            app:icon="@drawable/ic_download" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/deleteBtn"
             style="@style/Widget.Material3.Button.TextButton"
@@ -191,7 +210,7 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Открыть логи"
+            android:text="@string/ui_sheet_task_otkryt_logi"
             app:icon="@drawable/ic_logs" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

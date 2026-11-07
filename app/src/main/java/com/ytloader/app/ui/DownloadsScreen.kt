@@ -23,7 +23,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.appcompat.widget.PopupMenu
-import coil.load
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -68,9 +67,16 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     m.add(0, 6, 0, str(R.string.dl_ubrat_iz_spiska))
     if (t.status == Status.DONE && t.resultUri != null) {
         val ext = t.savedPath.orEmpty().substringAfterLast('.', "").lowercase()
-        if (ext != "mp3") m.add(0, 8, 0, str(R.string.conv_v_mp3))
-        if (ext != "m4a" && ext != "mp3") m.add(0, 9, 0, str(R.string.conv_v_m4a))
-        m.add(0, 10, 0, str(R.string.conv_vyrezat))
+        // 5.15: обработка — только у видео и звука (архив или документ в MP3 не превратить)
+        val mime = t.mime.orEmpty()
+        val isVideo = mime.startsWith("video/") || ext in VIDEO_EXT
+        val isAudio = mime.startsWith("audio/") || ext in AUDIO_EXT
+        if (isVideo || isAudio) {
+            if (ext != "mp3") m.add(0, 8, 0, str(R.string.conv_v_mp3))
+            if (ext != "m4a" && ext != "mp3") m.add(0, 9, 0, str(R.string.conv_v_m4a))
+            m.add(0, 10, 0, str(R.string.conv_vyrezat))
+        }
+        if (isVideo) m.add(0, 11, 0, str(R.string.conv_compress))
     }
     if (t.status == Status.DONE) m.add(0, 7, 0, str(R.string.dl_udalit_fayl_s_telefona))
     pm.setOnMenuItemClickListener {
@@ -85,6 +91,7 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
                     progress = 0f, partProgress = 0f, part = 0, message = str(R.string.dl_v_ocheredi), error = null,
                     createdAt = System.currentTimeMillis(), startedAt = 0, finishedAt = 0,
                     resultUri = null, savedPath = null, fileSize = 0, downloaded = 0, total = 0,
+                    actual = null, allowMetered = false,
                 )))
                 DownloadService.start(this)
             }
@@ -92,6 +99,7 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
             8 -> addJob(t, "mp3", null)
             9 -> addJob(t, "m4a", null)
             10 -> askTrim(t)
+            11 -> askCompress(t)
             7 -> TaskActions.confirmDelete(this, t)
         }
         true
@@ -99,19 +107,23 @@ internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     pm.show()
 }
 
-/** Обработка готового файла (конвертация/обрезка) — отдельной строкой в очереди. */
-internal fun MainActivity.addJob(t: DownloadTask, job: String, section: String?) {
+private val VIDEO_EXT = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", "ts", "flv", "wmv", "mpg", "mpeg")
+private val AUDIO_EXT = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav", "wma")
+
+/** Обработка готового файла (конвертация, обрезка, сжатие) — отдельной строкой в очереди. */
+internal fun MainActivity.addJob(t: DownloadTask, job: String, section: String?, selector: String = "") {
     val (a, b2) = section?.let { DownloadService.sectionBounds(it) } ?: (0L to 0L)
     val quality = when (job) {
-        "mp3" -> "MP3"
-        "m4a" -> "M4A"
-        else -> str(R.string.conv_fragment, formatDuration(a).ifEmpty { "0:00" }, formatDuration(b2))
+        "trim" -> str(R.string.conv_fragment, formatDuration(a).ifEmpty { "0:00" }, formatDuration(b2))
+        else -> jobQuality(job, selector)
     }
-    DownloadRepo.add(listOf(DownloadTask(
+    val task = DownloadTask(
         url = t.resultUri ?: return, title = t.title, thumbnail = t.thumbnail, platform = t.platform,
-        quality = quality, selector = "", audioOnly = job != "trim" || t.audioOnly,
+        quality = quality, selector = selector, audioOnly = job == "mp3" || job == "m4a" || (job == "trim" && t.audioOnly),
         section = section, job = job, folder = t.folder,
-    )))
+    )
+    DownloadRepo.add(listOf(task))
+    localPreviews(listOf(task))
     DownloadService.start(this)
     snack(str(R.string.conv_v_ocheredi))
 }
@@ -167,7 +179,8 @@ internal fun MainActivity.showListMenu(anchor: View) {
     if (list.any { it.isActive || it.status == Status.PAUSED }) m.add(0, 5, 0, str(R.string.dl_otmenit_vse))
     val done = list.filter { it.status == Status.DONE && it.resultUri != null }
     if (done.isNotEmpty()) m.add(0, 6, 0, str(R.string.del_udalit_vse_menu, done.size, Formats.bytes(done.sumOf { it.fileSize })))
-    if (m.size() == 0) m.add(0, 0, 0, str(R.string.dl_spisok_pust)).isEnabled = false
+    // 5.15: видео и звук с телефона — в MP3, сжатие, фрагмент
+    m.add(0, 7, 0, str(R.string.local_menu))
     pm.setOnMenuItemClickListener {
         when (it.itemId) {
             1 -> DownloadRepo.pauseAll()
@@ -176,6 +189,8 @@ internal fun MainActivity.showListMenu(anchor: View) {
             4 -> DownloadRepo.clearFinished()
             5 -> DownloadRepo.cancelAll()
             6 -> TaskActions.confirmDeleteAll(this, done)
+            7 -> runCatching { localPicker.launch(arrayOf("video/*", "audio/*")) }
+                .onFailure { snack(str(R.string.local_err_picker)) }
         }
         true
     }
@@ -267,6 +282,8 @@ internal fun MainActivity.renderPanel(list: List<DownloadTask>) {
     val activeNow = list.count { it.isActive }
     b.navBadge.text = if (activeNow > 9) "9+" else activeNow.toString()
     b.navBadge.visibility = if (activeNow > 0) View.VISIBLE else View.GONE
+    // TalkBack: «Загрузки · активно 3», а не просто «кнопка»
+    b.navDownloads.contentDescription = if (activeNow > 0) str(R.string.dl_zagruzki_aktivno, activeNow) else str(R.string.dl_zagruzki)
     val running = list.filter { it.status == Status.RUNNING }
     val queued = list.count { it.status == Status.QUEUED }
     val paused = list.count { it.status == Status.PAUSED }
@@ -277,7 +294,8 @@ internal fun MainActivity.renderPanel(list: List<DownloadTask>) {
         return
     }
     b.statusPanel.visibility = View.VISIBLE
-    b.downloadsTitle.text = if (active > 0) str(R.string.dl_zagruzki_aktivno, active) else str(R.string.dl_zagruzki)
+    // сколько активно — видно в панели и на фильтре «Активные», заголовок не дублирует (и не спорит с ним)
+    b.downloadsTitle.text = str(R.string.dl_zagruzki)
 
     if (active == 0) {
         b.panelTitle.text = str(R.string.dl_na_pauze, paused)
@@ -301,7 +319,7 @@ internal fun MainActivity.renderPanel(list: List<DownloadTask>) {
     b.panelSub.text = when {
         running.isEmpty() -> if (Engine.state.value is Engine.State.Ready) str(R.string.dl_zapusk) else str(R.string.dl_zhdu_zapuska_dvizhka)
         running.size == 1 -> listOfNotNull(
-            running[0].stage.title + if (running[0].parts > 1 && running[0].part > 0) " ${running[0].part}/${running[0].parts}" else "",
+            running[0].stageTitle + if (running[0].parts > 1 && running[0].part > 0) " ${running[0].part}/${running[0].parts}" else "",
             DownloadService.speedText(speed).ifEmpty { null },
             DownloadService.etaText(eta).ifEmpty { null }?.let { str(R.string.dl_ostalos, it) },
         ).joinToString(" · ")
@@ -351,14 +369,12 @@ internal fun MainActivity.renderMiniBar(list: List<DownloadTask>) {
     } else if (!show) b.miniBar.visibility = View.GONE
     if (!show) return
     val t = running.firstOrNull() ?: list.first { it.status == Status.QUEUED }
-    val thumb = com.ytloader.app.ThumbCache.model(t)
-    if (miniThumbUrl != thumb) {
-        miniThumbUrl = thumb
-        b.miniThumb.load(thumb) { crossfade(true) }
-    }
+    b.miniThumb.showThumb(com.ytloader.app.ThumbCache.model(t), t.id)
     b.miniTitle.text = if (running.size > 1) str(R.string.dl_zagruzhaetsya, running.size) else t.title
     val extra = (running.size - 1 + queued).takeIf { it > 0 && running.size <= 1 }?.let { str(R.string.dl_esche, it) }.orEmpty()
-    b.miniSub.text = com.ytloader.app.Notifications.taskLine(t) + extra
+    // Процент уже крупно справа — в строке под названием его не повторяем.
+    b.miniSub.text = com.ytloader.app.Notifications.taskLine(t, withPercent = false).ifEmpty { t.message }
+        .replaceFirstChar { it.titlecase() } + extra
     val avg = if (running.isEmpty()) 0f else running.map { it.progress }.average().toFloat()
     b.miniPercent.text = if (avg > 0) "%.0f%%".format(avg) else ""
     val busy = avg <= 0f

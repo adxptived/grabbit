@@ -73,6 +73,11 @@ class App : Application(), coil.ImageLoaderFactory {
             android.os.StrictMode.setThreadPolicy(
                 android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build()
             )
+            // незакрытые потоки/курсоры и утечки активити — тоже в лог (LeakCanary покажет цепочку ссылок)
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectActivityLeaks()
+                    .detectLeakedRegistrationObjects().penaltyLog().build()
+            )
         }
 
         AppLog.i(

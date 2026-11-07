@@ -124,14 +124,18 @@ class BrowserActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
-                // «✕» у закладки на стартовой странице
+                // «✕» у закладки на стартовой странице. Любая другая страница вызвать это не может
                 if (u.scheme == "grabbit") {
-                    u.getQueryParameter("u")?.let { BrowserStore.removeBookmark(it) }
-                    showStart()
+                    if (isStart(view.url)) {
+                        u.getQueryParameter("u")?.let { BrowserStore.removeBookmark(it) }
+                        showStart()
+                    } else AppLog.w("Browser", "grabbit:// не со стартовой страницы — игнорирую: ${view.url}")
                     return true
                 }
-                // intent://, market:// и т. п. — не наши, http(s) открываем здесь же
                 if (u.scheme == "http" || u.scheme == "https") return false
+                // intent:// — разбираем сами: ACTION_VIEW с такой ссылкой не срабатывает
+                if (u.scheme == "intent") { openIntentLink(u.toString()); return true }
+                // market://, tg:// и т. п. — во внешнем приложении
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }
                 return true
             }
@@ -186,10 +190,15 @@ class BrowserActivity : AppCompatActivity() {
             if (dy > 12) showBar(false) else if (dy < -12 || y == 0) showBar(true)
         }
         // сайт отдал файл на скачивание — качаем его сами, с Referer страницы
-        web.setDownloadListener { url, _, _, mime, _ ->
+        web.setDownloadListener { url, _, disposition, mime, length ->
             val m = mime.orEmpty()
-            if (m.startsWith("video/") || m.startsWith("audio/") || MediaSniffer.kindOf(url) != null) enqueue(url, null)
-            else runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            when {
+                m.startsWith("video/") || m.startsWith("audio/") || MediaSniffer.kindOf(url) != null -> enqueue(url, null)
+                // 5.15: архив, документ, APK… — качаем сами (с cookies и Referer страницы), а не отдаём
+                // системе: так видно прогресс, работает пауза и докачка
+                url.startsWith("http") -> enqueueFile(url, android.webkit.URLUtil.guessFileName(url, disposition, mime), m, length)
+                else -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -290,9 +299,25 @@ class BrowserActivity : AppCompatActivity() {
         val url = hit.extra?.takeIf { it.startsWith("http") } ?: return false
         val isLink = hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
         val isMedia = MediaSniffer.kindOf(url) != null
-        if (!isLink && !isMedia) return false
+        // 5.15: картинка (в том числе картинка-ссылка) — «Сохранить картинку»
+        val isImage = hit.type == WebView.HitTestResult.IMAGE_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+        if (!isLink && !isMedia && !isImage) return false
         web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (isImage) {
+            // у картинки-ссылки в extra — адрес картинки, а не ссылки
+            items += str(R.string.browser_lp_save_image) to {
+                enqueueFile(url, com.ytloader.app.FileProbe.nameFromUrl(url).ifEmpty { "image.jpg" }, "image/*", -1, image = true)
+            }
+            if (hit.type == WebView.HitTestResult.IMAGE_TYPE) {
+                items += str(R.string.browser_lp_otkryt) to { web.loadUrl(url) }
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle(url.removePrefix("https://").removePrefix("http://").take(80))
+                    .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
+                    .show()
+                return true
+            }
+        }
         if (isMedia) items += str(R.string.browser_lp_skachat_fayl) to { enqueue(url, null) }
         else items += str(R.string.browser_lp_skachat) to {
             startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_URL, url).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -443,6 +468,28 @@ a{display:inline-block;margin-top:18px;padding:12px 26px;border-radius:22px;back
         }
     }
 
+    /**
+     * intent://…#Intent;scheme=…;package=…;S.browser_fallback_url=…;end. Только открытие ссылки
+     * в приложении: компонент, селектор и флаги доступа к файлам со страницы не принимаем.
+     * Приложения нет — открываем browser_fallback_url или страницу приложения в магазине.
+     */
+    private fun openIntentLink(url: String) {
+        val intent = runCatching { Intent.parseUri(url, Intent.URI_INTENT_SCHEME) }.getOrNull() ?: return
+        intent.addCategory(Intent.CATEGORY_BROWSABLE)
+        intent.component = null
+        intent.selector = null
+        intent.flags = 0
+        val fallback = intent.getStringExtra("browser_fallback_url")
+        if (runCatching { startActivity(intent) }.isSuccess) return
+        when {
+            fallback != null && (fallback.startsWith("https://") || fallback.startsWith("http://")) -> web.loadUrl(fallback)
+            intent.`package` != null -> runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${intent.`package`}")))
+            }
+            else -> snack(str(R.string.browser_net_prilozheniya))
+        }
+    }
+
     private fun enqueue(url: String, item: MediaSniffer.Item?) {
         // встроенный плеер YouTube/VK/Rutube… — через главный экран: yt-dlp покажет качества
         if (item?.embed == true) {
@@ -461,16 +508,56 @@ a{display:inline-block;margin-top:18px;padding:12px 26px;border-radius:22px;back
             selector = "bv*+ba/b",
             audioOnly = false,
             referer = pageUrl.takeIf { it.startsWith("http") },
+            userAgent = web.settings.userAgentString,
         )
         if (DownloadRepo.tasks.value.any { it.url == url && it.isActive }) {
             snack(str(R.string.home_eto_video_uzhe_skachivaetsya))
             return
         }
+        // D14: cookies страницы для адреса видео — CDN часто проверяет сессию
+        runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull()
+            ?.takeIf { it.isNotBlank() }?.let { DownloadRepo.saveCookie(task.id, it) }
         DownloadRepo.add(listOf(task))
         DownloadService.start(this)
         AppLog.i("Browser", "В очередь со страницы $pageUrl: $url")
         b.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         Snackbar.make(b.browserRoot, str(R.string.home_zagruzka_nachalas), Snackbar.LENGTH_LONG)
+            .setAnchorView(b.bottomBar)
+            .setAction(str(R.string.home_smotret)) {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_OPEN_DOWNLOADS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+            .show()
+    }
+
+    /**
+     * 5.15: файл со страницы (архив, документ, APK, картинка) — своим загрузчиком с cookies,
+     * User-Agent и Referer страницы: многие сайты отдают файл только так.
+     */
+    private fun enqueueFile(url: String, fileName: String, mime: String, length: Long, image: Boolean = false) {
+        if (DownloadRepo.tasks.value.any { it.url == url && it.isActive }) {
+            snack(str(R.string.file_already))
+            return
+        }
+        val name = com.ytloader.app.FileProbe.sanitize(fileName).ifEmpty { "file" }
+        val title = if (image && pageTitle.isNotBlank()) pageTitle else name
+        val task = DownloadTask(
+            url = url, title = title, thumbnail = url.takeIf { image },
+            platform = Links.platform(pageUrl.takeIf { it.startsWith("http") } ?: url),
+            quality = if (image && com.ytloader.app.FileProbe.extOf(name).isEmpty()) str(R.string.ft_image)
+            else com.ytloader.app.FileProbe.qualityLabel(name, mime.takeIf { it.contains('/') && !it.endsWith("*") }),
+            selector = "", audioOnly = false, job = "file",
+            referer = pageUrl.takeIf { it.startsWith("http") },
+            userAgent = web.settings.userAgentString,
+            expectedSize = length.coerceAtLeast(0),
+        )
+        runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull()
+            ?.takeIf { it.isNotBlank() }?.let { DownloadRepo.saveCookie(task.id, it) }
+        DownloadRepo.add(listOf(task))
+        DownloadService.start(this)
+        AppLog.i("Browser", "Файл со страницы $pageUrl: $name")
+        b.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        Snackbar.make(b.browserRoot, if (image) str(R.string.browser_image_started) else str(R.string.browser_file_started, name), Snackbar.LENGTH_LONG)
             .setAnchorView(b.bottomBar)
             .setAction(str(R.string.home_smotret)) {
                 startActivity(Intent(this, MainActivity::class.java)

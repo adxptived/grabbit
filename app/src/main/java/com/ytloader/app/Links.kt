@@ -8,17 +8,19 @@ object Links {
 
     /** «www.youtube.com» → «YouTube», «vkvideo.ru» → «VK», «example.com» → «Example» */
     fun platform(url: String): String {
-        val h = runCatching { java.net.URI(url).host }.getOrNull().orEmpty().lowercase()
+        val h = runCatching { java.net.URI(url).host }.getOrNull().orEmpty().lowercase().trimEnd('.')
+        // сравнение по границе домена: «netflix.com» не «x.com», «vkusvill.ru» не «VK»
+        fun on(vararg domains: String) = domains.any { d -> h == d || h.endsWith(".$d") }
         return when {
-            "youtu" in h -> "YouTube"
-            "twitch" in h -> "Twitch"
-            "vk" in h -> "VK"
-            "rutube" in h -> "Rutube"
-            "tiktok" in h -> "TikTok"
-            "instagram" in h -> "Instagram"
-            h.endsWith("x.com") || "twitter" in h -> "X"
-            "dzen" in h -> "Дзен"
-            "ok.ru" in h -> "OK"
+            on("youtube.com", "youtu.be", "youtube-nocookie.com") -> "YouTube"
+            on("twitch.tv") -> "Twitch"
+            on("vk.com", "vk.ru", "vkvideo.ru", "vk.me") -> "VK"
+            on("rutube.ru") -> "Rutube"
+            on("tiktok.com") -> "TikTok"
+            on("instagram.com") -> "Instagram"
+            on("x.com", "twitter.com") -> "X"
+            on("dzen.ru", "zen.yandex.ru") -> "Дзен"
+            on("ok.ru") -> "OK"
             else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }
                 .ifEmpty { "Видео" }
         }

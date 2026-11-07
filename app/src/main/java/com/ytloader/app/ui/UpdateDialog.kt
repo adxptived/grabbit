@@ -23,9 +23,23 @@ object UpdateDialog {
             .setMessage(str(R.string.update_u_vas_n_n, BuildConfig.VERSION_NAME, notes))
             .setPositiveButton(str(R.string.update_obnovit)) { _, _ ->
                 AppUpdater.downloadAndInstall(a, rel)
-                android.widget.Toast.makeText(a, str(R.string.update_skachivayu_obnovlenie_ustanovka_otkroetsya), android.widget.Toast.LENGTH_LONG).show()
+                // U4: разрешение на установку просим заранее, пока файл качается
+                if (!AppUpdater.canInstall(a)) askInstallPermission(a)
+                else android.widget.Toast.makeText(a, str(R.string.update_skachivayu_obnovlenie_ustanovka_otkroetsya), android.widget.Toast.LENGTH_LONG).show()
             }
             .setNeutralButton(str(R.string.update_propustit)) { _, _ -> Prefs.skippedVersion = rel.version }
+            .setNegativeButton(str(R.string.update_pozzhe), null)
+            .show()
+    }
+
+    private fun askInstallPermission(a: AppCompatActivity) {
+        if (a.isFinishing) return
+        MaterialAlertDialogBuilder(a)
+            .setTitle(str(R.string.update_perm_title))
+            .setMessage(str(R.string.update_perm_text))
+            .setPositiveButton(str(R.string.update_ready_allow)) { _, _ ->
+                runCatching { a.startActivity(AppUpdater.installPermissionIntent(a)) }
+            }
             .setNegativeButton(str(R.string.update_pozzhe), null)
             .show()
     }
