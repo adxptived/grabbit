@@ -1,63 +1,63 @@
-# Grabbit 🐰 — загрузчик видео для Android
+# Grabbit 🐰 — video downloader for Android
 
-Скачивает видео и звук с YouTube, Twitch, VK, Rutube и ещё 1000+ сайтов. Внутри — [yt-dlp](https://github.com/yt-dlp/yt-dlp) (обновляется из приложения), aria2c для многопоточной загрузки и ffmpeg для конвертации.
+Downloads video and audio from YouTube, Twitch, VK, Rutube and 1000+ more sites. Inside — [yt-dlp](https://github.com/yt-dlp/yt-dlp) (updated from within the app), aria2c for multi-connection downloads, and ffmpeg for conversion.
 
-## Возможности
+## Features
 
-**Видео и звук**
-- Поиск по YouTube прямо в приложении, мгновенное превью вставленной ссылки
-- Качество из реально доступных форматов: 144p … 4K, 60 fps, с размером файла; «только звук» M4A / MP3 / OPUS
-- Фрагмент «с … по …», сохранение обложки, конвертация в MP3/M4A и обрезка готовых файлов
-- Twitch: записи трансляций, клипы, все записи канала
-- Сериалы и аниме: все сезоны и серии, имена «S01E05», своя папка
+**Video & audio**
+- Search YouTube right in the app, instant preview of a pasted link
+- Qualities from the formats that actually exist: 144p … 4K, 60 fps, with file size; "audio only" M4A / MP3 / OPUS
+- Trim a fragment "from … to …", save the thumbnail, convert to MP3/M4A and trim finished files
+- Twitch: VODs, clips, a channel's full VOD list
+- TV series and anime: all seasons and episodes, "S01E05" names, a dedicated folder
 
-**Не только видео**
-- Файлы по прямой ссылке (архивы, документы, APK, книги) — с паузой и докачкой после обрыва
-- Картинки со страниц без видео (посты, статьи, Pinterest, X)
-- Субтитры отдельно: .srt для плеера или текст для чтения
-- Файлы с телефона: «Поделиться → Grabbit» — конвертация в MP3/M4A, сжатие видео до 720p/480p
+**Not just video**
+- Files by direct link (archives, documents, APKs, books) — with pause and resume after a disconnect
+- Images from pages without video (posts, articles, Pinterest, X)
+- Subtitles on their own: an .srt file for a player, or plain text for reading
+- Files from your phone: "Share → Grabbit" — convert to MP3/M4A, compress video to 720p/480p
 
-**Удобство**
-- «Поделиться → Скачать сразу» без открытия приложения
-- Встроенный браузер: скачивание с любой страницы, вход на сайты, закладки
-- Очередь в фоне: пауза, докачка, несколько загрузок одновременно, статусы по этапам
-- Быстрая загрузка: aria2c в несколько соединений, параллельные фрагменты, обход блокировок YouTube
-- Загрузка по расписанию, виджет с прогрессом, плитка в шторке
-- История, логи, обновление приложения и yt-dlp изнутри
+**Convenience**
+- "Share → Download now" without even opening the app
+- Built-in browser: download from any page, sign in to sites, bookmarks
+- Background queue: pause, resume, several downloads at once, per-stage statuses
+- Fast downloads: aria2c with multiple connections, parallel fragments, YouTube block bypass
+- Scheduled downloads, a progress widget, a Quick Settings tile
+- History, logs, in-app updates for the app and yt-dlp
 
-## Скачать
+## Download
 
-Готовые APK — на странице [Releases](../../releases):
+Ready-made APKs are on the [Releases](../../releases) page:
 
-| Файл | Для чего |
+| File | For |
 | --- | --- |
-| `Grabbit-<версия>-arm64-v8a.apk` | почти все современные телефоны |
-| `Grabbit-<версия>-armeabi-v7a.apk` | старые 32-битные телефоны |
-| `Grabbit-<версия>-universal.apk` | подходит всем, но больше по размеру |
+| `Grabbit-<version>-arm64-v8a.apk` | almost all modern phones |
+| `Grabbit-<version>-armeabi-v7a.apk` | older 32-bit phones |
+| `Grabbit-<version>-universal.apk` | works on everything, but larger |
 
-Обновления ставятся поверх старой версии, данные не теряются.
+Updates install over the old version; your data is kept.
 
-## Сборка
+## Building
 
-Каждый push собирается и тестируется в GitHub Actions. Релиз публикуется из `main` автоматически, когда поднята `versionName` в [`app/build.gradle.kts`](app/build.gradle.kts), — описание берётся из [CHANGELOG.md](CHANGELOG.md).
+Every push is built and tested in GitHub Actions. A release is published from `main` automatically when `versionName` is bumped in [`app/build.gradle.kts`](app/build.gradle.kts) — the notes are taken from [CHANGELOG.md](CHANGELOG.md).
 
-Локально:
+Locally:
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:assembleDebug   # тесты и debug-APK
-./gradlew :app:assembleRelease                        # release — нужен ключ подписи (см. ниже)
+./gradlew :app:testDebugUnitTest :app:assembleDebug   # tests and a debug APK
+./gradlew :app:assembleRelease                        # release — requires a signing key (see below)
 ```
 
-## Подпись
+## Signing
 
-Ключа подписи в репозитории нет — release подписывается ключом из секретов CI:
+The signing key is not stored in the repository — releases are signed with a key from CI secrets:
 
-- `KEYSTORE_BASE64` — keystore в base64
-- `KEYSTORE_PASSWORD` — пароль keystore
-- `KEY_ALIAS`, `KEY_PASSWORD` — необязательные, по умолчанию `ytloader` и пароль keystore
+- `KEYSTORE_BASE64` — the keystore, base64-encoded
+- `KEYSTORE_PASSWORD` — the keystore password
+- `KEY_ALIAS`, `KEY_PASSWORD` — optional, defaults to `ytloader` and the keystore password
 
-Без секретов release-сборка намеренно падает с ошибкой `NO_RELEASE_KEY` — защита проверяется в CI. Debug-сборка подписывается стандартным debug-ключом Android SDK и ставится рядом с релизной (`com.ytloader.app.debug`).
+Without the secrets, a release build deliberately fails with a `NO_RELEASE_KEY` error — CI verifies this guard works. Debug builds are signed with the standard Android SDK debug key and install next to the release one (`com.ytloader.app.debug`).
 
-## Ограничения
+## Limitations
 
-Сайты с DRM-защитой не поддерживаются. Скачивайте только то, на что у вас есть права.
+DRM-protected sites are not supported. Only download content you have the rights to.

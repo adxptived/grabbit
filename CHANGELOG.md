@@ -1,471 +1,471 @@
-# Список изменений
+# Changelog
 
-## 5.15 — Не только видео: файлы, картинки, субтитры, файлы с телефона
-- **Любые файлы по ссылке**: архив, документ, APK, книга, картинка — вставьте ссылку, и карточка за доли секунды покажет вид файла, размер и свободное место. Grabbit качает файл сам, без yt-dlp: пауза и докачка после обрыва (даже после перезапуска), большие файлы — в несколько соединений, как видео
-- **Картинки со страниц без видео**: пост, статья, пин в Pinterest, фото в X — вместо ошибки «ссылка не поддерживается» карточка с картинкой в полном размере. Несколько картинок — список с выбором, как эпизоды
-- **Субтитры без видео**: плитка «Субтитры» на карточке видео — язык, затем файл .srt для плеера или сплошной текст .txt для чтения. У автоматических субтитров YouTube убраны повторы строк, в тексте — абзацы и нет пометок «[Музыка]»
-- **Файлы с телефона**: «Файл с телефона…» в меню ⋮ загрузок или «Поделиться → Grabbit» из галереи, файлов и мессенджеров — звук в MP3 или M4A, сжатие видео до 720p (для мессенджеров) или 480p, вырезать фрагмент. Без интернета, результат — в «Загрузках»
-- **«Сжать видео…»** у готовых загрузок (меню ⋮ строки): H.264 до 720p или 480p, вертикальные видео тоже; если файл не стал меньше — так и написано
-- **Встроенный браузер**: архивы, документы и APK с сайтов качает Grabbit с cookies и адресом страницы — виден прогресс, работают пауза и докачка. Долгое нажатие на картинку — «Сохранить картинку»
-- Ссылки на файлы в списке ссылок и из «Поделиться» не проходят через yt-dlp — загрузка начинается сразу
-- Понятные ошибки файлов: ссылка устарела (403/404), сайт ограничил загрузки (429), вместо файла открылась страница входа, не хватило места — с подсказкой, что делать
-- У файла без известного размера в списке и уведомлении видно, сколько уже скачано; у файлов, субтитров и звука без картинки — свои значки вместо пустого превью
-- Этапы у файлов, субтитров и обработки — короткие, без «Видео» и «Склейки»: «Старт → Загрузка → Готово»
-- MP3, M4A и «Вырезать фрагмент» в меню готовой загрузки — только у видео и звука; если исходный файл удалили или перенесли, обработка сразу говорит об этом
-- Обрыв сети у файлов и субтитров — как у видео: загрузка ждёт сеть и продолжается с того же места
+## 5.15 — Not just video: files, images, subtitles, files from your phone
+- **Any files by link**: an archive, document, APK, book, image — paste a link, and the card shows the file type, size, and free space in a fraction of a second. Grabbit downloads the file itself, without yt-dlp: pause and resume after a disconnect (even after an app restart), large files in multiple connections, just like video
+- **Images from pages without video**: a post, an article, a Pinterest pin, a photo on X — instead of a "link not supported" error you get a card with the image in full size. Several images — a pickable list, like episodes
+- **Subtitles without video**: a "Subtitles" tile on the video card — pick a language, then an .srt file for a player or plain .txt text for reading. YouTube auto-subtitles no longer repeat lines, the text has paragraphs, and "[Music]" marks are gone
+- **Files from your phone**: "File from phone…" in the ⋮ downloads menu or "Share → Grabbit" from the gallery, file manager, or messengers — audio to MP3 or M4A, video compression to 720p (for messengers) or 480p, trim a fragment. No internet needed, the result lands in "Downloads"
+- **"Compress video…"** for finished downloads (row ⋮ menu): H.264 down to 720p or 480p, vertical videos too; if the file didn't get smaller, it says so
+- **Built-in browser**: archives, documents, and APKs from sites are downloaded by Grabbit with cookies and the page URL — progress is visible, pause and resume work. Long-press an image for "Save image"
+- File links in the link list and from "Share" skip yt-dlp — the download starts immediately
+- Clear file errors: the link expired (403/404), the site limited downloads (429), a login page opened instead of the file, not enough space — with a hint on what to do
+- For a file with an unknown size, the list and notification show how much has been downloaded; files, subtitles, and audio without artwork get their own icons instead of an empty preview
+- Stages for files, subtitles, and processing are short, without "Video" and "Muxing": "Start → Download → Done"
+- MP3, M4A, and "Trim fragment" in the finished-download menu — only for video and audio; if the source file was deleted or moved, processing says so right away
+- A network drop for files and subtitles works like for video: the download waits for the network and continues where it left off
 
-## 5.14 — Превью не пропадают, качества быстрее
-- **Превью больше не мигают и не пропадают**: в загрузках, в мини-панели и в подробностях картинка не перезагружается, когда сохраняется её копия на телефоне или обновляется задача. На карточке видео картинка лучшего качества плавно проявляется поверх превью, без пустой серой рамки. Если превью не загрузилось из-за сети, оно догружается само
-- **Превью в загрузках появляется сразу**: задача берёт ту же картинку, что уже показана на карточке, а копия для работы без сети сохраняется из кэша, а не скачивается второй раз во время загрузки видео
-- **Качества YouTube — за секунды**: yt-dlp сначала анализирует ссылку без JS-проверок плеера (около секунды вместо 8–30 с). Если YouTube так не отвечает (просит войти, подтвердить, что вы не бот, или список неполный) — обычный анализ, как раньше
-- Если прямой запрос качеств не прошёл, сразу пробуется второй способ; ссылка из буфера обмена анализируется заранее — к нажатию «Найти» карточка готова
-- «Скачать», нажатое сразу после появления качеств, ждёт анализа карточки, а не запускает второй такой же
-- Проверка обновлений yt-dlp больше не задерживает анализ ссылок и загрузки: короткий запрос с таймаутом, без блокировки движка, если версия уже последняя
-- В «Логах» видно, сколько заняло получение качеств и почему не сработал быстрый способ
+## 5.14 — Previews no longer flicker, quality list is faster
+- **Previews no longer blink or disappear**: in downloads, the mini panel, and details, the image isn't reloaded when its copy is saved to the phone or the task is updated. On the video card, a higher-quality image smoothly fades in over the preview, with no empty gray frame. If a preview failed due to the network, it finishes loading on its own
+- **Previews appear in downloads instantly**: the task reuses the same image already shown on the card, and the offline copy is saved from the cache instead of being downloaded a second time during the video download
+- **YouTube qualities in seconds**: yt-dlp first analyzes the link without the player's JS challenges (about a second instead of 8–30 s). If YouTube doesn't answer that way (asks to sign in, prove you're not a bot, or the list is incomplete) — the regular analysis, as before
+- If the direct quality request fails, a second method is tried immediately; a link from the clipboard is analyzed in advance — by the time you tap "Find", the card is ready
+- "Download", tapped right after the qualities appear, waits for the card's analysis instead of starting a second identical one
+- The yt-dlp update check no longer delays link analysis and downloads: a short request with a timeout, without blocking the engine when the version is already current
+- "Logs" now show how long quality extraction took and why the fast path didn't work
 
-## 5.13 — Тот же интерфейс, аккуратнее
-- **Стиль прежний**: тёмный фиолетовый фон, стеклянные карточки, нижнее меню-«пилюля», шапка с тремя кнопками. Правки только в деталях
-- **Панель загрузок** — стеклянная карточка с мягким сиреневым свечением, проценты сиреневые. Заголовок списка — просто «Загрузки»: число активных видно на значке меню и в фильтре «Активные»
-- **Фильтры** «Все / Активные / Готовые / Ошибки» и подсказки поиска листаются от края до края экрана, а не обрезаются у полей
-- **Список спокойнее**: этапы «Старт → Готово» только у начатых загрузок, ждущие в очереди — компактные. На вкладке «Загрузки» список мягко тает под нижним меню
-- **Подписи целиком**: «Фрагмент» больше не обрезается до «Фрагмен». При крупном шрифте «Обложка / Фрагмент / Браузер», «Лучшее / Экономно / Звук» и «Видео / Только звук» — целиком и одного размера
-- **Подробности загрузки**: у ошибки нет «0%» и пустой полосы, у ждущей — «0%» и пустых этапов; «75.0 МБ из 180.0 МБ» помещается в плитку, «Поток: Видео · 42%» — с заглавной
-- Мини-панель на главной не повторяет процент дважды
-- В настройках нет полоски прокрутки справа в карточке
-- В плейлисте кнопки «Обложка» и «Браузер» не слипаются; заголовок короче — «Эпизоды · 9 из 12»
-- Светлая тема: плитки, чипы качества и переключатель внутри карточки и в подробностях — сиреневые, а не серые
-- Под выбором качества красным выделена только строка о нехватке места
-- Нижнее меню подписано для TalkBack (с числом активных загрузок) и показывает подсказки при долгом нажатии
+## 5.13 — Same UI, tidier
+- **Same style**: dark purple background, glass cards, bottom "pill" menu, header with three buttons. Changes are only in the details
+- **Downloads panel** — a glass card with a soft lilac glow, lilac percentages. The list title is just "Downloads": the number of active items is visible on the menu badge and in the "Active" filter
+- The **"All / Active / Done / Errors" filters** and search hints scroll edge to edge instead of being clipped at the margins
+- **Calmer list**: "Start → Done" stages only for started downloads; queued ones are compact. On the "Downloads" tab the list gently fades under the bottom menu
+- **Full labels**: "Fragment" is no longer cut off to "Fragmen…". With large font, "Cover / Fragment / Browser", "Best / Data saver / Audio", and "Video / Audio only" fit fully and stay the same size
+- **Download details**: an error has no "0%" or empty bar, a queued one has "0%" and no empty stages; "75.0 MB of 180.0 MB" fits in the tile, "Stream: Video · 42%" is capitalized properly
+- The mini panel on the home screen no longer shows the percentage twice
+- Settings no longer have a scrollbar on the right of the card
+- In the playlist, the "Cover" and "Browser" buttons no longer stick together; shorter title — "Episodes · 9 of 12"
+- Light theme: tiles, quality chips, and the toggle inside the card and details are lilac, not gray
+- Under the quality picker only the out-of-space line is highlighted in red
+- The bottom menu is labeled for TalkBack (with the number of active downloads) and shows long-press hints
 
-## 5.12 — Исходный интерфейс
-- **Интерфейс — как в исходной версии 5.7**: тёмный фиолетовый фон, стеклянные карточки, нижнее меню-«пилюля», шапка с кнопками браузера, логов и настроек. Оформление из 5.10 и 5.11 убрано: цветные пятна на фоне, кромки и блики, размытие под шторками, закреплённая панель «Скачать», заголовки дат в загрузках
-- Все исправления 5.7.1–5.9 на месте: понятные ошибки с кнопками, честный прогресс, уведомления, ссылки из встроенного браузера, вход в YouTube, обложки MP3 и остальное
-- Время «за …» у готовой загрузки не бывает отрицательным после перевода часов
+## 5.12 — Original UI
+- **The UI is back to the original 5.7 look**: dark purple background, glass cards, bottom "pill" menu, header with browser, logs, and settings buttons. The 5.10/5.11 styling is gone: colored background blobs, edges and glares, blur under sheets, the pinned "Download" panel, date headers in downloads
+- All fixes from 5.7.1–5.9 are in place: clear errors with buttons, honest progress, notifications, links from the built-in browser, YouTube login, MP3 covers, and more
+- The "in …" duration of a finished download is no longer negative after a clock change
 
-## 5.11 — Вернулось «жидкое стекло»
-- **Цветной фон, как в 3.5**: сиреневое свечение сверху и мягкие пятна — сиреневое, синее, розовое. Сквозь полупрозрачные карточки, меню и настройки снова просвечивает цвет
-- **Настоящие стеклянные края**: у карточек, плиток, нижнего меню, закреплённой «Скачать» и шторок — светлая кромка, яркая сверху и тающая книзу, и мягкий блик под содержимым
-- **Глянец на выбранном**: выбранный сегмент («Видео», «Лучшее»…), активная вкладка меню и главные кнопки «Найти» и «Скачать» — с бликом, как стеклянная линза
-- **Чипы качества — стекло**, а не тёмные плашки: сквозь них виден фон карточки
-- Нижнее меню и шторки — тёмное стекло с сиреневым оттенком вместо чёрного
-- В списке загрузок этапы видны только у начатых загрузок — у ждущих в очереди нет пустых серых полосок
-- Светлая тема: белое стекло на пастельных пятнах
+## 5.11 — "Liquid glass" is back
+- **Colored background, like in 3.5**: lilac glow on top and soft blobs — lilac, blue, pink. Color shows through the translucent cards, menus, and settings again
+- **Real glass edges**: cards, tiles, the bottom menu, the pinned "Download" panel, and sheets have a light rim, bright at the top and fading downward, plus a soft glare under the content
+- **Gloss on selection**: the selected segment ("Video", "Best"…), the active menu tab, and the main "Find" and "Download" buttons have a glare, like a glass lens
+- **Quality chips are glass**, not dark plates: the card background shows through them
+- The bottom menu and sheets are dark glass with a lilac tint instead of black
+- In the download list, stages are visible only for started downloads — queued ones have no empty gray bars
+- Light theme: white glass on pastel blobs
 
-## 5.10 — Аккуратнее интерфейс, тот же стеклянный стиль
-- **Стиль не менялся**: тёмное «жидкое стекло», цвета, шрифты и форма элементов — как в 5.9. Правки только там, где текст обрезался или что-то было неудобно
-- **Размытие под шторками и окнами** на Android 12+: подробности загрузки, меню и диалоги лежат на размытом фоне, как настоящее стекло
-- **Закреплённая «Скачать»**: в длинном плейлисте или при крупном шрифте кнопка ушла за край — над меню появляется стеклянная панель «Выбрано 9 из 12 · 1080p · 4 ч 30 мин» с кнопкой «Скачать (9)». Кнопка в карточке снова видна — панель уходит
-- **Группы по датам в загрузках**: «Сейчас», «Сегодня», «Вчера», «3 ноября» — при сортировке по дате
-- **Крупный шрифт без обрезки**: «Обложка / Фрагмент / Браузер» и «Лучшее / Экономно / Звук» больше не превращаются в «Обл», «Фр», «Эконо» — подписи уменьшаются ровно, одинаково во всём ряду. Закреплённая панель при крупном шрифте раскладывается в два ряда
-- **Подробности загрузки**: крупные проценты — только когда загрузка идёт или готова; у ошибки нет пустой полосы прогресса; длинные значения в плитках («75.0 МБ из 180.0 МБ») помещаются целиком
-- **Предупреждение о месте**: красным выделена только строка предупреждения, а не вся подсказка под качеством
-- Нижнее меню: подсказки при долгом нажатии, TalkBack называет вкладку и число активных загрузок
-- Заголовок плейлиста короче: «Эпизоды · 9 из 12»
-- Длительность «за … » у готовых загрузок не бывает отрицательной при переводе часов
+## 5.10 — Tidier UI, same glass style
+- **The style didn't change**: dark "liquid glass", colors, fonts, and element shapes are as in 5.9. Changes only where text was clipped or something was inconvenient
+- **Blur under sheets and dialogs** on Android 12+: download details, menus, and dialogs sit on a blurred background, like real glass
+- **Pinned "Download"**: in a long playlist or with large font, when the button goes off-screen, a glass panel "Selected 9 of 12 · 1080p · 4 h 30 min" with a "Download (9)" button appears above the menu. The button in the card is visible again — the panel goes away
+- **Date groups in downloads**: "Now", "Today", "Yesterday", "November 3" — when sorted by date
+- **Large font without clipping**: "Cover / Fragment / Browser" and "Best / Data saver / Audio" no longer turn into "Cov", "Fra", "Data…" — labels shrink proportionally and evenly across the whole row. The pinned panel wraps into two rows with large font
+- **Download details**: big percentages only while downloading or done; an error has no empty progress bar; long tile values ("75.0 MB of 180.0 MB") fit in full
+- **Storage warning**: only the warning line is red, not the whole hint under the qualities
+- Bottom menu: long-press hints, TalkBack announces the tab and the number of active downloads
+- Shorter playlist title: "Episodes · 9 of 12"
+- The "in …" duration of finished downloads is never negative after a clock change
 
-## 5.9 — Понятные ошибки, честный прогресс и ссылки из браузера
-- **Кнопки в карточке ошибки** по её типу: «Обновить движок», «Войти в YouTube», «Скачать в другом качестве», «Без субтитров», «Стандартный загрузчик», «Включить IPv4», «Очистить кэш», «Отправить отчёт»
-- **«Отменено · Вернуть»**: отмена и «Убрать» в подробностях загрузки можно откатить, как после свайпа
-- **Честный прогресс**: доли видео и звука считаются по реальным размерам форматов, проценты больше не прыгают при переходе на звук, а оставшееся время — для всей задачи. На этапе «Сохраняю в «Загрузки»» видны проценты копирования
-- **Уведомление**: при одной загрузке «Пауза» и «Отменить» действуют на неё, а не на всю очередь; ожидание Wi-Fi видно в уведомлении — с кнопкой «По мобильной сети»
-- **Ссылки из встроенного браузера** качаются с cookies и User-Agent страницы, а подписанные ссылки — первыми в очереди; при 403 загрузка повторяется по адресу страницы. Ссылки `intent://` открывают приложение или запасной адрес страницы, `grabbit://` принимается только со стартовой страницы
-- **Вход в YouTube** не устаревает от листания YouTube во встроенном браузере: после сохранения cookies.txt сессия WebView забывается. В настройках видно, когда выполнен вход
-- **MP3 и M4A сохраняют обложку**, если она есть в исходном файле
-- **Очистка кэша** больше не удаляет превью истории и кэш yt-dlp (с ним анализ YouTube быстрее), зато удаляет старые скачанные обновления
-- **Файлы**: в карточке — настоящее имя файла, если система переименовала его в «(1)»; в выбранной папке нет двойных расширений, а поиск папки не перебирает все файлы
-- **Карточка видео**: «≈ размер · свободно N ГБ», предупреждение о нехватке места и о кодеке 4K до начала загрузки
-- **Задачи из «Поделиться» и списка ссылок** сразу получают название и обложку YouTube, а не сырой URL
-- По умолчанию 2 загрузки одновременно; для YouTube общее число соединений ограничено, чтобы не ловить 429. Имя файла по умолчанию — просто название, без ID
-- Подробности загрузки обновляются только при изменении своей задачи, плитки не пересоздаются; строки списка при прогрессе не мерцают
-- Доступность: этапы загрузки читаются TalkBack («Этап 2 из 5: Видео · 45%»), чипы качества — со стандартной областью нажатия 48 dp, чипы поиска прокручиваются при крупном шрифте
-- «Работа в фоне» в настройках: видно, ограничивает ли Android загрузки экономией батареи, и куда нажать
-- Обновление yt-dlp не блокирует превью и новые загрузки между повторами
+## 5.9 — Clear errors, honest progress, links from the browser
+- **Buttons on the error card** depending on its type: "Update engine", "Sign in to YouTube", "Download in another quality", "Without subtitles", "Standard downloader", "Enable IPv4", "Clear cache", "Send report"
+- **"Canceled · Undo"**: canceling and "Remove" in download details can be undone, like after a swipe
+- **Honest progress**: video and audio shares are weighted by real format sizes, percentages no longer jump when switching to audio, and the remaining time is for the whole task. The "Saving to Downloads" stage shows copy percentages
+- **Notification**: with a single download, "Pause" and "Cancel" apply to it, not the whole queue; waiting for Wi-Fi is visible in the notification — with a "Use mobile data" button
+- **Links from the built-in browser** download with the page's cookies and User-Agent, and signed links go first in the queue; on 403 the download retries via the page URL. `intent://` links open the app or a fallback page URL, and `grabbit://` is accepted only from the start screen
+- **YouTube login** no longer expires from browsing YouTube in the built-in browser: after cookies.txt is saved, the WebView session is forgotten. Settings show when you're signed in
+- **MP3 and M4A keep the cover art** if it's present in the source file
+- **Cache cleaning** no longer deletes history previews and the yt-dlp cache (faster YouTube analysis with it), but does delete old downloaded updates
+- **Files**: the card shows the real file name if the system renamed it to "(1)"; no double extensions in the chosen folder, and folder lookup no longer enumerates every file
+- **Video card**: "≈ size · N GB free", low-storage and 4K codec warnings before the download starts
+- **Tasks from "Share" and the link list** immediately get the YouTube title and cover, not a raw URL
+- 2 downloads in parallel by default; for YouTube the total connection count is capped to avoid 429s. The default file name is just the title, without the ID
+- Download details update only when their own task changes, tiles aren't recreated; list rows don't flicker on progress
+- Accessibility: download stages are read by TalkBack ("Stage 2 of 5: Video · 45%"), quality chips have the standard 48 dp touch target, search chips scroll with large font
+- "Background work" in settings: shows whether Android is limiting downloads via battery saver, and where to tap
+- The yt-dlp update doesn't block previews and new downloads between retries
 
-## 5.8 — YouTube, сеть и аккуратные разрешения
-- **YouTube надёжнее**: JS-проверки YouTube решает встроенный QuickJS — при его наличии ролики качаются родным загрузчиком без лишних повторов. Клиенты YouTube перебираются наборами по 2–3 за одну попытку: ошибка показывается за секунды, а не через 1–2 минуты
-- **«Формат недоступен» больше не ошибка**: если выбранного качества нет, скачивается ближайшее доступное, а в карточке честно написано «Готово · 720p — выбранного качества не было»
-- **«Проверить YouTube»** в настройках движка: версия yt-dlp, JS-рантайм, состояние cookies, клиент и доступность тестового ролика — одним нажатием
-- **VPN и Wi-Fi**: VPN поверх безлимитного Wi-Fi считается Wi-Fi, а не мобильной сетью. Точные причины ожидания: «мобильная сеть через VPN», «Wi-Fi помечен лимитным». В подробностях ожидающей загрузки — кнопка «Скачать сейчас по мобильной сети»
-- **Ожидание сети не разряжает батарею**: блокировка сна держится только во время загрузки. На Android 11 и ниже ожидание сети передаётся системе — фоновая служба с уведомлением не висит часами
-- **Проверка места до начала загрузки**: если файл не поместится, сразу видно, сколько нужно и сколько свободно
-- **Совместимые файлы**: в MP4 — звук AAC (Opus в MP4 не играют часть плееров и телевизоров), AV1 — только если телефон декодирует его аппаратно. Кодек видно прямо в чипе качества, а после загрузки — что скачалось на самом деле
-- **Обрезка фрагмента** по умолчанию быстрая, по ключевым кадрам; точная (с перекодированием) — галочкой
-- При повторных таймаутах загрузка сама переходит на IPv4
-- **Буфер обмена**: без постоянных системных уведомлений «вставлено из буфера» — содержимое читается, только когда оно сменилось и похоже на ссылку. Скопированные ссылки больше не отправляются в сеть заранее
-- **Меньше окон при запуске**: не больше одного диалога за раз (отчёт о сбое → знакомство → новая версия). Разрешение на уведомления спрашиваем при первой загрузке и объясняем зачем
-- **Обновление приложения**: по готовности приходит уведомление «Установить» (из фона Android не даёт открыть установку сам), заранее проверяется разрешение «Установка неизвестных приложений» и подпись файла. Токен GitHub хранится зашифрованным ключом Android Keystore
-- **Удаление файлов после переустановки**: Android 11+ показывает системное подтверждение вместо «файл не найден», на Android 9 и ниже удалённые видео больше не остаются «призраками» в галерее
-- Запланированные загрузки: про разрешение «Будильники и напоминания» объясняем прямо при выборе времени
+## 5.8 — YouTube, network, and tidy permissions
+- **More reliable YouTube**: YouTube's JS challenges are solved by the built-in QuickJS — when present, videos download with the native downloader without extra retries. YouTube clients are tried in sets of 2–3 per attempt: an error shows in seconds, not 1–2 minutes
+- **"Format unavailable" is no longer an error**: if the chosen quality isn't there, the nearest available one downloads, and the card honestly says "Done · 720p — the chosen quality wasn't available"
+- **"Check YouTube"** in engine settings: yt-dlp version, JS runtime, cookies state, client, and test video availability — in one tap
+- **VPN and Wi-Fi**: VPN over unmetered Wi-Fi counts as Wi-Fi, not mobile data. Precise wait reasons: "mobile data over VPN", "Wi-Fi is metered". The waiting download's details have a "Download now over mobile data" button
+- **Waiting for the network doesn't drain the battery**: the wake lock is held only during the download. On Android 11 and below, waiting for the network is handed to the system — no background service with a notification hanging for hours
+- **Storage check before downloading**: if the file won't fit, you immediately see how much is needed and how much is free
+- **Compatible files**: audio is AAC in MP4 (some players and TVs can't play Opus in MP4), AV1 only if the phone decodes it in hardware. The codec is visible right in the quality chip, and after the download — what was actually downloaded
+- **Fragment trimming** is fast, keyframe-based by default; precise (re-encoding) via a checkbox
+- After repeated timeouts the download switches to IPv4 by itself
+- **Clipboard**: no constant system "pasted from clipboard" notifications — the content is read only when it changed and looks like a link. Copied links are no longer sent to the network in advance
+- **Fewer dialogs at launch**: at most one dialog at a time (crash report → intro → new version). The notification permission is requested at the first download, with an explanation why
+- **App updates**: when ready, an "Install" notification arrives (Android won't open the installer from the background by itself), the "Install unknown apps" permission and the file's signature are checked in advance. The GitHub token is stored encrypted with the Android Keystore
+- **Deleting files after reinstall**: Android 11+ shows the system confirmation instead of "file not found", and on Android 9 and below deleted videos no longer remain as "ghosts" in the gallery
+- Scheduled downloads: the "Alarms & reminders" permission is explained right when you pick a time
 
-## 5.7.1 — Надёжные загрузки и безопасная подпись
-- **Пауза и отмена останавливают загрузку целиком**: вместе с yt-dlp завершаются aria2c и ffmpeg. Раньше они продолжали качать в фоне, а после «Продолжить» два загрузчика писали в одни и те же файлы. Временная папка отменённой загрузки удаляется только после остановки всех процессов
-- **Короткий обрыв сети больше не перезапускает загрузки**: лифт, метро, переход между Wi-Fi и мобильной сетью — загрузки ждут 8 секунд и продолжаются сами (для «Только по Wi-Fi» — 4 секунды). Wi-Fi со страницей входа (кафе, метро) — отдельная причина ожидания, а не ошибка
-- **Добавленные задачи не зависают «В очереди»**: исправлена гонка при остановке фонового сервиса (особенно при добавлении плейлиста или нескольких ссылок)
-- **Ошибка субтитров не валит загрузку**: если субтитры не скачались (часто «слишком много запросов»), видео скачивается без них с пометкой «Готово · без субтитров». Для YouTube запросы субтитров идут с паузой
-- **Точные тексты ошибок**: геоблокировка, временное ограничение YouTube, ещё не начавшаяся трансляция, возрастное ограничение, JS-проверка YouTube, устаревший yt-dlp. Больше нет «Видео не найдено (404)» при отсутствии ffmpeg и подобных ложных срабатываний
-- Предупреждения yt-dlp теперь попадают в лог и отчёты — по ним видна настоящая причина сбоя
-- Пауза или отмена в момент старта загрузки больше не теряются; история сохраняется сразу при смене статуса, а при большом плейлисте не пропадают ожидающие задачи
-- Повтор после сетевой ошибки не блокирует загрузчик: пауза и отмена во время ожидания срабатывают сразу
-- Виджет обновляется во время загрузки (раньше прогресс в нём «замирал»)
-- Сайты вроде netflix.com и dropbox.com больше не определяются как «X», а vkusvill.ru — как «VK»
-- Лог ограничивается по реальному размеру файла (с кириллицей он вырастал вдвое больше лимита)
-- **Безопасность**: ключ подписи убран из репозитория, релиз собирается только с ключом из секретов GitHub; добавлен сценарий смены ключа с сохранением обновлений (SIGNING.md)
+## 5.7.1 — Reliable downloads and safe signing
+- **Pause and cancel stop the whole download**: aria2c and ffmpeg terminate together with yt-dlp. Previously they kept downloading in the background, and after "Resume" two downloaders wrote to the same files. The temp folder of a canceled download is removed only after all processes stop
+- **A short network drop no longer restarts downloads**: an elevator, the metro, switching between Wi-Fi and mobile data — downloads wait 8 seconds and continue on their own (4 seconds for "Wi-Fi only"). Wi-Fi with a captive portal (cafés, metro) is a separate wait reason, not an error
+- **Added tasks no longer hang "In queue"**: fixed a race when stopping the background service (especially when adding a playlist or several links)
+- **A subtitle error doesn't kill the download**: if subtitles fail (often "too many requests"), the video downloads without them, marked "Done · no subtitles". For YouTube, subtitle requests are throttled
+- **Accurate error texts**: geo-blocks, YouTube's temporary limits, a stream that hasn't started yet, age restriction, YouTube's JS challenge, outdated yt-dlp. No more "Video not found (404)" when ffmpeg is missing and similar false alarms
+- yt-dlp warnings now go to the log and reports — the real cause of a failure is visible
+- Pause or cancel during download start is no longer lost; history is saved on every status change, and queued tasks no longer disappear with large playlists
+- Retry after a network error doesn't block the downloader: pause and cancel during the wait work immediately
+- The widget updates during the download (its progress used to "freeze")
+- Sites like netflix.com and dropbox.com are no longer detected as "X", and vkusvill.ru as "VK"
+- The log is capped by real file size (Cyrillic used to double it past the limit)
+- **Security**: the signing key was removed from the repository; releases are built only with the key from GitHub secrets
 
-## 5.7 — Виджет, браузер, понятное удаление
-- **Удаление с подтверждением в шторке**: превью, название и размер видео, красная кнопка «Удалить с телефона · 1.2 ГБ», рядом — «Только убрать из списка» (файл остаётся в галерее) и «Отмена». Так же — при свайпе, из меню и из подробностей
-- **Новый виджет**: что качается сейчас — обложка, название, скорость, оставшееся время и полоса прогресса, круглая кнопка ⏸/▶. Когда ничего не качается — последнее скачанное видео, ▶ открывает его. Внизу — акцентная кнопка «Вставить ссылку» и иконки браузера и загрузок
-- **Браузер: видео на весь экран** — кнопка «во весь экран» в плеерах сайтов теперь работает, с поворотом в горизонталь
-- **Браузер: долгое нажатие на ссылку или видео** — «Скачать (выбрать качество)», «Открыть», «Скопировать ссылку»: ролик из ленты можно скачать, не открывая его
-- **Браузер: понятная страница ошибки** — «Нет подключения к интернету» или «Страница не открылась» с подсказкой и кнопкой «Повторить» вместо системного текста
-- Один раз подсказываем, что готовое видео можно смахнуть влево, чтобы удалить
+## 5.7 — Widget, browser, clear deletion
+- **Deletion with a confirmation sheet**: preview, title, and video size, a red "Delete from phone · 1.2 GB" button, plus "Remove from list only" (the file stays in the gallery) and "Cancel". Same for swipe, the menu, and details
+- **New widget**: what's downloading right now — cover, title, speed, time left, and a progress bar, with a round ⏸/▶ button. When nothing is downloading — the last downloaded video; ▶ opens it. At the bottom — an accent "Paste link" button plus browser and downloads icons
+- **Browser: fullscreen video** — the "fullscreen" button in site players now works, rotating to landscape
+- **Browser: long-press a link or video** — "Download (choose quality)", "Open", "Copy link": grab a video from your feed without opening it
+- **Browser: clear error page** — "No internet connection" or "Page didn't load" with a hint and a "Retry" button instead of system text
+- A one-time hint that a finished video can be swiped left to delete
 
-## 5.6 — Удаление скачанного
-- **Кнопка «Удалить видео»** 🗑 у каждой готовой загрузки — рядом с ▶. Перед удалением спрашивает, показывает название и размер
-- **Свайп влево**: готовое видео — удалить с телефона (красная подложка, с подтверждением), ошибка или отмена — убрать из списка (с кнопкой «Вернуть»)
-- **«Удалить все скачанные файлы»** в меню ⋮ над списком — сразу видно, сколько места освободится
-- «Удалить видео» и в подробностях загрузки
-- Готовые загрузки компактнее: без полосы этапов — на экране помещается больше
+## 5.6 — Deleting downloads
+- **"Delete video" button** 🗑 on every finished download — next to ▶. Asks before deleting, shows the title and size
+- **Swipe left**: a finished video — delete from the phone (red backdrop, with confirmation); an error or cancellation — remove from the list (with "Undo")
+- **"Delete all downloaded files"** in the ⋮ menu above the list — shows upfront how much space will be freed
+- "Delete video" in download details too
+- Finished downloads are more compact: no stage bar — more fits on screen
 
-## 5.5.4 — Удобнее главный экран
-- **Не нужно листать до «Скачать»**: как только открывается видео, экран сам подстраивается — превью, качество и кнопка «Скачать» видны целиком над нижним меню. Превью стало чуть ниже
-- **Нижнее меню без чёрной полосы**: список загрузок больше не обрезается над меню, а уходит под него до самого низа экрана
+## 5.5.4 — Easier home screen
+- **No scrolling down to "Download"**: as soon as a video opens, the screen adjusts itself — preview, quality, and the "Download" button fit fully above the bottom menu. The preview is slightly shorter
+- **Bottom menu without a black bar**: the download list is no longer clipped above the menu — it goes under it all the way to the bottom of the screen
 
-## 5.5.3 — Защита от падений и отчёты
-- **Сбой одной части больше не закрывает приложение**: сеть, уведомления, обновления, виджет и расписание запускаются по отдельности — если что-то из них сломается, Grabbit откроется, а ошибка попадёт в отчёт
-- **Отчёт можно отправить всегда**: Настройки → «Отправить отчёт разработчику» или Логи → ⋮ → то же самое — даже если приложение не падало
-- Отчёт уходит **файлом .txt** (мессенджеры не обрезают длинный текст), в нём последние 5 падений и 5 сбоев, версии и хвост лога — без личных данных и cookies
-- Если Grabbit упал в фоне (во время загрузки), приходит уведомление — по нажатию открывается отчёт
-- Для разработки: каждая сборка проверяет разрешения APK по эталону и критичные замечания Android Lint (вызов без разрешения, API новее Android телефона и т. п.) — с такими ошибками релиз не выпускается
+## 5.5.3 — Crash protection and reports
+- **One component failing no longer closes the app**: network, notifications, updates, widget, and scheduler start separately — if any of them breaks, Grabbit still opens, and the error goes into a report
+- **A report can always be sent**: Settings → "Send report to the developer" or Logs → ⋮ → the same — even if the app never crashed
+- The report is sent as a **.txt file** (messengers don't truncate long text) with the last 5 crashes and 5 failures, versions, and the log tail — no personal data or cookies
+- If Grabbit crashed in the background (during a download), a notification arrives — tapping it opens the report
+- For development: every build checks APK permissions against the baseline and critical Android Lint issues (call without a permission, API newer than the phone's Android, etc.) — releases with such errors are not published
 
-## 5.5.2 — Исправлен запуск
-- 🐞 Начиная с 5.1 приложение закрывалось сразу при открытии: после удаления встроенного плеера пропало разрешение на проверку состояния сети. Разрешение возвращено, а сама проверка больше не может уронить приложение
+## 5.5.2 — Launch fixed
+- 🐞 Since 5.1 the app closed immediately on open: after removing the built-in player, the permission to check network state was lost. The permission is back, and the check itself can no longer crash the app
 
-## 5.5.1 — Отчёт о падении
-- Если Grabbit закрывается с ошибкой (в том числе сразу при запуске), открывается экран с текстом ошибки и кнопками «Отправить отчёт» и «Скопировать текст» — по нему можно быстро найти и исправить причину
+## 5.5.1 — Crash report
+- If Grabbit closes with an error (including right at launch), a screen opens with the error text and "Send report" / "Copy text" buttons — enough to quickly find and fix the cause
 
-## 5.5 — Удобнее и красивее
-- **Новый браузер в стиле приложения**: адресная строка-«пилюля» с замком, кнопки «Назад» и «Вперёд», плавающая панель, которая прячется при прокрутке и не закрывает страницу
-- Кнопка **«N видео»** появляется с вибрацией, как только на странице нашлось видео, — больше не нужно гадать, есть ли там что-то
-- Найденное открывается **в шторке**: понятные типы (видеопоток, звук, встроенный плеер), для плеера — сразу выбор качества
-- Сайты-приложения (YouTube, VK) в браузере: адрес и поиск видео обновляются при переходах внутри сайта
-- Сообщения браузера — внизу экрана с кнопкой «Смотреть»; в меню — «Скопировать ссылку»
-- **Запланированные загрузки видно сразу**: «🕑 Начнётся в 02:00» и значок «Позже» вместо «Ждёт своей очереди», кнопка ▶ — «Начать сейчас», в подробностях — сколько осталось
-- В очереди видна причина ожидания: «Жду Wi-Fi», «Нет сети»
-- В приветствии — подсказки о новых возможностях и кнопка «Открыть браузер»
+## 5.5 — Easier and prettier
+- **A new browser in the app's style**: a "pill" address bar with a lock, "Back" and "Forward" buttons, a floating bar that hides on scroll and never covers the page
+- The **"N videos"** button appears with a buzz as soon as videos are found on the page — no more guessing whether there's anything there
+- What's found opens **in a sheet**: clear types (video stream, audio, embedded player), and for a player — quality selection right away
+- Site-apps (YouTube, VK) in the browser: the address and video search update as you navigate within the site
+- Browser messages — at the bottom of the screen with a "Watch" button; the menu has "Copy link"
+- **Scheduled downloads are visible at a glance**: "🕑 Starts at 02:00" and a "Later" badge instead of "Waiting in queue", ▶ becomes "Start now", details show the time left
+- The queue shows the wait reason: "Waiting for Wi-Fi", "No network"
+- The intro now hints at new features and has an "Open browser" button
 
-## 5.4 — Больше сайтов в браузере, «Скачать сразу»
-- **Браузер находит больше видео**: кроме потоков страницы — видео в плеерах (`<video>`, `<audio>`), ссылки og:video и встроенные плееры YouTube, VK, Rutube, Дзен, OK, Vimeo, Twitch, Dailymotion и других. Встроенный ролик открывается с выбором качества
-- **Стартовая страница браузера**: популярные видеосайты в одно касание, ваши закладки и недавние страницы
-- **Закладки** (меню → «В закладки») и **«Версия для ПК»** — некоторые сайты показывают видео только в полной версии
-- **«Поделиться → Скачать сразу»**: ссылка встаёт в очередь в качестве по умолчанию, приложение даже не открывается
-- **Уведомление «Скачано» с кнопкой «Поделиться»**, а при ошибке — «Повторить»
+## 5.4 — More sites in the browser, "Download now"
+- **The browser finds more video**: besides page streams — videos in players (`<video>`, `<audio>`), og:video links, and embedded players of YouTube, VK, Rutube, Dzen, OK, Vimeo, Twitch, Dailymotion, and others. An embedded video opens with quality selection
+- **Browser start page**: popular video sites in one tap, your bookmarks, and recent pages
+- **Bookmarks** (menu → "Bookmark") and **"Desktop version"** — some sites only show video on the full version
+- **"Share → Download now"**: the link joins the queue at the default quality; the app doesn't even open
+- **"Downloaded" notification with a "Share" button**, and "Retry" on error
 
-## 5.3 — Встроенный браузер, расписание, виджет, сериалы
-- **Встроенный браузер** (значок 🌐 вверху): откройте любой сайт и нажмите «Скачать страницу» — или «Видео на странице»: Grabbit видит потоки, которые загружает страница (HLS, DASH, MP4, звук), и качает их с нужными заголовками
-- **Вход на любой сайт**: в браузере — меню → «Сохранить вход на этом сайте»; закрытые и 18+ видео VK, Instagram, TikTok и других качаются со входом
-- Если сайт не поддерживается, в ошибке появляется кнопка «Открыть в браузере Grabbit»
-- **Скачать позже**: кнопка с часами рядом с «Скачать» (или долгое нажатие) — через 30 минут, через час, ночью в 02:00 или в выбранное время. Будильник запускает очередь сам, загрузки переживают перезагрузку телефона
-- **Виджет на рабочий стол**: что сейчас качается, кнопки «Вставить ссылку», «Браузер», «Загрузки»
-- **Плитка в шторке** «Скачать ссылку»: открывает Grabbit и сразу берёт ссылку из буфера обмена
-- **Конвертация и обрезка** готовых файлов (меню загрузки ⋮): в MP3, в M4A, «Вырезать фрагмент» без перекодирования — результат появляется отдельной загрузкой
-- **Поиск сериалов**: в результатах поиска переключатель «Видео / Сериалы и плейлисты» — находит плейлисты и сезоны на YouTube, с числом серий
-- **Сериалы с сезонами скачиваются целиком**: страница сериала (сезоны на VK и Rutube, плейлисты канала YouTube) раскрывается в список всех серий с номерами «С1 · 5». Раньше каждый сезон вставал в очередь как одно видео и сохранялась только одна серия
-- **Своя папка для сериала**: серии сохраняются в папку с названием сериала, имена — «S01E05 - Название» (выключается в настройках: «Сериалы — в отдельную папку»)
-- Приватные и удалённые серии больше не попадают в список и не дают ошибок в очереди
+## 5.3 — Built-in browser, schedule, widget, TV series
+- **Built-in browser** (🌐 icon at the top): open any site and tap "Download page" — or "Videos on page": Grabbit sees the streams the page loads (HLS, DASH, MP4, audio) and downloads them with the right headers
+- **Sign in to any site**: in the browser — menu → "Save login for this site"; private and 18+ videos on VK, Instagram, TikTok, and others download while signed in
+- If a site isn't supported, the error gets an "Open in Grabbit browser" button
+- **Download later**: a clock button next to "Download" (or long-press) — in 30 minutes, in an hour, tonight at 02:00, or at a chosen time. The alarm starts the queue by itself, downloads survive a phone reboot
+- **Home-screen widget**: what's downloading now, plus "Paste link", "Browser", "Downloads" buttons
+- **Quick Settings tile** "Download a link": opens Grabbit and immediately picks up the clipboard link
+- **Convert and trim** finished files (⋮ download menu): to MP3, to M4A, "Trim fragment" without re-encoding — the result appears as a separate download
+- **Series search**: a "Videos / Series & playlists" toggle in search results — finds playlists and seasons on YouTube, with episode counts
+- **Series with seasons download whole**: a series page (seasons on VK and Rutube, a YouTube channel's playlists) expands into a list of all episodes numbered "S1 · 5". Before, each season queued as a single video and only one episode was saved
+- **A dedicated folder per series**: episodes go into a folder named after the series, files named "S01E05 - Title" (disable in settings: "Series — separate folder")
+- Private and deleted episodes no longer enter the list or cause queue errors
 
-## 5.1 — Настройки проще, качества быстрее
-- **Качества YouTube появляются почти сразу**: список берётся одним прямым запросом к YouTube (около полсекунды), а yt-dlp в фоне дополняет данные — выбранное качество при этом не сбрасывается
-- **Настройки: 3 вкладки вместо 7** — «Загрузка», «Приложение», «Для опытных», внутри — разделы с заголовками
-- Вкладки настроек: под выбранной плавно едет подсветка, содержимое въезжает с нужной стороны, пункты появляются друг за другом; вкладки можно листать свайпом
-- Встроенный плеер убран — файлы открываются в вашем привычном приложении
+## 5.1 — Simpler settings, faster quality list
+- **YouTube qualities appear almost instantly**: the list comes from one direct request to YouTube (about half a second), while yt-dlp fills in the rest in the background — your selected quality isn't reset
+- **Settings: 3 tabs instead of 7** — "Download", "App", "Advanced", with titled sections inside
+- Settings tabs: the highlight slides smoothly under the selected tab, content slides in from the right side, items appear one after another; tabs are swipeable
+- The built-in player was removed — files open in your usual app
 
-## 5.0 — Вход в YouTube, плеер, своя папка
-- **Вход в YouTube прямо в приложении** (Настройки → Аккаунт): видео 18+, «только для спонсоров» и ошибка «Sign in to confirm» — без ручной загрузки cookies.txt
-- **Встроенный плеер**: видео на весь экран, музыка играет в фоне и управляется из шторки и с наушников. «Открыть в другом приложении» — в меню загрузки
-- **Загрузки не теряются из-за сети**: пропала связь — загрузка ждёт и продолжается сама с того же места
-- **«Только по Wi-Fi»**: по мобильной сети загрузки ждут Wi-Fi
-- **«Продолжать прерванные»**: если приложение закрылось во время загрузки, она продолжится при следующем открытии
-- **Куда сохранять**: «Загрузки» или любая папка, в том числе на SD-карте
-- **Имя файла**: «Название», «Автор — Название», «Дата — Название» и другие
-- **Поиск и сортировка** в «Загрузках»: по названию, сайту, качеству; новые, старые, по имени, по размеру
-- **Несколько ссылок сразу**: вставьте список — все встанут в очередь (видео или только звук)
-- **Обновления приложения** работают и для открытого, и для закрытого репозитория (токен GitHub в «О программе»), с проверкой контрольной суммы
-- **Отчёт о падении**: если приложение закрылось с ошибкой, при следующем запуске можно отправить отчёт
-- Открытое видео или поиск восстанавливаются, если система выгрузила приложение из памяти
-- Внутри: главный экран разделён на части, тексты интерфейса вынесены в ресурсы, ключ подписи можно хранить в секретах GitHub
+## 5.0 — YouTube login, player, custom folder
+- **Sign in to YouTube right in the app** (Settings → Account): 18+ videos, "members only", and the "Sign in to confirm" error — no manual cookies.txt
+- **Built-in player**: fullscreen video, music plays in the background and is controlled from the shade and headphones. "Open in another app" — in the download menu
+- **Downloads don't die from network loss**: connection dropped — the download waits and resumes from where it stopped
+- **"Wi-Fi only"**: over mobile data, downloads wait for Wi-Fi
+- **"Resume interrupted"**: if the app closed during a download, it continues on the next launch
+- **Where to save**: "Downloads" or any folder, including on an SD card
+- **File name**: "Title", "Author — Title", "Date — Title", and more
+- **Search and sorting** in "Downloads": by title, site, quality; newest, oldest, by name, by size
+- **Several links at once**: paste a list — all of them join the queue (video or audio only)
+- **App updates** work for both public and private repositories (GitHub token in "About"), with checksum verification
+- **Crash report**: if the app closed with an error, you can send a report on the next launch
+- The open video or search is restored if the system evicted the app from memory
+- Under the hood: the home screen is split into parts, UI strings moved to resources, and the signing key can be stored in GitHub secrets
 
-## 4.10 — Плавность и стабильность
-- **Плейлисты без лагов**: длинный список эпизодов теперь в своём окне с прокруткой — строки переиспользуются, а не создаются все сотни сразу
-- **Плавный прогресс**: полоска этапов в загрузках не прыгает, а мягко доезжает до нового процента; её отрисовка больше не нагружает память при каждом кадре, а скрытые строки не перерисовываются
-- **Анимации мягче**: единая кривая для переключения экранов и появления карточек; карточки во время анимации рисуются один раз в текстуру — без подёргиваний
-- 🐞 Быстрое двойное переключение «Главная ↔ Загрузки» могло оставить пустой экран
-- 🐞 Удаление файлов и недокачанных частей больше не подвешивает интерфейс — идёт в фоне
-- Ошибка в фоновой задаче больше не закрывает приложение: она пишется в логи
-- Запуск загрузок, когда система не разрешает фоновую работу, больше не приводит к падению
-- Чтение буфера обмена не роняет приложение на прошивках с особенностями
+## 4.10 — Smoothness and stability
+- **Playlists without lag**: the long episode list now lives in its own scrollable window — rows are recycled instead of creating hundreds at once
+- **Smooth progress**: the stage bar in downloads no longer jumps — it glides to the new percentage; its rendering no longer stresses memory every frame, and hidden rows aren't redrawn
+- **Softer animations**: one curve for screen switches and card appearances; cards are drawn once into a texture during animation — no twitching
+- 🐞 Quickly double-switching "Home ↔ Downloads" could leave a blank screen
+- 🐞 Deleting files and unfinished parts no longer freezes the UI — it runs in the background
+- An error in a background task no longer closes the app: it's written to the logs
+- Starting downloads when the system disallows background work no longer crashes
+- Clipboard reading no longer crashes on firmware with quirks
 
-## 4.9 — Оптимизация
-- **Быстрее запуск**: история загрузок и уборка старых файлов читаются в фоне; добавлены готовые профили компиляции — экран открывается и листается плавнее с первого запуска
-- **Меньше нагрузки во время загрузки**:
-  - yt-dlp сообщает прогресс не чаще двух раз в секунду — меньше работы процессора и разбора вывода
-  - история пишется на диск только при важных изменениях (статус, шаги по 5%), а не каждые 2 секунды
-  - уведомление обновляется, только когда в нём что-то поменялось
-  - экран не пересчитывает список загрузок, пока вкладка «Загрузки» скрыта
-  - изменения, которые ничего не меняют, больше не будят интерфейс
-- Меньше расход батареи при долгих загрузках
+## 4.9 — Optimization
+- **Faster launch**: download history and old-file cleanup are read in the background; baseline profiles added — screens open and scroll more smoothly from the first run
+- **Less load during downloads**:
+  - yt-dlp reports progress at most twice a second — less CPU work and output parsing
+  - history is written to disk only on important changes (status, 5% steps), not every 2 seconds
+  - the notification updates only when something in it changed
+  - the screen doesn't recompute the download list while the "Downloads" tab is hidden
+  - no-op changes no longer wake the UI
+- Less battery drain during long downloads
 
-## 4.8 — Быстрый поиск без зависаний, превью без сети
-- 🐞 Поиск по YouTube подвешивал приложение: запрос шёл в главном потоке, система его блокировала, и включался медленный запасной поиск прямо в интерфейсе. Теперь поиск идёт в фоне и отвечает за 1–2 секунды
-- 🐞 В переключателе «Видео / Только звук» иконки стояли у края — теперь иконка и подпись вместе по центру
-- **Превью загрузок сохраняются на телефон**: список «Загрузки» показывает обложки без интернета, и они не пропадают, когда ссылка на картинку устаревает
-- Картинки кэшируются на диске до 150 МБ и не перекачиваются при каждом открытии
-- **Настройки → Движок → «Очистить кэш»**: показывает, сколько занято, и удаляет превью, картинки, данные о видео и недокачанные части ошибок. Загрузки на паузе и в работе не трогаются
+## 4.8 — Fast search without freezes, offline previews
+- 🐞 YouTube search froze the app: the request ran on the main thread, the system killed it, and a slow fallback search kicked in right in the UI. Now search runs in the background and answers in 1–2 seconds
+- 🐞 In the "Video / Audio only" toggle, icons sat at the edge — now the icon and label are centered together
+- **Download previews are saved to the phone**: the "Downloads" list shows covers without internet, and they don't vanish when the image URL expires
+- Images are cached on disk up to 150 MB and aren't re-downloaded on every open
+- **Settings → Engine → "Clear cache"**: shows how much space is used and deletes previews, images, video data, and unfinished parts of failed downloads. Paused and active downloads are untouched
 
-## 4.7 — Стартовый экран
-- **Главный экран по центру**: «Что скачаем?», поле, переключатель «Видео / Только звук» и кнопка «Найти»
-- **Недавние**: последние запросы и открытые видео прямо под кнопкой — нажали, и снова открылось; крестик убирает строку, «Очистить» — весь список
-- **«Только звук»** на стартовом экране сразу выбирает звук в карточке видео
-- При поиске или открытии ссылки стартовые элементы плавно схлопываются, поле мягко уезжает наверх, а карточка видео или результаты появляются следом. Очистили поле — всё так же плавно возвращается в центр
-- Блок сам держится по центру при открытии клавиатуры, повороте экрана и появлении «Найдена ссылка» — без рывков
-- **Кнопки-«таблетки»** в стиле стекла: «Открыть», «Обновить», «Пауза», «Отменить всё», «Выбрать все», «Повторить», «Логи», «Скопировать ошибку»
+## 4.7 — Home screen
+- **Centered home screen**: "What are we downloading?", a field, a "Video / Audio only" toggle, and a "Find" button
+- **Recents**: recent queries and opened videos right under the button — tap, and it opens again; an × removes a row, "Clear" empties the list
+- **"Audio only"** on the home screen pre-selects audio on the video card
+- When searching or opening a link, the home elements smoothly collapse, the field glides up, and the video card or results appear next. Clear the field — everything smoothly returns to center
+- The block stays centered while the keyboard opens, the screen rotates, and "Link found" appears — no jerks
+- **"Pill" buttons** in the glass style: "Open", "Refresh", "Pause", "Cancel all", "Select all", "Retry", "Logs", "Copy error"
 
-## 4.6 — Плашки-«таблетки» и иконка
-- Всплывающие сообщения («Загрузка началась», «Скачано» и другие) теперь в виде серой полупрозрачной капсулы с тонкой светлой обводкой, по центру над нижним меню. Появляются плавно
-- Иконка приложения — адаптивная: заполняет всю форму значка на рабочем столе, а не маленький квадрат в белой подложке; есть монохромный вариант для тематических иконок Android 13+
+## 4.6 — Toast "pills" and app icon
+- Toasts ("Download started", "Downloaded", and others) are now a gray translucent capsule with a thin light outline, centered above the bottom menu. They appear smoothly
+- The app icon is adaptive: it fills the whole launcher shape instead of a small square on a white plate; there's a monochrome variant for Android 13+ themed icons
 
-## 4.5 — Быстрее и надёжнее
-- **Поиск по YouTube в разы быстрее**: один прямой запрос к YouTube вместо запуска yt-dlp (yt-dlp остался запасным вариантом). Повторный поиск — мгновенно из кэша
-- **Карточка видео открывается быстрее**:
-  - yt-dlp запоминает расшифровку плеера YouTube между запросами
-  - ссылка из буфера и вставленная в поле начинает загружаться ещё до нажатия кнопки
-  - проверка обновлений yt-dlp больше не задерживает запуск
-- Большие каналы и плейлисты открываются сразу (первые 500 записей)
-- Стандартный загрузчик сам обходит «придушенную» скорость
-- Новая настройка «Только IPv4» — для операторов и VPN с медленным IPv6
-- Поворот экрана больше не прерывает загрузку информации о видео
-- 🐞 После неудачной склейки в «Загрузки» мог попасть файл без звука — теперь берётся точный путь готового файла от yt-dlp
-- 🐞 Пауза в момент сохранения могла потерять готовый файл
-- 🐞 Недокачанные части больше не копятся в памяти телефона: старые очищаются автоматически
-- Доп. аргументы yt-dlp разбираются так же, как в командной строке (кавычки, значения с «-»)
-- Обновление приложения проверяет контрольную сумму скачанного APK
-- Cookies и логи не попадают в резервные копии Android
-- Логи пишутся в фоне и не тормозят интерфейс
-- Поддержка Android 15: при системном лимите на фоновую работу загрузки встают на паузу, а не обрываются
-- Сборка: Android SDK 35, Kotlin 2.0, R8 (APK меньше), тесты в CI; релиз выходит только при новой версии
+## 4.5 — Faster and more reliable
+- **YouTube search is several times faster**: one direct request to YouTube instead of launching yt-dlp (yt-dlp remains the fallback). A repeated search is instant from cache
+- **The video card opens faster**:
+  - yt-dlp caches the YouTube player decryption between requests
+  - a clipboard or pasted link starts loading before you even tap the button
+  - the yt-dlp update check no longer delays startup
+- Large channels and playlists open immediately (first 500 entries)
+- The standard downloader bypasses throttled speed on its own
+- A new "IPv4 only" setting — for carriers and VPNs with slow IPv6
+- Screen rotation no longer interrupts video info loading
+- 🐞 After a failed mux, a file without audio could end up in "Downloads" — now the exact path of the finished file is taken from yt-dlp
+- 🐞 Pausing at save time could lose the finished file
+- 🐞 Unfinished parts no longer pile up in phone storage: old ones are cleaned automatically
+- Extra yt-dlp arguments are parsed like on the command line (quotes, values with "-")
+- The app update verifies the checksum of the downloaded APK
+- Cookies and logs are excluded from Android backups
+- Logs are written in the background and don't slow the UI
+- Android 15 support: when the system caps background work, downloads pause instead of breaking off
+- Build: Android SDK 35, Kotlin 2.0, R8 (smaller APK), tests in CI; a release is published only for a new version
 
-## 4.4 — Исправлены вкладки настроек
-- 🐞 Цвета вкладок были перепутаны: выбранная вкладка была тёмной с тёмным текстом, остальные — сиреневыми. Теперь выбранная — сиреневая с тёмным текстом, остальные — стеклянные со светлым
-- 🐞 Подписи вкладок обрезались и съезжали — теперь ровно по центру, целиком
-- Выбранная вкладка автоматически прокручивается в центр
+## 4.4 — Settings tabs fixed
+- 🐞 Tab colors were swapped: the selected tab was dark with dark text, the rest lilac. Now the selected one is lilac with dark text, the rest are glass with light text
+- 🐞 Tab labels were clipped and shifted — now properly centered and full
+- The selected tab scrolls itself to the center
 
-## 4.3 — Свайпы, вкладки настроек, анимации
-- **Свайп влево и вправо** переключает экраны «Скачать» и «Загрузки» (на ленте фильтров свайп листает фильтры)
-- Удаление загрузки свайпом убрано, чтобы не мешать переключению экранов, — оно осталось в меню по долгому нажатию
-- **Нижнее меню — только иконки**, ровно по центру; кружок с числом активных загрузок остался
-- **Настройки разбиты на вкладки**: «Загрузка», «Скорость», «Файл», «Вид», «Аккаунт», «Движок», «О программе». Вкладки — «таблетки» с прокруткой, содержимое — в стеклянной карточке
-- Плавная смена вкладок настроек
-- Кнопки качества и «Скачать» мягко «пружинят» при нажатии
-- Загрузки в списке появляются по очереди
+## 4.3 — Swipes, settings tabs, animations
+- **Swipe left and right** switches the "Download" and "Downloads" screens (on the filter strip, swiping switches filters)
+- Swipe-to-delete downloads was removed so it doesn't interfere with screen switching — deletion remains in the long-press menu
+- **Bottom menu — icons only**, exactly centered; the circle with the number of active downloads remains
+- **Settings are split into tabs**: "Download", "Speed", "File", "Look", "Account", "Engine", "About". Tabs are scrollable "pills", content sits in a glass card
+- Smooth settings tab switching
+- Quality buttons and "Download" gently "spring" when tapped
+- Downloads appear in the list one after another
 
-## 4.2 — Компактная шапка
-- Шапка стала ниже: меньше иконка, название и кнопки «Логи» и «Настройки», меньше отступы — больше места под содержимое
+## 4.2 — Compact header
+- The header is shorter: smaller icon, title, and the "Logs" and "Settings" buttons, tighter spacing — more room for content
 
-## 4.1 — Окна и меню в стиле приложения
-- Все окна выбора и подтверждения (качество по умолчанию, формат, тема, удаление и т. д.) — тёмное стекло с тонкой обводкой и большими скруглениями, сиреневые переключатели и кнопки
-- Кнопки в окнах настроек на русском: «Отмена» и «Готово» вместо «Cancel»
-- Всплывающие меню (⋮ и долгое нажатие на загрузке) — в том же стиле
-- 🐞 «Лучшее / Экономно / Звук»: у выбранного варианта пропадал текст — теперь тёмный текст на сиреневом, остальные светлые
+## 4.1 — App-style dialogs and menus
+- All pickers and confirmations (default quality, format, theme, deletion, etc.) — dark glass with a thin outline and large radii, lilac toggles and buttons
+- Buttons in settings dialogs are in the app's language: "Cancel" and "Done" instead of "Cancel"
+- Pop-up menus (⋮ and long-press on a download) — in the same style
+- 🐞 "Best / Data saver / Audio": the selected option's text disappeared — now dark text on lilac for the selected, light for the rest
 
-## 4.0 — Меню-капсула и чистый главный экран
-- **Нижнее меню — плавающая капсула по центру**: иконка над подписью, выбранный пункт подсвечен светлой «таблеткой» и сиреневым цветом
-- Число активных загрузок — кружок прямо на иконке «Загрузки»
-- Убран баннер «Что скачаем?» — главный экран чище
-- Убрана подпись под строкой ввода
-- Кнопки «Логи» и «Настройки» в шапке: иконки ровно по центру квадрата
-- Карточки загрузок: больше внутренние отступы — текст не прижимается к углам и краям
+## 4.0 — Capsule menu and clean home screen
+- **The bottom menu is a floating capsule in the center**: icon above the label, the selected item highlighted with a light "pill" and lilac color
+- The number of active downloads — a circle right on the "Downloads" icon
+- The "What are we downloading?" banner is gone — a cleaner home screen
+- The caption under the input field is gone
+- "Logs" and "Settings" buttons in the header: icons exactly centered in their squares
+- Download cards: more inner padding — text no longer sticks to the corners and edges
 
-## 3.9 — Аудит интерфейса
-- Карточки загрузок — тёмное стекло, без белого (как и вся программа)
-- У готовой загрузки понятная строка: «Готово · 9.9 МБ» и справа «за 27 с»; лишнее имя папки убрано
-- На превью готовой загрузки — формат файла (MP4, M4A…), а не повтор размера
-- Старые записи с символом ножниц показываются как «· фрагмент»
-- Кнопка «Открыть» в карточке «Найдена ссылка» — заметная сиреневая
+## 3.9 — UI audit
+- Download cards — dark glass, no white (like the rest of the app)
+- A finished download has a clear row: "Done · 9.9 MB" with "in 27 s" on the right; the redundant folder name is gone
+- A finished download's preview shows the file format (MP4, M4A…), not the size again
+- Old entries with the scissors symbol display as "· fragment"
+- The "Open" button on the "Link found" card — clearly visible lilac
 
-## 3.8 — Новая карточка видео и нижнее меню
-- **Карточка видео переделана**: тёмное стекло вместо белого, превью на всю ширину, название и автор крупно поверх превью на затемнении, значок площадки и длительность сверху
-- «Обложка», «Фрагмент», «Браузер» — компактные стеклянные кнопки
-- «Лучшее / Экономно / Звук» — капсула-переключатель, выбранный вариант сиреневый, без квадратных углов
-- Качество — стеклянные «таблетки», выбранная сиреневая; кнопка «Скачать» — сиреневая
-- **Нижнее меню собрано заново**: компактная тёмная панель, иконка строго по центру над подписью, активный пункт сиреневый, неактивный — заметная серая плашка со светлым текстом
-- Список загрузок и результаты поиска — в том же тёмном стекле, без белых карточек
-- Кнопки сайтов на баннере «Что скачаем?» — светлые с тёмным текстом, хорошо читаются
+## 3.8 — New video card and bottom menu
+- **The video card is redesigned**: dark glass instead of white, full-width preview, title and author large over the dimmed preview, platform badge and duration on top
+- "Cover", "Fragment", "Browser" — compact glass buttons
+- "Best / Data saver / Audio" — a capsule toggle, the selected option lilac, no square corners
+- Quality — glass "pills", the selected one lilac; the "Download" button is lilac
+- **The bottom menu is rebuilt**: a compact dark panel, the icon strictly centered above the label, the active item lilac, inactive ones a visible gray plate with light text
+- The download list and search results use the same dark glass, no white cards
+- Site buttons on the "What are we downloading?" banner are light with dark text, easy to read
 
-## 3.7 — Новое нижнее меню и анимации
-- **Нижнее меню** переделано: тёмная стеклянная панель с двумя крупными скруглёнными кнопками «Скачать» и «Загрузки» (иконка над подписью). Активная залита сиреневым
-- Число активных загрузок — прямо на кнопке: «Загрузки · 2»
-- **Плавная смена вкладок**: экран уезжает в сторону и растворяется, новый выезжает навстречу
-- Кнопки меню и шапки мягко «пружинят» при нажатии
-- Карточка видео, результаты поиска, ошибки и подсказка из буфера появляются плавно снизу
-- Результаты поиска выезжают по очереди, одна за другой
-- Загрузки в списке анимированно добавляются, удаляются и меняются местами (без мигания при обновлении процентов)
-- Мини-панель загрузки выезжает снизу
-- «Настройки» и «Логи» открываются сдвигом справа и так же закрываются
+## 3.7 — New bottom menu and animations
+- **The bottom menu** is redesigned: a dark glass panel with two large rounded buttons "Download" and "Downloads" (icon above the label). The active one is filled lilac
+- The number of active downloads is right on the button: "Downloads · 2"
+- **Smooth tab switching**: the screen slides aside and dissolves, the new one slides in to meet it
+- Menu and header buttons gently "spring" when tapped
+- The video card, search results, errors, and the clipboard hint appear smoothly from below
+- Search results slide in one after another
+- Downloads in the list are animatedly added, removed, and reordered (no flicker when percentages update)
+- The mini download panel slides up from the bottom
+- "Settings" and "Logs" open with a slide from the right and close the same way
 
-## 3.6 — Стекло + светлые карточки
-- Новый фон: сиреневое свечение сверху плавно уходит в почти чёрный — без цветных пятен
-- Главное содержимое — на белых карточках с тёмным текстом: карточка видео, список загрузок, результаты поиска
-- В белых карточках выбранная «таблетка» и кнопки выбора — чёрные, кнопка «Скачать» — чёрная, как в примере
-- Стекло (полупрозрачный серый) — только для второстепенного: кнопки в шапке, поле ввода, нижнее меню, плитки с цифрами
-- «Что скачаем?» — сиреневый градиентный баннер
-- На вкладке «Загрузки» общий процент — крупной цифрой прямо на фоне, без лишней рамки
+## 3.6 — Glass + light cards
+- New background: a lilac glow on top smoothly fading into near-black — no colored blobs
+- Main content sits on white cards with dark text: the video card, download list, search results
+- In white cards, the selected "pill" and picker buttons are black; the "Download" button is black, as in the reference
+- Glass (translucent gray) is only for secondary elements: header buttons, the input field, the bottom menu, number tiles
+- "What are we downloading?" — a lilac gradient banner
+- On the "Downloads" tab, the overall percentage is a large number right on the background, without an extra frame
 
-## 3.5 — «Жидкое стекло»
-- Новый фон: мягкие цветные пятна (сиреневое, синее, розовое), сквозь интерфейс просвечивает цвет
-- Карточки, нижнее меню, мини-панель загрузки, поле ввода, кнопки и «таблетки» — полупрозрачное «стекло» с тонкой светлой обводкой
-- Карточки «Что скачаем?» и статуса загрузок — стекло с цветным оттенком и бликом сверху
-- Плитки в подробностях загрузки и окно подробностей — тоже в стеклянном стиле
-- Прозрачные строка состояния и панель навигации — фон идёт до краёв экрана
-- Светлая тема получила свою версию стекла: белые полупрозрачные карточки на пастельном фоне
+## 3.5 — "Liquid glass"
+- New background: soft colored blobs (lilac, blue, pink), color shows through the UI
+- Cards, the bottom menu, the mini download panel, the input field, buttons, and "pills" — translucent "glass" with a thin light outline
+- The "What are we downloading?" and download-status cards are glass with a color tint and a glare on top
+- Tiles in download details and the details sheet are in the same glass style
+- Transparent status and navigation bars — the background goes edge to edge
+- The light theme got its own glass: white translucent cards on a pastel background
 
-## 3.4 — Единые кнопки на карточке видео
-- «Обложка», «Фрагмент» и «Браузер» — три одинаковые плитки с иконкой и подписью, одного цвета и размера, помещаются в одну строку без прокрутки
-- «Фрагмент» во включённом состоянии подсвечивается сиреневым
-- 🐞 У кнопок «Лучшее», «Экономно» и «Звук» не было видно выбора — теперь выбранная залита сиреневым
+## 3.4 — Unified buttons on the video card
+- "Cover", "Fragment", and "Browser" — three identical tiles with an icon and label, one color and size, fitting in a single row without scrolling
+- "Fragment" lights up lilac when enabled
+- 🐞 The "Best", "Data saver", and "Audio" buttons didn't show their selection — now the selected one is filled lilac
 
-## 3.3 — Исправление шапки
-- 🐞 Шапка с названием и кнопками «Логи» и «Настройки» уезжала под строку состояния (часы, значки) — исправлено. Нижнее меню по-прежнему прячется, пока открыта клавиатура
+## 3.3 — Header fix
+- 🐞 The header with the title and "Logs"/"Settings" buttons slid under the status bar (clock, icons) — fixed. The bottom menu still hides while the keyboard is open
 
-## 3.2 — Полировка интерфейса
-- **Заставка при запуске**: кролик на тёмном фоне вместо белой вспышки
-- **Чище список загрузок**: у готовых и неудачных загрузок одна кнопка действия; «Открыть», «Поделиться», «Удалить» — по долгому нажатию и в подробностях
-- **Настройки**: сиреневые заголовки разделов
-- **Логи**: фильтры «таблетками», текст в скруглённой карточке
-- Окно подробностей загрузки с большими скруглёнными углами
-- Плавная смена вкладок и лёгкий отклик вибрацией
+## 3.2 — UI polish
+- **Splash screen at launch**: the rabbit on a dark background instead of a white flash
+- **Cleaner download list**: finished and failed downloads have one action button; "Open", "Share", "Delete" — via long-press and in details
+- **Settings**: lilac section headers
+- **Logs**: "pill" filters, text in a rounded card
+- The download details sheet with large rounded corners
+- Smooth tab switching and a light vibration response
 
-## 3.1 — Мини-панель загрузки и «таблетки»
-- **Мини-панель загрузки** над нижним меню: превью, название, процент, скорость и тонкая полоска прогресса. Нажатие открывает «Загрузки»
-- **Карточка статуса** переехала на вкладку «Загрузки»: крупный процент, градиент, кнопки «Пауза» и «Отменить всё»
-- **Выбор качества и фильтры — «таблетками»**: выбранная залита сиреневым
-- **Пустой список загрузок**: иконка, подсказка и кнопка «Найти видео»
-- Кнопки сайтов на главном экране — в едином мягком стиле
-- Пока открыта клавиатура, мини-панель тоже скрывается
+## 3.1 — Mini download panel and "pills"
+- **Mini download panel** above the bottom menu: preview, title, percentage, speed, and a thin progress bar. Tapping it opens "Downloads"
+- The **status card** moved to the "Downloads" tab: a big percentage, gradient, "Pause" and "Cancel all" buttons
+- **Quality picker and filters as "pills"**: the selected one is filled lilac
+- **Empty download list**: an icon, a hint, and a "Find a video" button
+- Site buttons on the home screen — in one soft style
+- While the keyboard is open, the mini panel hides too
 
-## 3.0 — Доработка нового дизайна
-- 🐞 Заголовок «Grabbit» больше не обрезается: новая шапка — иконка, название, версии и квадратные кнопки «Логи» и «Настройки» справа
-- 🐞 Подсказка «как скачать» снова разбита на шаги, а не слеплена в одну строку
-- 🐞 В нижнем меню подсветка больше не налезает на подпись раздела
-- Иконка приложения в фирменном сиреневом цвете
-- Кнопки сайтов на главном экране в мягком стиле без чёрной заливки
-- Кнопка «Найти» с иконкой поиска, короче подсказка под полем ввода
-- Заголовки в «Настройках» и «Логах» больше не обрезаются
+## 3.0 — New design refinements
+- 🐞 The "Grabbit" title is no longer clipped: a new header — icon, title, version, and square "Logs" and "Settings" buttons on the right
+- 🐞 The "how to download" hint is split into steps again instead of being glued into one line
+- 🐞 In the bottom menu, the highlight no longer overlaps the section label
+- The app icon in the signature lilac color
+- Site buttons on the home screen in a soft style without black fill
+- A "Find" button with a search icon, a shorter hint under the input field
+- Headers in "Settings" and "Logs" are no longer clipped
 
-## 2.9 — Новый дизайн
-- 🐞 **Исправлено**: при нажатии на строку ввода нижнее меню растягивалось на весь экран и закрывало содержимое. Теперь, пока открыта клавиатура, меню скрывается
-- 🎨 **Новый дизайн**: тёмный фон, сиреневый акцент, крупные жирные заголовки, мягкие скругления 24–28dp, карточки без рамок
-- Нижнее меню — плавающая «пилюля» с подсветкой выбранного раздела
-- Главный экран: карточка «Что скачаем?» с градиентом
-- Подробности загрузки: цифры в виде плиток (скачано, скорость, осталось, прошло и др.)
-- Скруглённые превью видео, поле ввода и кнопки в новом стиле, светлая тема тоже обновлена
-- Из интерфейса убраны эмодзи
+## 2.9 — New design
+- 🐞 **Fixed**: tapping the input field stretched the bottom menu over the whole screen, covering the content. Now, while the keyboard is open, the menu hides
+- 🎨 **New design**: dark background, lilac accent, large bold headers, soft 24–28 dp radii, frameless cards
+- The bottom menu — a floating "pill" with the selected section highlighted
+- Home screen: a "What are we downloading?" card with a gradient
+- Download details: numbers as tiles (downloaded, speed, remaining, elapsed, etc.)
+- Rounded video previews, input field, and buttons in the new style; the light theme is updated too
+- Emojis removed from the UI
 
-## 2.8 — Вкладки и пошаговый прогресс
-- 🧭 **Нижние вкладки «Скачать» и «Загрузки»**: поиск и выбор видео отдельно от списка загрузок, ничего не нужно листать. На вкладке «Загрузки» — счётчик активных
-- 📶 **Пошаговый прогресс** у каждой загрузки: сегменты «Старт → Видео → Звук → Обработка → Готово». Готовые этапы подсвечены, текущий заполняется по процентам, при ошибке — красный, на паузе — серый
-- Тот же пошаговый прогресс — в окне подробностей загрузки
-- 🔕 **Уведомление «Скачано» не приходит, если вы в приложении** — вместо него подсказка внутри. Уже пришедшие уведомления убираются, когда вы открываете приложение
-- Нажатие на уведомление о загрузке открывает вкладку «Загрузки»
-- «Загрузка началась — Смотреть» переводит на список загрузок; кнопка «Назад» с вкладки «Загрузки» возвращает на главную
-- Всплывающие подсказки больше не перекрывают нижнее меню
+## 2.8 — Tabs and step-by-step progress
+- 🧭 **Bottom tabs "Download" and "Downloads"**: search and video picking separate from the download list, nothing to scroll through. The "Downloads" tab has an active counter
+- 📶 **Step-by-step progress** for every download: segments "Start → Video → Audio → Processing → Done". Finished stages are highlighted, the current one fills by percentage, red on error, gray when paused
+- The same step-by-step progress in the download details sheet
+- 🔕 **The "Downloaded" notification doesn't arrive while you're in the app** — an in-app hint instead. Notifications already received are dismissed when you open the app
+- Tapping a download notification opens the "Downloads" tab
+- "Download started — Watch" leads to the download list; "Back" from the "Downloads" tab returns home
+- Toasts no longer cover the bottom menu
 
-## 2.7 — Дружелюбный интерфейс
-- 👋 **Приветствие при первом запуске**: коротко, как пользоваться
-- 🏠 **Понятный главный экран**: «Что скачаем?», три шага, кнопки быстрого перехода на YouTube, Twitch, VK Видео, Rutube, TikTok, Dailymotion
-- 📋 **Карточка «Найдена ссылка»**: если в буфере есть ссылка — одна кнопка «Открыть»
-- 🏆 **Простой выбор качества**: «Лучшее», «Экономно» (до 480p) и «Только звук» одной кнопкой; точный выбор — ниже
-- ❗ **Ошибки с подсказками**: понятный заголовок и кнопки «Повторить», «Обновить движок», «Логи»
-- ✅ Уведомление «Скачано — Открыть» прямо в приложении, когда загрузка завершилась
-- ✖ В поле ссылки: кнопка «Вставить», а когда текст есть — «Очистить»
-- Плавные анимации появления блоков
+## 2.7 — Friendly UI
+- 👋 **First-launch intro**: short how-to
+- 🏠 **A clear home screen**: "What are we downloading?", three steps, quick buttons for YouTube, Twitch, VK Video, Rutube, TikTok, Dailymotion
+- 📋 **A "Link found" card**: if there's a link in the clipboard — one "Open" button
+- 🏆 **Simple quality choice**: "Best", "Data saver" (up to 480p), and "Audio only" in one tap; precise choice below
+- ❗ **Errors with hints**: a clear title and "Retry", "Update engine", "Logs" buttons
+- ✅ A "Downloaded — Open" notification right in the app when a download finishes
+- ✖ In the link field: a "Paste" button, and once there's text — "Clear"
+- Smooth block appearance animations
 
-## 2.6 — Новое имя: Grabbit 🐰
-- Приложение называется **Grabbit** — универсальный загрузчик видео и звука с YouTube, Twitch, VK, Rutube и 1000+ других сайтов
-- Новая иконка: кролик со стрелкой загрузки
-- Файлы APK: `Grabbit-2.6-arm64-v8a.apk`
-- Стандартная папка загрузок — «Загрузки/Grabbit» (если вы не меняли папку вручную). Уже скачанные файлы остаются в «Загрузки/YTLoader»
-- Обновление ставится поверх YT Loader: история загрузок и настройки сохраняются
+## 2.6 — New name: Grabbit 🐰
+- The app is now called **Grabbit** — a universal video and audio downloader for YouTube, Twitch, VK, Rutube, and 1000+ other sites
+- A new icon: a rabbit with a download arrow
+- APK files: `Grabbit-2.6-arm64-v8a.apk`
+- The default download folder is "Downloads/Grabbit" (unless you changed the folder manually). Already downloaded files stay in "Downloads/YTLoader"
+- The update installs over YT Loader: download history and settings are preserved
 
-## 2.5 — Обход блокировок YouTube и быстрый старт загрузки
-- 🐞 **Ошибка 403 на YouTube при свежем yt-dlp**: YouTube блокирует часть клиентов (SABR). Теперь при отказе приложение само пробует другие клиенты YouTube (TV, Android VR, Safari, мобильный веб и др.) и запоминает тот, что сработал — следующие загрузки идут через него сразу
-- ⚡ **Быстрый старт загрузки**: данные, полученные при открытии видео, передаются в загрузку — yt-dlp не разбирает страницу второй раз (экономит несколько секунд на каждом видео)
-- ⚡ YouTube снова качается через aria2c (до 8 соединений); при отказе — автоматически стандартный загрузчик
-- 🐞 Плашка «yt-dlp устарел» больше не висит после успешного обновления и не появляется, если у вас уже последняя версия (порог — 90 дней, как у самого yt-dlp)
-- 🐞 **«Только фрагмент» скачивал всё видео** — исправлено: фрагмент теперь вырезается через ffmpeg точно по указанному времени, с прогрессом «Фрагмент: 0:45 из 1:30»
-- 📦 Версия программы в имени APK: `YTLoader-2.5-arm64-v8a.apk`
-- Новая иконка логов на главном экране (лист со строками и восклицательным знаком)
-- В логах видно, какой загрузчик и клиент YouTube использовались
+## 2.5 — YouTube block bypass and fast download start
+- 🐞 **HTTP 403 on YouTube with a fresh yt-dlp**: YouTube blocks some clients (SABR). Now on refusal the app itself tries other YouTube clients (TV, Android VR, Safari, mobile web, etc.) and remembers the one that worked — subsequent downloads go through it immediately
+- ⚡ **Fast download start**: data collected while opening the video is passed to the download — yt-dlp doesn't parse the page a second time (saves a few seconds per video)
+- ⚡ YouTube downloads via aria2c again (up to 8 connections); on refusal — automatically the standard downloader
+- 🐞 The "yt-dlp is outdated" banner no longer sticks around after a successful update and doesn't appear if you already have the latest version (threshold — 90 days, like yt-dlp itself)
+- 🐞 **"Fragment only" downloaded the whole video** — fixed: the fragment is now cut with ffmpeg exactly at the specified time, with "Fragment: 0:45 of 1:30" progress
+- 📦 The app version is in the APK name: `YTLoader-2.5-arm64-v8a.apk`
+- A new logs icon on the home screen (a sheet with lines and an exclamation mark)
+- The logs show which downloader and YouTube client were used
 
-## 2.4 — Поиск, мгновенное превью, фрагменты и обновления
-- 🔎 **Поиск по YouTube прямо в приложении**: напишите слова вместо ссылки — появится список видео с превью, длительностью и просмотрами
-- ⚡ **Мгновенное превью**: обложка и название YouTube-видео появляются сразу после вставки ссылки, пока загружаются форматы
-- ⚡ Повторное открытие той же ссылки — мгновенно (кэш на 15 минут), меньше лишних запросов к YouTube
-- ✂ **Скачать только фрагмент** видео: укажите время «с» и «по»
-- 🖼 **Сохранить обложку** видео в максимальном качестве в «Изображения/YTLoader»
-- 🆕 **Обновление приложения изнутри**: при выходе новой версии появляется окно со списком изменений, APK скачивается и открывается установка
-- 🐞 Исправлена ошибка **HTTP 403 на YouTube**: встроенный yt-dlp был устаревшим. Теперь устаревший движок обновляется сам при запуске, а при ошибке 403 приложение обновляет yt-dlp и повторяет загрузку
-- Обновление yt-dlp делает до 3 попыток (помогает при обрывах связи и VPN)
-- Предупреждение на главном экране, если yt-dlp устарел, с кнопкой «Обновить»
-- Версия приложения показывается рядом с версией yt-dlp в заголовке
-- Свайп по завершённой загрузке убирает её из списка (с кнопкой «Вернуть»)
-- Быстрая загрузка из «Поделиться» без выбора качества (включается в настройках)
-- Кнопка «Открыть в браузере», защита от повторного добавления того же видео, отклик вибрацией
+## 2.4 — Search, instant preview, fragments, and updates
+- 🔎 **YouTube search right in the app**: type words instead of a link — a list of videos with previews, durations, and view counts appears
+- ⚡ **Instant preview**: a YouTube video's cover and title appear right after pasting the link, while formats are still loading
+- ⚡ Opening the same link again is instant (a 15-minute cache), fewer redundant requests to YouTube
+- ✂ **Download only a fragment** of a video: specify "from" and "to" times
+- 🖼 **Save the cover** in maximum quality to "Pictures/YTLoader"
+- 🆕 **In-app app updates**: when a new version is out, a dialog with the changelog appears, the APK downloads, and installation opens
+- 🐞 Fixed the **HTTP 403 on YouTube** error: the bundled yt-dlp was outdated. Now an outdated engine updates itself at startup, and on a 403 the app updates yt-dlp and retries the download
+- The yt-dlp update makes up to 3 attempts (helps with connection drops and VPNs)
+- A home-screen warning when yt-dlp is outdated, with an "Update" button
+- The app version is shown next to the yt-dlp version in the header
+- Swiping a finished download removes it from the list (with "Undo")
+- Quick download from "Share" without choosing a quality (enable in settings)
+- An "Open in browser" button, protection against adding the same video twice, vibration feedback
 
-## 2.3 — Исправления загрузки и обновлений
-- 🐞 Исправлена ошибка «aria2c exited with code 22» на YouTube: YouTube отклоняет многопоточные запросы, поэтому для него теперь используется стандартный загрузчик кусками по 10 МБ
-- Новый режим загрузчика «Авто» (по умолчанию): YouTube — стандартный, остальные сайты — aria2c
-- Если aria2c не справился, загрузка автоматически повторяется стандартным загрузчиком
-- 🔑 Постоянный ключ подписи: начиная с этой версии обновления ставятся поверх старой версии без удаления. Версию 2.3 нужно установить один раз после удаления старой
-- Понятное сообщение для ошибки многопоточной загрузки
+## 2.3 — Download and update fixes
+- 🐞 Fixed the "aria2c exited with code 22" error on YouTube: YouTube rejects multi-connection requests, so it now uses the standard downloader with 10 MB chunks
+- A new "Auto" downloader mode (default): YouTube — standard, other sites — aria2c
+- If aria2c fails, the download automatically retries with the standard downloader
+- 🔑 Permanent signing key: from this version on, updates install over the old version without uninstalling. Version 2.3 must be installed once after uninstalling the old one
+- A clear message for the multi-connection download error
 
-## 2.2 — Ускорение загрузки
-- ⚡ **Многопоточная загрузка через aria2c**: до 16 соединений на один файл. Видео с YouTube и других сайтов качается в разы быстрее
-- ⚡ Записи стримов Twitch и другие потоковые видео (HLS/DASH) — по 8 фрагментов параллельно вместо 4 (можно поднять до 32)
-- ⚡ Обход ограничения скорости YouTube для одиночного соединения (загрузка кусками по 10 МБ в стандартном режиме)
-- ⚡ Быстрое сохранение готового файла в «Загрузки» (копирование через FileChannel)
-- Увеличен сетевой буфер, повторы при обрывах связи
-- В подробностях загрузки показывается число соединений
-- Новые настройки: «Загрузчик» (быстрый / стандартный) и «Соединений на файл»
+## 2.2 — Faster downloads
+- ⚡ **Multi-connection downloads via aria2c**: up to 16 connections per file. Videos from YouTube and other sites download several times faster
+- ⚡ Twitch VODs and other stream videos (HLS/DASH) — 8 segments in parallel instead of 4 (raisable to 32)
+- ⚡ Bypassing YouTube's single-connection speed limit (10 MB chunk downloads in standard mode)
+- ⚡ Fast saving of the finished file to "Downloads" (FileChannel copy)
+- A larger network buffer, retries on connection drops
+- Download details show the number of connections
+- New settings: "Downloader" (fast / standard) and "Connections per file"
 
-## 2.1 — Подробный статус загрузки
-- 📊 **Панель статуса** вверху экрана: общий прогресс, скорость, оставшееся время, кнопки «Пауза» и «Отменить всё»
-- 📊 **Экран подробностей** (нажмите на загрузку): этапы с отметками (подключение → видео → звук → склейка → сохранение), скачано из общего объёма, скорость, оставшееся и прошедшее время, фрагменты, место в очереди, текст ошибки с копированием
-- В карточке загрузки: значок этапа на превью («Видео 1/2», «Звук 2/2», «Склейка»), размер «скачано / всего», скорость и время
-- ⏸ **Пауза и продолжение** — докачка с места остановки
-- Несколько загрузок одновременно (1–3, в настройках)
-- 💾 **История загрузок** сохраняется после перезапуска; прерванные загрузки можно продолжить
-- Фильтры списка: Все / Активные / Готовые / Ошибки
-- Меню списка: пауза всего, продолжить все, повторить с ошибками, очистить завершённые
-- Меню загрузки: открыть, поделиться, скачать снова, удалить файл с телефона
-- Уведомление со сводкой по всем загрузкам и кнопками «Пауза» и «Отменить всё»
-- Предложение скачать ссылку из буфера обмена при открытии приложения
-- Проверка свободного места перед загрузкой, понятные тексты новых ошибок (429, стрим офлайн)
+## 2.1 — Detailed download status
+- 📊 **Status panel** at the top of the screen: overall progress, speed, time remaining, "Pause" and "Cancel all" buttons
+- 📊 **Details screen** (tap a download): stages with checkmarks (connecting → video → audio → muxing → saving), downloaded out of total, speed, remaining and elapsed time, fragments, queue position, error text with copy
+- On the download card: a stage badge on the preview ("Video 1/2", "Audio 2/2", "Muxing"), "downloaded / total" size, speed, and time
+- ⏸ **Pause and resume** — continue from where it stopped
+- Several downloads at once (1–3, in settings)
+- 💾 **Download history** survives restarts; interrupted downloads can be resumed
+- List filters: All / Active / Done / Errors
+- List menu: pause all, resume all, retry failed, clear finished
+- Download menu: open, share, download again, delete the file from the phone
+- A notification with a summary of all downloads and "Pause" / "Cancel all" buttons
+- An offer to download the clipboard link when opening the app
+- Free-space check before downloading, clear texts for new errors (429, stream offline)
 
-## 2.0 — Новый интерфейс, Twitch, настройки и логи
-- 🎨 Новый интерфейс Material 3: светлая и тёмная тема, цвета обоев на Android 12+
-- 🖼 **Превью видео**: обложка, длительность, автор, просмотры, дата, значок площадки
-- 🟣 **Twitch**: записи трансляций, клипы, список записей канала
-- 📺 **Плейлисты и сериалы**: список эпизодов с превью, выбор галочками
-- Выбор качества кнопками с частотой кадров и примерным размером файла
-- Очередь загрузок в фоне с уведомлением о ходе и завершении
-- ⚙️ **Настройки**: качество по умолчанию, H.264, MP4/MKV, формат звука (M4A/MP3/OPUS), папка, лимит скорости, субтитры, обложка и метаданные в файле, SponsorBlock, cookies, автообновление yt-dlp, доп. аргументы
-- 📝 **Логи**: запись в файл, фильтр ошибок, копирование и отправка, запись падений приложения
-- Понятные сообщения о частых ошибках
+## 2.0 — New UI, Twitch, settings, and logs
+- 🎨 New Material 3 UI: light and dark themes, wallpaper colors on Android 12+
+- 🖼 **Video previews**: cover, duration, author, views, date, platform badge
+- 🟣 **Twitch**: VODs, clips, a channel's VOD list
+- 📺 **Playlists and series**: an episode list with previews, checkbox selection
+- Quality picker with buttons showing frame rate and approximate file size
+- A background download queue with progress and completion notifications
+- ⚙️ **Settings**: default quality, H.264, MP4/MKV, audio format (M4A/MP3/OPUS), folder, speed limit, subtitles, cover and metadata in the file, SponsorBlock, cookies, auto-update of yt-dlp, extra arguments
+- 📝 **Logs**: file logging, error filter, copy and share, app crash recording
+- Clear messages for common errors
 
-## 1.0 — Первая версия
-- Скачивание видео с YouTube по ссылке
-- Выбор качества из доступных форматов (144p–4K) и «только звук» (M4A/MP3)
-- Склейка видео и звука в MP4
-- Кнопка «Поделиться» из YouTube
-- Прогресс загрузки и отмена
-- Сохранение в «Загрузки/YTLoader»
-- Обновление движка yt-dlp
+## 1.0 — First version
+- Downloading YouTube videos by link
+- Quality selection from available formats (144p–4K) and "audio only" (M4A/MP3)
+- Muxing video and audio into MP4
+- A "Share" button from YouTube
+- Download progress and cancel
+- Saving to "Downloads/YTLoader"
+- Updating the yt-dlp engine

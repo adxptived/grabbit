@@ -174,12 +174,12 @@ jobs:
           awk -v v="$V" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md > notes.md
           {
             echo ""
-            echo "### Какой файл скачать"
-            echo "- **Grabbit-$V-arm64-v8a.apk** — почти все современные телефоны"
-            echo "- Grabbit-$V-armeabi-v7a.apk — старые 32-битные телефоны"
-            echo "- Grabbit-$V-universal.apk — подходит всем, но большой"
+            echo "### Which file to download"
+            echo "- **Grabbit-$V-arm64-v8a.apk** — for almost all modern phones"
+            echo "- Grabbit-$V-armeabi-v7a.apk — older 32-bit phones"
+            echo "- Grabbit-$V-universal.apk — works on everything, but larger"
             echo ""
-            echo "Полный список изменений: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)"
+            echo "Full changelog: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)"
           } >> notes.md
           cat notes.md
 
