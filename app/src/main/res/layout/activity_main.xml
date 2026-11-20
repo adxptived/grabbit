@@ -378,6 +378,13 @@
                 app:icon="@drawable/ic_search"
                 app:iconGravity="textStart" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quickQueueBtn"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_quick_queue" />
+
             <!-- Недавние запросы и ссылки — только на стартовом экране -->
             <LinearLayout
                 android:id="@+id/heroFooter"

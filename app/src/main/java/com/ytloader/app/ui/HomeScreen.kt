@@ -89,22 +89,44 @@ internal fun MainActivity.fetch(autoEnqueue: Boolean = false) {
 internal fun MainActivity.askBatch(urls: List<String>) {
     hideKeyboard()
     val presets = Formats.presets()
-    val best = presets.first { !it.audioOnly }
-    val audio = presets.first { it.audioOnly }
-    var choice = if (Prefs.startMode == "audio") 1 else 0
+    var choice = if (Prefs.startMode == "audio") presets.lastIndex else 0
+    val sequential = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+        text = getString(R.string.home_batch_sequential)
+    }
+    val fallback = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+        text = getString(R.string.home_batch_quality_fallback)
+        isEnabled = presets[choice].height > 0
+    }
+    val settings = android.widget.LinearLayout(this).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        if (urls.size > 1) addView(sequential)
+        addView(fallback)
+    }
+    val labels = presets.map { option ->
+        if (option.audioOnly) str(R.string.home_tolko_zvuk, Prefs.audioFormat.uppercase()) else option.label
+    }
     MaterialAlertDialogBuilder(this)
         // у диалога со списком вариантов не бывает текста — всё нужное в заголовке
         .setTitle(str(R.string.home_skachat, urls.size, plural(urls.size, "ссылку", "ссылки", "ссылок")))
-        .setSingleChoiceItems(arrayOf(str(R.string.home_video_v_luchshem_kachestve), str(R.string.home_tolko_zvuk, Prefs.audioFormat.uppercase())), choice) { _, w -> choice = w }
+        .setSingleChoiceItems(labels.toTypedArray(), choice) { _, w ->
+            choice = w
+            fallback.isEnabled = presets[w].height > 0
+        }
+        .setView(settings)
         .setPositiveButton(str(R.string.home_skachat_vse)) { _, _ ->
-            val o = if (choice == 1) audio else best
-            val tasks = urls.map { u ->
+            val o = presets[choice]
+            val batch = if (sequential.isChecked) java.util.UUID.randomUUID().toString() else null
+            val activeUrls = DownloadRepo.tasks.value.filter { it.isActive && it.selector == o.selector && it.section == null }.mapTo(HashSet()) { it.url }
+            val tasks = urls.distinct().filterNot(activeUrls::contains).map { u ->
                 DownloadTask(
                     url = u, title = u, thumbnail = null, platform = hostPlatform(u),
                     quality = if (o.audioOnly) str(R.string.home_zvuk, Prefs.audioFormat.uppercase()) else o.label,
                     selector = o.selector, audioOnly = o.audioOnly,
+                    sequentialBatch = batch,
+                    preferredHeight = o.height,
+                    allowBestFallback = fallback.isEnabled && fallback.isChecked,
                 )
-            }.filter { t -> DownloadRepo.tasks.value.none { it.url == t.url && it.isActive } }
+            }
             if (tasks.isEmpty()) { snack(str(R.string.home_eti_ssylki_uzhe_skachivayutsya)); return@setPositiveButton }
             DownloadRepo.add(tasks)
             com.ytloader.app.TitleFiller.fill(tasks)

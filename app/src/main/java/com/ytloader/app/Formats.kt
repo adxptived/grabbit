@@ -109,15 +109,17 @@ object Formats {
         container: String = Prefs.container,
         preferH264: Boolean = Prefs.preferH264,
         av1: Boolean = Device.av1Hardware,
+        exact: Boolean = false,
     ): String {
         val noAv1 = if (av1) "" else "[vcodec!^=av01]"
+        val height = if (exact) "[height=$h]" else "[height<=$h]"
         val parts = mutableListOf<String>()
         if (preferH264) parts += "bv[height=$h][vcodec^=avc]+ba[ext=m4a]"
-        if (container == "mp4") parts += "bv[height<=$h]$noAv1+ba[ext=m4a]"
-        parts += "bv[height<=$h]$noAv1+ba"
-        if (!av1) parts += "bv[height<=$h]+ba"
-        parts += "b[height<=$h]"
-        parts += "bv*+ba/b"
+        if (container == "mp4") parts += "bv$height$noAv1+ba[ext=m4a]"
+        parts += "bv$height$noAv1+ba"
+        if (!av1) parts += "bv$height+ba"
+        parts += "b$height"
+        if (!exact) parts += "bv*+ba/b"
         return parts.distinct().joinToString("/")
     }
 

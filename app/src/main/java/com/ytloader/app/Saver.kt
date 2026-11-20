@@ -56,13 +56,13 @@ object Saver {
                 resolver.openFileDescriptor(uri, "w")!!.use { pfd ->
                     java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out, onProgress) }
                 }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                check(resolver.update(uri, values, null, null) == 1) { "Не удалось опубликовать файл в «Загрузках»" }
             } catch (e: Exception) {
-                resolver.delete(uri, null, null)
+                runCatching { resolver.delete(uri, null, null) }
                 throw e
             }
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
             // MediaStore мог переименовать файл («видео (1).mp4») — в карточке показываем настоящее имя
             val name = displayName(ctx, uri) ?: src.name
             SavedFile(uri, "Download/$folder/$name", mime)
@@ -70,21 +70,26 @@ object Saver {
             @Suppress("DEPRECATION")
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
             dir.mkdirs()
-            val dst = uniqueFile(dir, src.name)
-            java.io.FileOutputStream(dst).channel.use { out -> fastCopy(src, out, onProgress) }
-            MediaScannerConnection.scanFile(ctx, arrayOf(dst.absolutePath), arrayOf(mime), null)
-            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", dst)
-            SavedFile(uri, dst.absolutePath, mime)
+            val dst = reserveFile(dir, src.name)
+            try {
+                java.io.FileOutputStream(dst).channel.use { out -> fastCopy(src, out, onProgress) }
+                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", dst)
+                MediaScannerConnection.scanFile(ctx, arrayOf(dst.absolutePath), arrayOf(mime), null)
+                SavedFile(uri, dst.absolutePath, mime)
+            } catch (e: Exception) {
+                dst.delete()
+                throw e
+            }
         }
     }
 
     /** Имя, которое ещё не занято: «видео.mp4» → «видео (1).mp4» */
-    private fun uniqueFile(dir: File, name: String): File {
+    private fun reserveFile(dir: File, name: String): File {
         var f = File(dir, name)
         var i = 1
         val base = name.substringBeforeLast('.')
         val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
-        while (f.exists()) f = File(dir, "$base (${i++})$ext")
+        while (!f.createNewFile()) f = File(dir, "$base (${i++})$ext")
         return f
     }
 
@@ -199,16 +204,29 @@ object Saver {
 
     /** Скачивает картинку по ссылке; для YouTube пробует максимальное разрешение. */
     fun fetchImage(urls: List<String>): ByteArray {
+        val maxBytes = 16 * 1024 * 1024
         for (u in urls) {
+            var connection: java.net.HttpURLConnection? = null
             try {
                 val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                connection = c
                 c.connectTimeout = 8000; c.readTimeout = 15000
                 c.setRequestProperty("User-Agent", "Mozilla/5.0")
-                if (c.responseCode == 200) {
-                    val bytes = c.inputStream.use { it.readBytes() }
-                    if (bytes.size > 2000) return bytes
+                if (c.responseCode != 200 || c.contentLength > maxBytes) continue
+                c.inputStream.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count > maxBytes - output.size()) throw java.io.IOException("Обложка слишком большая")
+                        output.write(buffer, 0, count)
+                    }
+                    if (output.size() > 2000) return output.toByteArray()
                 }
             } catch (_: Exception) {
+            } finally {
+                connection?.disconnect()
             }
         }
         error("Не удалось скачать обложку")

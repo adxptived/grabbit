@@ -138,7 +138,7 @@ object FileProbe {
                 // HEAD без размера: размер файла часто есть в ответе на GET первого байта
                 if (!get && kind == FileKind.FILE && size < 0) {
                     val again = runCatching { probeRange(cur, h, timeoutMs) }.getOrNull()
-                    if (again != null && again.first > 0) return RemoteFile(cur, nameFrom(cd, cur, mime), mime, again.first, true, kind, validator(c))
+                    if (again != null && again.first > 0) return RemoteFile(cur, nameFrom(cd, cur, mime), mime, again.first, again.second, kind, validator(c))
                 }
                 return RemoteFile(cur, nameFrom(cd, cur, mime), mime, size, ranges, kind, validator(c))
             } finally {
@@ -478,8 +478,7 @@ class FileDownloader(
                     val code = c.responseCode
                     if (code == 200) throw RangeIgnored()
                     if (code != 206) throw status(c, code)
-                    val cr = c.getHeaderField("Content-Range").orEmpty()
-                    if (!cr.contains("$from-")) throw RangeIgnored()
+                    if (!validRange(c, from, s.end, rf.size)) throw RangeIgnored()
                     RandomAccessFile(part, "rw").use { raf ->
                         raf.seek(from)
                         c.inputStream.use { inp ->
@@ -530,6 +529,10 @@ class FileDownloader(
                         part.delete(); have = 0; continue
                     }
                     if (code !in 200..299) throw status(c, code)
+                    if (code == 206 && !validRange(c, have, -1, total)) {
+                        if (have == 0L) throw IOException("Invalid Content-Range")
+                        part.delete(); have = 0; continue
+                    }
                     val append = code == 206 && have > 0
                     if (!append) have = 0
                     if (code == 206) FileProbe.totalFromRange(c.getHeaderField("Content-Range")).takeIf { it > 0 }?.let { total = it }
@@ -566,6 +569,17 @@ class FileDownloader(
             }
         }
     }
+
+    private fun validRange(c: HttpURLConnection, from: Long, to: Long, size: Long): Boolean {
+        val match = CONTENT_RANGE.matchEntire(c.getHeaderField("Content-Range")?.trim().orEmpty()) ?: return false
+        val start = match.groupValues[1].toLongOrNull() ?: return false
+        val end = match.groupValues[2].toLongOrNull() ?: return false
+        val total = match.groupValues[3].toLongOrNull() ?: return false
+        return start == from && end >= start && end < total &&
+            end == (if (to < 0) total - 1 else to) && (size <= 0 || total == size)
+    }
+
+    private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)", RegexOption.IGNORE_CASE)
 
     private fun request(rf: RemoteFile, from: Long, to: Long): HttpURLConnection {
         val c = FileProbe.open(rf.url, headers, timeoutMs)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.16 — Batch downloads and early quality selection
+- Add one link or a batch straight to the download queue. Run a batch in order, one link at a time, or download concurrently within your configured limit.
+- Choose a quality before Grabbit finishes checking the link. If that resolution is unavailable, you can pick from the available resolutions or opt into downloading the highest available quality. Other downloads can continue while you decide.
+- Future scheduled downloads keep their requested start time when the queue is restored. Queue history is saved atomically, with retries for temporary write failures.
+- Direct downloads validate byte ranges before resuming. Local conversions wait for a complete source copy, and parallel saves reserve distinct filenames on older Android versions.
+- Diagnostic logs hide URL credentials, query parameters, and sensitive headers. App updates now use the Grabbit repository address.
+
 ## 5.15 — Not just video: files, images, subtitles, files from your phone
 - **Any files by link**: an archive, document, APK, book, image — paste a link, and the card shows the file type, size, and free space in a fraction of a second. Grabbit downloads the file itself, without yt-dlp: pause and resume after a disconnect (even after an app restart), large files in multiple connections, just like video
 - **Images from pages without video**: a post, an article, a Pinterest pin, a photo on X — instead of a "link not supported" error you get a card with the image in full size. Several images — a pickable list, like episodes

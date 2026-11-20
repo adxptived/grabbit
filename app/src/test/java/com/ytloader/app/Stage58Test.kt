@@ -35,6 +35,11 @@ class Stage58Test {
         assertTrue(s.startsWith("bv[height=1080][vcodec^=avc]+ba[ext=m4a]/"))
     }
 
+    @Test fun exactSelectorKeepsEveryFallbackAtRequestedHeight() {
+        val options = Formats.videoSelector(1080, container = "mp4", preferH264 = true, av1 = false, exact = true)
+        assertTrue(options.split('/').all { "[height=1080]" in it })
+    }
+
     @Test fun bestSelectorRules() {
         assertEquals("bv*[vcodec!^=av01]+ba[ext=m4a]/bv*[vcodec!^=av01]+ba/bv*+ba/b", Formats.bestSelector("mp4", av1 = false))
         assertEquals("bv*+ba/b", Formats.bestSelector("mkv", av1 = true))

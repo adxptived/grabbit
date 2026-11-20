@@ -28,6 +28,26 @@ object TaskActions {
 
     /** Главное действие по кнопке: пауза / продолжить / открыть / повторить. */
     fun primary(ctx: Context, t: DownloadTask) {
+        if (t.status == Status.PAUSED && t.availableHeights.isNotEmpty()) {
+            val heights = t.availableHeights
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.home_vyberite_kachestvo)
+                .setItems(heights.map { "${it}p" }.toTypedArray()) { _, index ->
+                    val height = heights[index]
+                    val current = DownloadRepo.get(t.id)
+                    if (current?.status == Status.PAUSED && height in current.availableHeights) {
+                        DownloadRepo.update(t.id) {
+                            it.copy(preferredHeight = height, quality = "${height}p", selector = Formats.videoSelector(height, exact = true),
+                                allowBestFallback = false, availableHeights = emptyList())
+                        }
+                        DownloadRepo.resume(t.id)
+                        DownloadService.start(ctx)
+                    }
+                }
+                .setNegativeButton(R.string.dl_otmena, null)
+                .show()
+            return
+        }
         if (t.isScheduled) {
             DownloadRepo.startNow(t.id)
             DownloadService.start(ctx)

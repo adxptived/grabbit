@@ -474,4 +474,7 @@
     <string name="browser_lp_save_image">Сохранить картинку</string>
     <string name="browser_file_started">Скачивается: %1$s</string>
     <string name="browser_image_started">Картинка скачивается</string>
+    <string name="home_batch_sequential">Скачивать ссылки по очереди</string>
+    <string name="home_batch_quality_fallback">Если качества нет, скачать максимальное</string>
+    <string name="home_quick_queue">Добавить в очередь</string>
 </resources>

@@ -181,7 +181,8 @@ class StabilityTest {
     @Test fun findTaskProcessesInFakeProc() {
         val proc = Files.createTempDirectory("proc").toFile()
         try {
-            val dir = "/data/user/0/com.ytloader.app/cache/dl/1b2c3d4e-aaaa"
+            val taskDir = File(proc, "dl/1b2c3d4e-aaaa")
+            val dir = taskDir.absolutePath
             fun p(pid: String, vararg args: String) =
                 File(proc, pid).apply { mkdirs(); File(this, "cmdline").writeBytes(args.joinToString("\u0000").toByteArray()) }
             p("101", "python3", "-o", "$dir/%(title)s.%(ext)s")
@@ -191,7 +192,7 @@ class StabilityTest {
             p("200", "self", dir)                           // своё приложение не трогаем
             File(proc, "self").mkdirs()
             File(proc, "abc").mkdirs()
-            val found = TaskProcesses.find(TaskProcesses.marker(File(dir)), proc, selfPid = 200).sorted()
+            val found = TaskProcesses.find(TaskProcesses.marker(taskDir), proc, selfPid = 200).sorted()
             assertEquals(listOf(101, 102), found)
             assertEquals(listOf(101, 102, 104), TaskProcesses.find(dir, proc, selfPid = 200).sorted())
             // слишком короткий шаблон не ищется вовсе
@@ -202,6 +203,11 @@ class StabilityTest {
     }
 
     // ---------- логи: лимит в байтах ----------
+
+    @Test fun logRedactsCredentials() {
+        val text = "GET https://me:secret@example.org/video?signature=token#private\nCookie: session=abc\nHTTP 403"
+        assertEquals("GET https://example.org/video\n[заголовок скрыт]\nHTTP 403", AppLog.redact(text))
+    }
 
     @Test fun logSizeInUtf8Bytes() {
         assertEquals(3L, AppLog.utf8Size("abc"))

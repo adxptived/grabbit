@@ -157,6 +157,7 @@ class Stage515Test {
         val gets = AtomicInteger()
         @Volatile var ranges = true
         @Volatile var fakeRanges = false
+        @Volatile var wrongRangeStart = false
         @Volatile var noHead = false
         @Volatile var delayMs = 0L
         val cutOnce = AtomicBoolean(false)
@@ -238,7 +239,8 @@ class Stage515Test {
                 end = m.groupValues[2].toIntOrNull()?.coerceAtMost(data.size - 1) ?: (data.size - 1)
                 if (start >= data.size) return reply(416, mapOf("Content-Range" to "bytes */${data.size}"))
                 code = 206
-                h["Content-Range"] = "bytes $start-$end/${data.size}"
+                val reported = if (wrongRangeStart) start + 1 else start
+                h["Content-Range"] = "bytes $reported-$end/${data.size}"
                 if (!head) ranged += range
             }
             if (!head) gets.incrementAndGet()
@@ -337,6 +339,15 @@ class Stage515Test {
         FileDownloader(out, emptyMap(), connections = 1).run(FileProbe.probe(s.url(), timeoutMs = 5000))
         assertArrayEquals(s.data, out.readBytes())
         assertEquals("продолжение с того же места", listOf("bytes=$have-"), s.ranged.toList())
+    }
+
+    @Test fun invalidResumeRangeRestartsFromBeginning() {
+        val s = server(1_500_000).apply { cutAt = 400_000; wrongRangeStart = true }
+        val out = outFile()
+        FileDownloader(out, emptyMap(), connections = 1, retries = 2).run(FileProbe.probe(s.url(), timeoutMs = 5000))
+        assertArrayEquals(s.data, out.readBytes())
+        assertEquals(1, s.ranged.size)
+        assertEquals(3, s.gets.get())
     }
 
     @Test fun retriesInsideOneRun() {

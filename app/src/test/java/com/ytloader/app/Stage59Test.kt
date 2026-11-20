@@ -99,6 +99,25 @@ class Stage59Test {
         }
     }
 
+    @Test fun sequentialBatchTakesOnlyOneSlot() {
+        val batch = "batch-" + System.nanoTime()
+        val first = task("$batch-1").copy(sequentialBatch = batch)
+        val second = task("$batch-2").copy(sequentialBatch = batch)
+        val independent = task("$batch-other")
+        val ids = setOf(first.id, second.id, independent.id)
+        DownloadRepo.add(listOf(first, second, independent))
+        try {
+            assertEquals(batch, DownloadRepo.fromJson(DownloadRepo.toJson(first))?.sequentialBatch)
+            assertEquals(first.id, DownloadRepo.claimNext { it.id in ids }?.id)
+            assertEquals(independent.id, DownloadRepo.claimNext { it.id in ids }?.id)
+            assertNull(DownloadRepo.claimNext { it.id in ids })
+            DownloadRepo.update(first.id) { it.copy(status = Status.DONE) }
+            assertEquals(second.id, DownloadRepo.claimNext { it.id in ids }?.id)
+        } finally {
+            ids.forEach(DownloadRepo::remove)
+        }
+    }
+
     @Test fun cookieFilesBelongToTask() {
         assertEquals("abc", DownloadRepo.idOfCacheEntry("abc.cookie"))
         assertEquals("abc", DownloadRepo.idOfCacheEntry("abc.fmt"))

@@ -99,6 +99,10 @@ data class DownloadTask(
     val userAgent: String? = null,
     /** Причина ожидания в очереди; текст — в [message] */
     val wait: Wait = Wait.QUEUE,
+    val sequentialBatch: String? = null,
+    val preferredHeight: Int = 0,
+    val allowBestFallback: Boolean = false,
+    val availableHeights: List<Int> = emptyList(),
 ) {
     val isActive get() = status == Status.QUEUED || status == Status.RUNNING
     /** Ждёт своего времени по расписанию */
@@ -168,7 +172,12 @@ object DownloadRepo {
             val structure = _tasks.map { l -> l.map { it.id to it.status } }.distinctUntilChanged()
             val progress = _tasks.map { l -> l.map(::persisted) }.distinctUntilChanged().sample(2000)
             // пишем всегда текущее состояние, а не значение из потока — порядок событий не важен
-            merge(structure, progress).collect { saveIfChanged() }
+            merge(structure, progress).collect {
+                repeat(3) { attempt ->
+                    if (saveIfChanged()) return@collect
+                    if (attempt < 2) kotlinx.coroutines.delay(250L * (attempt + 1))
+                }
+            }
         }
     }
 
@@ -255,9 +264,14 @@ object DownloadRepo {
         _tasks.update { l ->
             claimed = null
             val now = System.currentTimeMillis()
-            fun ready(t: DownloadTask) = t.status == Status.QUEUED && t.startAt <= now && filter(t)
+            val busyBatches = l.filter { it.status == Status.RUNNING }.mapNotNull { it.sequentialBatch }.toMutableSet()
+            val ready = l.withIndex().filter { (_, task) ->
+                task.status == Status.QUEUED && task.startAt <= now &&
+                    (task.sequentialBatch == null || busyBatches.add(task.sequentialBatch)) && filter(task)
+            }
             // D14: ссылки со страниц встроенного браузера подписаны на минуты — их первыми
-            val i = l.indexOfFirst { ready(it) && it.referer != null }.takeIf { it >= 0 } ?: l.indexOfFirst { ready(it) }
+            val i = (ready.firstOrNull { it.value.referer != null && it.value.sequentialBatch == null }
+                ?: ready.firstOrNull())?.index ?: -1
             if (i < 0) return@update l
             val next = l[i]
             val c = next.copy(
@@ -294,7 +308,7 @@ object DownloadRepo {
 
     fun resume(id: String) {
         val (old, _) = change(id) { t ->
-            if (t.status != Status.PAUSED && t.status != Status.ERROR && t.status != Status.CANCELED) null
+            if (t.availableHeights.isNotEmpty() || (t.status != Status.PAUSED && t.status != Status.ERROR && t.status != Status.CANCELED)) null
             // «Продолжить» вручную — значит сейчас, даже если загрузка была запланирована
             else t.copy(status = Status.QUEUED, stage = Stage.WAITING, message = "В очереди", wait = Wait.QUEUE, error = null, startAt = 0)
         } ?: return
@@ -326,7 +340,9 @@ object DownloadRepo {
         _tasks.update { l -> l.filterNot { it.id == id } }
     }
 
-    fun pauseAll(reason: String = "Пауза") = _tasks.value.filter { it.isActive }.forEach { pause(it.id, reason) }
+    fun pauseAll(reason: String = "Пауза", includeScheduled: Boolean = true) = _tasks.value
+        .filter { it.isActive && (includeScheduled || !it.isScheduled) }
+        .forEach { pause(it.id, reason) }
     /** Продолжить загрузки, прерванные закрытием приложения. Возвращает их число. */
     fun resumeInterrupted(): Int {
         val ids = synchronized(interrupted) { interrupted.toList().also { interrupted.clear() } }
@@ -444,13 +460,12 @@ object DownloadRepo {
 
     private fun load() {
         val f = store ?: return
-        if (!f.exists()) return
         try {
-            val arr = JSONArray(f.readText())
+            val arr = JSONArray(android.util.AtomicFile(f).readFully().toString(Charsets.UTF_8))
             val list = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::fromJson) }
                 .map {
                     // процесс был убит — такие задачи ставим на паузу, их можно продолжить
-                    if (it.isActive) {
+                    if (it.isActive && !(it.status == Status.QUEUED && (it.startAt > 0 || it.sequentialBatch != null))) {
                         synchronized(interrupted) { interrupted += it.id }
                         it.copy(status = Status.PAUSED, message = "Прервано — нажмите «Продолжить»")
                     } else it
@@ -458,6 +473,8 @@ object DownloadRepo {
             // пока читали, могли успеть добавить новые загрузки — они остаются в конце
             _tasks.update { cur -> list.filter { l -> cur.none { it.id == l.id } } + cur }
             AppLog.i(TAG, "История загружена: ${list.size} шт.")
+        } catch (_: java.io.FileNotFoundException) {
+            if (f.exists()) AppLog.w(TAG, "История недоступна: ${f.name}")
         } catch (e: Exception) {
             AppLog.e(TAG, "Не удалось прочитать историю", e)
         }
@@ -465,11 +482,12 @@ object DownloadRepo {
 
     @Volatile private var lastSaved: List<DownloadTask>? = null
 
-    private fun saveIfChanged() {
+    private fun saveIfChanged(): Boolean {
         val snap = _tasks.value.map(::persisted)
-        if (snap == lastSaved) return
-        save(snap)
+        if (snap == lastSaved) return true
+        if (!save(snap)) return false
         lastSaved = snap
+        return true
     }
 
     /**
@@ -486,20 +504,22 @@ object DownloadRepo {
 
     private const val MAX_SAVED = 300
 
-    private fun save(list: List<DownloadTask>) {
-        val f = store ?: return
-        try {
+    private fun save(list: List<DownloadTask>): Boolean {
+        val f = store ?: return false
+        val atomic = android.util.AtomicFile(f)
+        var output: java.io.FileOutputStream? = null
+        return try {
             val arr = JSONArray()
             trimForSave(list).forEach { arr.put(toJson(it)) }
-            val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(arr.toString())
-            if (!tmp.renameTo(f)) {
-                // на некоторых ФС rename поверх существующего файла не срабатывает
-                f.delete()
-                if (!tmp.renameTo(f)) error("не удалось переименовать ${tmp.name}")
-            }
+            val stream = atomic.startWrite()
+            output = stream
+            stream.write(arr.toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(stream)
+            true
         } catch (e: Exception) {
+            output?.let(atomic::failWrite)
             AppLog.e(TAG, "Не удалось сохранить историю", e)
+            false
         }
     }
 
@@ -516,6 +536,9 @@ object DownloadRepo {
         put("referer", t.referer ?: ""); put("startAt", t.startAt); put("job", t.job ?: "")
         put("noSubs", t.noSubs); put("allowMetered", t.allowMetered); put("expectedSize", t.expectedSize)
         put("actual", t.actual ?: ""); put("preciseCut", t.preciseCut); put("userAgent", t.userAgent ?: ""); put("wait", t.wait.name)
+        put("sequentialBatch", t.sequentialBatch.orEmpty())
+        put("preferredHeight", t.preferredHeight); put("allowBestFallback", t.allowBestFallback)
+        put("availableHeights", JSONArray(t.availableHeights))
     }
 
     internal fun fromJson(j: JSONObject): DownloadTask? {
@@ -539,6 +562,12 @@ object DownloadRepo {
             expectedSize = j.optLong("expectedSize"), actual = s("actual"), preciseCut = j.optBoolean("preciseCut"),
             userAgent = s("userAgent"),
             wait = runCatching { Wait.valueOf(j.optString("wait")) }.getOrDefault(Wait.QUEUE),
+            sequentialBatch = s("sequentialBatch"),
+            preferredHeight = j.optInt("preferredHeight"),
+            allowBestFallback = j.optBoolean("allowBestFallback"),
+            availableHeights = j.optJSONArray("availableHeights")?.let { a ->
+                (0 until a.length()).map { a.optInt(it) }.filter { it > 0 }
+            }.orEmpty(),
         )
     }
 }

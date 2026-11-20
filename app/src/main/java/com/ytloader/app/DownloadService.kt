@@ -164,7 +164,7 @@ class DownloadService : Service() {
             val reason = NetworkGate.waitReason()
             val task = if (reason == null) DownloadRepo.claimNext() else DownloadRepo.claimNext { NetworkGate.allowedFor(it) }
             if (task != null) {
-                runTask(task)
+                resolvePreferredQuality(task)?.let { runTask(it) }
                 continue
             }
             if (reason == null || !DownloadRepo.hasQueued()) break
@@ -215,6 +215,39 @@ class DownloadService : Service() {
         AppLog.i(TAG, "Данные о видео — из карточки" + if (waited > 300) " (ждал ${waited} мс)" else "")
         DownloadRepo.update(task.id) { if (it.infoJson == null) it.copy(infoJson = path) else it }
         return path
+    }
+
+    private fun resolvePreferredQuality(task: DownloadTask): DownloadTask? {
+        if (task.preferredHeight <= 0 || task.job != null || FileProbe.looksLikeFile(task.url)) return task
+        val info = try {
+            InfoFetcher.fetch(task.url)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!stoppedByUser(task.id)) fail(task, "Не удалось проверить доступные качества", e.message.orEmpty())
+            return null
+        }
+        if (info.file != null) return task
+        val options = Formats.forVideo(info).filter { it.height > 0 }
+        val chosen = options.firstOrNull { it.height == task.preferredHeight }
+            ?: options.firstOrNull()?.takeIf { task.allowBestFallback }
+        if (chosen == null && options.isEmpty() && !task.allowBestFallback) {
+            if (!stoppedByUser(task.id)) fail(task, "Не удалось определить разрешения видео", "Нет данных о форматах")
+            return null
+        }
+        DownloadRepo.update(task.id) { current ->
+            if (current.status != Status.RUNNING) current
+            else if (chosen == null && options.isNotEmpty()) current.copy(
+                status = Status.PAUSED, message = "Выберите доступное качество", availableHeights = options.map { it.height },
+            )
+            else current.copy(
+                title = info.title, quality = chosen?.label ?: "Лучшее",
+                selector = chosen?.let { Formats.videoSelector(it.height, exact = true) } ?: Formats.bestSelector(),
+                preferredHeight = 0, availableHeights = emptyList(),
+                infoJson = info.infoJson, expectedSize = chosen?.size ?: 0,
+            )
+        }
+        return DownloadRepo.get(task.id)?.takeIf { it.status == Status.RUNNING }
     }
 
     private suspend fun runTask(
@@ -760,7 +793,7 @@ class DownloadService : Service() {
             // 5.15: файл, присланный в приложение («Поделиться»), уже лежит у нас — без второй копии
             val local = if (src.scheme == "file" || src.scheme == null) File(src.path ?: task.url) else null
             if (local != null && !local.isFile) { fail(task, str(R.string.job_err_source), "missing: $local"); return }
-            val input = local ?: File(dir, "input.$srcExt")
+            val input = local ?: File(dir, "source.$srcExt")
             if (local == null && (!input.exists() || input.length() == 0L)) {
                 val inp = try {
                     contentResolver.openInputStream(src)
@@ -770,7 +803,13 @@ class DownloadService : Service() {
                     null
                 }
                 if (inp == null) { fail(task, str(R.string.job_err_source), "no access: $src"); return }
-                inp.use { i -> input.outputStream().use { i.copyTo(it, 1 shl 20) } }
+                val pending = File(dir, "input.$srcExt.copying")
+                try {
+                    inp.use { i -> pending.outputStream().use { i.copyTo(it, 1 shl 20) } }
+                    if (!pending.renameTo(input)) error("Не удалось подготовить исходный файл")
+                } finally {
+                    pending.delete()
+                }
             }
             val job = task.job!!
             val trim = task.section?.let { sectionBounds(it) }
@@ -1240,7 +1279,7 @@ class DownloadService : Service() {
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
         AppLog.w(TAG, "Система остановила фоновые загрузки (лимит Android на 6 часов) — ставлю на паузу")
-        DownloadRepo.pauseAll(reason = "Лимит Android на фоновую работу — нажмите «Продолжить»")
+        DownloadRepo.pauseAll(reason = "Лимит Android на фоновую работу — нажмите «Продолжить»", includeScheduled = false)
         // остановиться нужно за несколько секунд, иначе система завершит приложение с ошибкой
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()

@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 /** Проверка и установка новых версий приложения с GitHub Releases. */
 object AppUpdater {
     private const val TAG = "AppUpdate"
-    const val REPO = "adxptived/yt-downl"
+    const val REPO = "adxptived/grabbit"
 
     data class Release(
         val version: String,

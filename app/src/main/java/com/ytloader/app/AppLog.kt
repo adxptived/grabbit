@@ -24,6 +24,19 @@ object AppLog {
     private var writer: Writer? = null
     private var written = 0L
     private val fmt = SimpleDateFormat("dd.MM HH:mm:ss.SSS", Locale.US)
+    private val webUrl = Regex("https?://[^\\s<>\\\"']+", RegexOption.IGNORE_CASE)
+    private val privateHeader = Regex("(?im)\\b(?:authorization|proxy-authorization|cookie|set-cookie)\\s*[:=].*$")
+
+    internal fun redact(message: String): String = privateHeader.replace(
+        webUrl.replace(message) { match ->
+            val url = match.value.substringBefore('?').substringBefore('#')
+            val scheme = url.substringBefore("://")
+            val rest = url.substringAfter("://")
+            val host = rest.substringBefore('/').substringAfterLast('@')
+            "$scheme://$host" + rest.removePrefix(rest.substringBefore('/'))
+        },
+        "[заголовок скрыт]",
+    )
 
     private val queue = LinkedBlockingQueue<Runnable>()
     private val io = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, queue) { r ->
@@ -49,9 +62,10 @@ object AppLog {
         val priority = when (level) {
             'E' -> Log.ERROR; 'W' -> Log.WARN; 'D' -> Log.DEBUG; else -> Log.INFO
         }
-        Log.println(priority, "Grabbit/$tag", msg)
+        val safe = redact(msg)
+        Log.println(priority, "Grabbit/$tag", safe)
         // время берём сейчас, а не в момент записи на диск
-        val line = "${synchronized(fmt) { fmt.format(Date()) }} $level/$tag: $msg\n"
+        val line = "${synchronized(fmt) { fmt.format(Date()) }} $level/$tag: $safe\n"
         runCatching { io.execute { append(line) } }
     }
 
@@ -119,7 +133,7 @@ object AppLog {
             val rest = maxBytes - cur.length
             val old = File(f.parentFile, "app.log.1")
             val prev = if (rest > 1000 && old.exists()) tail(old, rest) else ""
-            prev + cur
+            redact(prev + cur)
         }.get(10, TimeUnit.SECONDS)
     }.getOrDefault("")
 
@@ -129,9 +143,10 @@ object AppLog {
             flushNow()
             val d = dir ?: return@submit null
             val out = File(d, "grabbit-log.txt")
-            out.outputStream().use { o ->
-                File(d, "app.log.1").takeIf { it.exists() }?.inputStream()?.use { it.copyTo(o) }
-                file?.takeIf { it.exists() }?.inputStream()?.use { it.copyTo(o) }
+            out.bufferedWriter().use { writer ->
+                listOfNotNull(File(d, "app.log.1"), file).filter { it.exists() }.forEach { log ->
+                    log.useLines { lines -> lines.forEach { writer.appendLine(redact(it)) } }
+                }
             }
             out
         }.get(10, TimeUnit.SECONDS)

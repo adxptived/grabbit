@@ -94,6 +94,11 @@ class MainActivity : AppCompatActivity() {
             if (id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_GO) { fetch(); true } else false
         }
         b.fetchBtn.setOnClickListener { fetch() }
+        b.quickQueueBtn.setOnClickListener {
+            val urls = extractUrls(b.urlInput.text?.toString().orEmpty())
+            if (urls.isEmpty()) b.urlLayout.error = getString(R.string.home_vstavte_ssylku_ili_napishite)
+            else askBatch(urls)
+        }
         b.downloadBtn.setOnClickListener { pressBounce(it); enqueue() }
         b.downloadBtn.setOnLongClickListener { askSchedule(); true }
         b.laterBtn.setOnClickListener { pressBounce(it); askSchedule() }
@@ -133,7 +138,7 @@ class MainActivity : AppCompatActivity() {
             spacer = b.heroSpacer,
             collapsible = listOf(b.heroTitle, b.heroMode, b.heroFooter),
             anchor = b.urlLayout,
-            blockEnd = listOf(b.fetchBtn, b.heroFooter),
+            blockEnd = listOf(b.fetchBtn, b.quickQueueBtn, b.heroFooter),
             bottomReserve = {
                 if (b.navCard.visibility == View.VISIBLE) b.navCard.height + (16 * resources.displayMetrics.density).toInt() else 0
             },
