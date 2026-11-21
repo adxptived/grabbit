@@ -72,6 +72,14 @@ object Prefs {
     val clipboardSuggest get() = bool("clipboard_suggest", true)
     val quickShare get() = bool("quick_share", false)
 
+    /**
+     * Показывать полный список разрешений (2160p–360p), пока карточка ещё грузится.
+     * Выключено — до ответа сайта доступны только «Лучшее», «Экономно» и «Звук».
+     */
+    var presetsWhileLoading: Boolean
+        get() = bool("presets_while_loading", false)
+        set(v) = sp.edit().putBoolean("presets_while_loading", v).apply()
+
     /** Подсказка «смахните влево, чтобы удалить» уже показана */
     var swipeHintShown: Boolean
         get() = sp.getBoolean("swipe_hint_shown", false)

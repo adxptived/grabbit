@@ -14,6 +14,7 @@
     <string name="adapter_oshibka">Ошибка</string>
     <string name="adapter_otmeneno">Отменено</string>
     <string name="adapter_zhdet_svoey_ocheredi">Ждёт своей очереди</string>
+    <string name="adapter_ochered_pozitsiya">В очереди · %1$d-й из %2$d</string>
     <string name="adapter_za">"за "</string>
     <string name="adapter_prodolzhit">Продолжить</string>
     <string name="adapter_otkryt">Открыть</string>
@@ -223,6 +224,7 @@
     <string name="home_poluchayu_serii">Получаю серии всех сезонов…</string>
     <string name="home_nichego_ne_naydeno_poprobuyte">Ничего не найдено — попробуйте другие слова</string>
     <string name="home_poluchayu_dostupnye_kachestva">Получаю доступные качества…</string>
+    <string name="home_kachestvo_mozhno_srazu">Качество можно выбрать сразу — точный список придёт после ответа сайта</string>
     <string name="home_podozhdite">Подождите…</string>
     <string name="home_video_2">%1$s видео</string>
     <string name="home_eto_pryamoy_efir_skachaetsya">Это прямой эфир. Скачается с текущего момента — лучше дождаться записи (VOD).</string>

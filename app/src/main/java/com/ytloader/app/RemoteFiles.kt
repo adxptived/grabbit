@@ -643,7 +643,8 @@ class FileDownloader(
         const val SPLIT_MIN = 4L shl 20
         /** Кусок не меньше 2 МБ */
         private const val SEG_MIN = 2L shl 20
-        const val MAX_CONNECTIONS = 8
+        /** Не больше, чем предлагает настройка «Соединений на файл»: 16 быстрых потоков ускоряют большие файлы */
+        const val MAX_CONNECTIONS = 16
         private const val BUF = 64 * 1024
         private const val PROGRESS_MS = 250L
     }

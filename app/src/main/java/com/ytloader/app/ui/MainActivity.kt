@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
 
     internal lateinit var b: ActivityMainBinding
     internal var info: MediaInfo? = null
+    internal var previewUrl: String? = null
     internal var options: List<QualityOption> = emptyList()
     internal var entriesAdapter: EntriesAdapter? = null
     internal lateinit var tasksAdapter: TasksAdapter
@@ -151,7 +152,8 @@ class MainActivity : AppCompatActivity() {
         b.coverChip.setOnClickListener { saveCover() }
         b.subsChip.setOnClickListener { pressBounce(it); askSubtitles() }
         b.openChip.setOnClickListener {
-            info?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) } }
+            // пока карточка грузится — открываем известную ссылку, не дожидаясь форматов
+            (info?.url ?: previewUrl)?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
         }
         b.searchList.layoutManager = LinearLayoutManager(this)
         // «Видео» / «Сериалы и плейлисты»: тот же запрос заново, но другого вида
@@ -376,6 +378,12 @@ class MainActivity : AppCompatActivity() {
             b.clipCard.visibility = View.GONE
             b.urlInput.setText(url)
             fetch()
+        }
+        // сразу в очередь, не открывая карточку и не дожидаясь ответа сайта
+        b.clipCardDownload.setOnClickListener {
+            b.clipCard.visibility = View.GONE
+            com.ytloader.app.Recents.addLink(url, null)
+            queueDefault(url)
         }
     }
 

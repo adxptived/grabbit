@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.17 — Instant card, queue without waiting
+- **Download before the link check finishes**: while the card is still getting qualities, "Best", "Data saver", and "Audio" work, "Download" puts the task in the queue, and "Download later" schedules it. When the real format list arrives, the selected preset stays selected — the button no longer says "Wait…"
+- **Optional full quality list early**: Settings → App → Convenience → "All qualities before the site responds" (off by default). Turn it on to see 2160p–360p while the card loads and pick a resolution right away
+- **Instant card for VK, Rutube, Twitch, TikTok, Instagram, X, OK, and Dzen**: no more blank screen while yt-dlp analyzes the page. Platform, quality presets, and "Download" appear at once; title, cover, and real qualities replace the placeholders when the answer arrives
+- **One-tap download from search and the clipboard**: the download icon on a search result queues it without opening the card (playlists excluded); the clipboard suggestion has a download button too
+- **Queue position**: waiting downloads show "In queue · 2nd of 5" instead of a generic "Waiting for its turn"
+- Saving the cover and opening the link work before the card finishes loading
+- Batches fill in titles four at a time through oEmbed, so a long list stops looking like a wall of links
+- Direct file downloads use up to 16 connections, matching the "Connections per file" setting — faster for large archives and videos
+
 ## 5.16 — Batch downloads and early quality selection
 - Add one link or a batch straight to the download queue. Run a batch in order, one link at a time, or download concurrently within your configured limit.
 - Choose a quality before Grabbit finishes checking the link. If that resolution is unavailable, you can pick from the available resolutions or opt into downloading the highest available quality. Other downloads can continue while you decide.

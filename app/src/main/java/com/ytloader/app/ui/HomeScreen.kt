@@ -153,6 +153,9 @@ internal fun MainActivity.plural(n: Int, one: String, few: String, many: String)
 
 internal fun MainActivity.hostPlatform(url: String): String = com.ytloader.app.Links.platform(url)
 
+/** Сайты, для которых карточка с качествами показывается сразу — без пустого экрана и ожидания yt-dlp. */
+private val PREVIEW_PLATFORMS = setOf("Twitch", "VK", "Rutube", "TikTok", "Instagram", "X", "Дзен", "OK")
+
 internal fun MainActivity.search(query: String) {
     b.urlLayout.error = null
     hideKeyboard()
@@ -162,6 +165,8 @@ internal fun MainActivity.search(query: String) {
 
 /** Экран по состоянию ViewModel. */
 internal fun MainActivity.render(s: MainViewModel.Screen) {
+    val previousPreview = previewUrl
+    if (s !is MainViewModel.Screen.Loading || s.ytId == null) previewUrl = null
     // возвращаемся на стартовый экран — «Недавние» могли пополниться
     if (s is MainViewModel.Screen.Idle && heroReady && !hero.isCentered) renderRecents()
     // пустой экран — блок ввода по центру; есть что показать — блок уезжает наверх
@@ -184,13 +189,23 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
         is MainViewModel.Screen.Loading -> {
             b.welcomeCard.visibility = View.GONE
             b.clipCard.visibility = View.GONE
-            if (s.ytId != null) {
-                showPreview(com.ytloader.app.TitleFiller.thumbUrl(s.ytId), s.ytId, s.title ?: str(R.string.home_zagruzhayu), s.author, "YouTube")
-            } else {
-                info = null
-                b.infoCard.visibility = View.GONE
+            val platform = hostPlatform(s.url)
+            when {
+                s.ytId != null -> showPreview(
+                    s.url, com.ytloader.app.TitleFiller.thumbUrl(s.ytId), s.ytId,
+                    s.title ?: str(R.string.home_zagruzhayu), s.author, "YouTube",
+                )
+                // VK, Rutube, Twitch…: карточка с выбором качества сразу, без пустого экрана
+                platform in PREVIEW_PLATFORMS -> showPreview(
+                    s.url, R.drawable.thumb_video, thumbItem(s.url),
+                    s.title ?: str(R.string.home_zagruzhayu), Uri.parse(s.url).host?.removePrefix("www."), platform,
+                )
+                else -> {
+                    info = null
+                    b.infoCard.visibility = View.GONE
+                }
             }
-            b.fetchProgress.visibility = if (s.ytId == null) View.VISIBLE else View.GONE
+            b.fetchProgress.visibility = if (b.infoCard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             showStatus(if (Engine.state.value is Engine.State.Ready) null else str(R.string.dl_zhdu_zapuska_dvizhka))
         }
         is MainViewModel.Screen.Loaded -> {
@@ -211,8 +226,8 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
                     showInfo(s.info)
                     fitInfoCard()
                     // список качеств уточнился — оставляем то же качество, если оно есть
-                    if (cur?.url == s.info.url && keep != null) {
-                        val idx = options.indexOfFirst { it.audioOnly == keep.first && it.height == keep.second }
+                    if ((cur?.url == s.info.url || previousPreview == s.info.url) && keep != null) {
+                        val idx = options.indexOfFirst { it.audioOnly == keep.first && (it.height == keep.second || keep.second == 0) }
                         if (idx >= 0) (b.qualityGroup.getChildAt(idx) as? com.google.android.material.chip.Chip)?.isChecked = true
                     }
                 }
@@ -235,11 +250,11 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
             b.searchSection.reveal()
             b.welcomeCard.visibility = View.GONE
             b.searchList.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_rise)
-            b.searchList.adapter = SearchAdapter(s.list) { e ->
+            b.searchList.adapter = SearchAdapter(s.list, onClick = { e ->
                 b.urlInput.setText(e.url)
                 fetch()
                 b.scroll.smoothScrollTo(0, 0)
-            }
+            }, onDownload = { e -> quickDownload(e) })
         }
         is MainViewModel.Screen.NothingFound -> {
             b.fetchProgress.visibility = View.GONE
@@ -261,8 +276,10 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
     }
 }
 
-/** Превью сразу после вставки ссылки, до ответа yt-dlp. */
-internal fun MainActivity.showPreview(thumb: String, item: String, title: String, meta: String?, platform: String) {
+/** Превью сразу после вставки ссылки, до ответа yt-dlp. [thumb] — ссылка на картинку или значок-ресурс. */
+internal fun MainActivity.showPreview(url: String, thumb: Any?, item: String, title: String, meta: String?, platform: String) {
+    val samePreview = previewUrl == url
+    previewUrl = url
     info = null
     b.infoCard.reveal()
     // название из oEmbed приходит вторым состоянием «Загрузка» — та же картинка не перезагружается
@@ -273,15 +290,33 @@ internal fun MainActivity.showPreview(thumb: String, item: String, title: String
     b.durationBadge.visibility = View.GONE
     // после карточки файла — снова обычный вид видео
     b.actionsRow.visibility = View.VISIBLE
-    listOf(b.qualityTitle, b.quickGroup, b.qualityGroup).forEach { it.visibility = View.VISIBLE }
+    // обложка есть только у YouTube (по ID видео); у остальных карточек — после ответа сайта
+    b.coverChip.visibility = if (InfoFetcher.youtubeId(url) != null) View.VISIBLE else View.GONE
+    // качества выбираются сразу по пресетам: ответ yt-dlp только уточнит список,
+    // а задача уже может стоять в очереди. Полный список — по настройке, по умолчанию только три быстрых варианта.
+    val showAllQualities = Prefs.presetsWhileLoading
+    listOf(b.qualityTitle, b.quickGroup).forEach { it.visibility = View.VISIBLE }
+    b.qualityGroup.visibility = if (showAllQualities) View.VISIBLE else View.GONE
     b.subsChip.visibility = View.GONE
-    b.qualityGroup.removeAllViews()
-    b.qualityHint.text = str(R.string.home_poluchayu_dostupnye_kachestva)
+    if (!samePreview) {
+        b.clipChip.isChecked = false
+        b.clipChip.visibility = View.VISIBLE
+        b.clipStart.setText("0:00")
+        b.clipEnd.setText("")
+        options = if (showAllQualities) Formats.presets() else Formats.presets().filter { it.height == 0 || it.height == 480 }
+        val audioIdx = options.indexOfFirst { it.audioOnly }.takeIf { it >= 0 }
+        bindQualityOptions(
+            if (Prefs.startMode == "audio" && audioIdx != null) audioIdx
+            else if (showAllQualities) Formats.defaultIndex(options)
+            else 0
+        )
+    }
     b.formatsProgress.visibility = View.VISIBLE
     b.entriesSection.visibility = View.GONE
-    b.downloadBtn.isEnabled = false
-    b.laterBtn.isEnabled = false
-    b.downloadBtn.text = str(R.string.home_podozhdite)
+    // не ждём ответа сети: и скачать, и отложить, и обложку можно сразу
+    b.downloadBtn.isEnabled = true
+    b.laterBtn.isEnabled = true
+    b.downloadBtn.text = str(R.string.home_skachat_3)
     fitInfoCard()
 }
 
@@ -317,6 +352,7 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     val file = i.file
     val plain = file != null || i.images
     b.actionsRow.visibility = if (plain) View.GONE else View.VISIBLE
+    b.coverChip.visibility = View.VISIBLE
     listOf(b.qualityTitle, b.quickGroup, b.qualityGroup).forEach { it.visibility = if (plain) View.GONE else View.VISIBLE }
     b.clipChip.visibility = if (i.isPlaylist || i.isLive || plain) View.GONE else View.VISIBLE
     b.clipChip.isChecked = false
@@ -360,21 +396,9 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
         i.isPlaylist -> Formats.presets()
         else -> Formats.forVideo(i)
     }
-    b.qualityGroup.removeAllViews()
-    options.forEachIndexed { idx, o ->
-        val chip = (android.view.LayoutInflater.from(b.qualityGroup.context).inflate(R.layout.chip_pill, b.qualityGroup, false) as Chip).apply {
-            id = View.generateViewId()
-            text = o.label
-            isCheckable = true
-            tag = idx
-        }
-        b.qualityGroup.addView(chip)
-    }
     // на стартовом экране выбран «Только звук» — сразу предлагаем звук
     val startIdx = if (Prefs.startMode == "audio") options.indexOfFirst { it.audioOnly }.takeIf { it >= 0 } else null
-    if (options.isNotEmpty()) (b.qualityGroup.getChildAt(startIdx ?: Formats.defaultIndex(options)) as? Chip)?.isChecked = true
-    updateQualityHint()
-    syncQuickGroup()
+    bindQualityOptions(startIdx ?: Formats.defaultIndex(options))
 
     if (i.isPlaylist && i.entries.isNotEmpty()) {
         b.entriesSection.visibility = View.VISIBLE
@@ -394,6 +418,23 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     }
     if (i.isLive) showStatus(str(R.string.home_eto_pryamoy_efir_skachaetsya))
     updateDownloadButton()
+}
+
+private fun MainActivity.bindQualityOptions(selectedIndex: Int) {
+    b.qualityGroup.removeAllViews()
+    val inflater = android.view.LayoutInflater.from(b.qualityGroup.context)
+    options.forEachIndexed { index, option ->
+        val chip = (inflater.inflate(R.layout.chip_pill, b.qualityGroup, false) as Chip).apply {
+            id = View.generateViewId()
+            text = option.label
+            isCheckable = true
+            tag = index
+        }
+        b.qualityGroup.addView(chip)
+    }
+    b.qualityGroup.check(b.qualityGroup.getChildAt(selectedIndex)?.id ?: View.NO_ID)
+    updateQualityHint()
+    syncQuickGroup()
 }
 
 internal fun MainActivity.selectedOption(): QualityOption? {
@@ -461,13 +502,17 @@ private fun MainActivity.fileHint(i: MediaInfo) {
 
 /** «MP4 · H.264 · Full HD · ~350 МБ · свободно 12 ГБ» + предупреждение о месте или кодеке 4K. */
 internal fun MainActivity.updateQualityHint() {
+    val normal = com.google.android.material.color.MaterialColors.getColor(b.qualityHint, android.R.attr.textColorSecondary)
+    b.qualityHint.setTextColor(normal)
+    if (previewUrl != null) {
+        b.qualityHint.text = str(if (Prefs.presetsWhileLoading) R.string.home_kachestvo_mozhno_srazu else R.string.home_poluchayu_dostupnye_kachestva)
+        return
+    }
     info?.takeIf { it.file != null || it.images }?.let { fileHint(it); return }
     val o = selectedOption()
     val base = o?.sub.orEmpty()
-    val normal = com.google.android.material.color.MaterialColors.getColor(b.qualityHint, android.R.attr.textColorSecondary)
     if (o == null || o.size <= 0) {
         b.qualityHint.text = base
-        b.qualityHint.setTextColor(normal)
         return
     }
     val free = runCatching { android.os.StatFs(cacheDir.absolutePath).availableBytes }.getOrDefault(-1L)
@@ -479,7 +524,6 @@ internal fun MainActivity.updateQualityHint() {
         else -> null
     }
     val line = if (free >= 0) "$base · " + str(R.string.home_svobodno, com.ytloader.app.Formats.bytes(free)) else base
-    b.qualityHint.setTextColor(normal)
     if (warn == null) { b.qualityHint.text = line; return }
     // красным — только строка о нехватке места, сведения о формате остаются обычными
     val text = android.text.SpannableString("$line\n$warn")
@@ -514,7 +558,8 @@ internal fun MainActivity.updateDownloadButton() {
 
 /** «Скачать позже»: через полчаса, час, ночью или в выбранное время. */
 internal fun MainActivity.askSchedule() {
-    if (info == null) return
+    // можно и до ответа с форматами: задача встанет в очередь и дождётся данных сама
+    if (info == null && previewUrl == null) return
     val now = java.util.Calendar.getInstance()
     fun at(h: Int, m: Int): Long = (now.clone() as java.util.Calendar).apply {
         set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, m); set(java.util.Calendar.SECOND, 0)
@@ -601,8 +646,10 @@ internal fun MainActivity.fileTasks(i: MediaInfo): List<DownloadTask> {
 }
 
 internal fun MainActivity.enqueue(startAt: Long = 0) {
-    val i = info ?: return
-    if (i.file != null || i.images) {
+    val i = info
+    val pendingUrl = previewUrl
+    if (i == null && pendingUrl == null) return
+    if (i != null && (i.file != null || i.images)) {
         val files = fileTasks(i)
         if (files.isEmpty()) return
         submitTasks(files, startAt)
@@ -611,7 +658,7 @@ internal fun MainActivity.enqueue(startAt: Long = 0) {
     val o = selectedOption() ?: run { snack(str(R.string.home_vyberite_kachestvo)); return }
     var quality = if (o.audioOnly) str(R.string.home_zvuk, o.sub.substringBefore(" ·")) else o.label
     var section: String? = null
-    if (!i.isPlaylist && b.clipChip.isChecked) {
+    if (i?.isPlaylist != true && b.clipChip.isChecked) {
         val st = parseTime(b.clipStart.text?.toString().orEmpty())
         val en = parseTime(b.clipEnd.text?.toString().orEmpty())
         b.clipStartLayout.error = if (st == null) str(R.string.home_format_mm_ss) else null
@@ -620,6 +667,20 @@ internal fun MainActivity.enqueue(startAt: Long = 0) {
         section = "*$st-$en"
         quality += str(R.string.home_fragment, formatDuration(st).ifEmpty { "0:00" }, formatDuration(en))
     }
+    if (i == null && pendingUrl != null) {
+        vm.consumeAutoEnqueue()
+        // заголовок ещё не пришёл — ставим ссылку, TitleFiller подменит её названием
+        val shown = b.titleText.text?.toString().orEmpty()
+        val pendingTitle = shown.takeIf { it.isNotBlank() && it != str(R.string.home_zagruzhayu) } ?: pendingUrl
+        submitTasks(listOf(DownloadTask(
+            url = pendingUrl, title = pendingTitle,
+            thumbnail = InfoFetcher.youtubeId(pendingUrl)?.let(com.ytloader.app.TitleFiller::thumbUrl),
+            platform = hostPlatform(pendingUrl), quality = quality, selector = o.selector, audioOnly = o.audioOnly,
+            section = section, preciseCut = section != null && b.clipPrecise.isChecked,
+        )), startAt)
+        return
+    }
+    i ?: return
     val tasks = if (i.isPlaylist) {
         val picked = i.entries.filter { it.checked }
         // несколько серий одного сериала/плейлиста — своя папка и номера серий в имени
@@ -654,6 +715,7 @@ internal fun MainActivity.submitTasks(tasks: List<DownloadTask>, startAt: Long) 
     if (startAt > 0) {
         val whenText = com.ytloader.app.Scheduler.timeText(startAt)
         DownloadRepo.add(tasks.map { it.copy(startAt = startAt, message = str(R.string.sched_nachnetsya, whenText)) })
+        com.ytloader.app.TitleFiller.fill(tasks)
         com.ytloader.app.Scheduler.arm(this)
         b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         snackbar(str(R.string.sched_zaplanirovano, tasks.size, whenText), Snackbar.LENGTH_LONG)
@@ -667,12 +729,42 @@ internal fun MainActivity.submitTasks(tasks: List<DownloadTask>, startAt: Long) 
     }
     if (dup) { snack(str(if (tasks[0].isFileJob) R.string.file_already else R.string.home_eto_video_uzhe_skachivaetsya)); return }
     DownloadRepo.add(tasks)
+    com.ytloader.app.TitleFiller.fill(tasks)
     DownloadService.start(this)
     b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     snackbar(if (tasks.size == 1) str(R.string.home_zagruzka_nachalas) else str(R.string.home_v_ochered_dobavleno, tasks.size), Snackbar.LENGTH_LONG)
         .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
         .show()
     askNotificationsOnce()
+}
+
+/** «Скачать» прямо из результатов поиска: без карточки и без ожидания форматов. */
+internal fun MainActivity.quickDownload(e: com.ytloader.app.Entry) {
+    com.ytloader.app.Recents.addLink(e.url, e.title)
+    queueDefault(e.url, e.title, e.thumbnail, "YouTube")
+}
+
+/**
+ * Сразу в очередь с качеством по умолчанию — без открытия карточки и сетевого ответа.
+ * У YouTube вместо названия сначала ставится ссылка: её подменит TitleFiller.
+ */
+internal fun MainActivity.queueDefault(
+    url: String,
+    title: String? = null,
+    thumbnail: String? = null,
+    platform: String = hostPlatform(url),
+) {
+    val presets = Formats.presets()
+    val o = if (Prefs.startMode == "audio") presets.first { it.audioOnly } else presets[Formats.defaultIndex(presets)]
+    val ytId = InfoFetcher.youtubeId(url)
+    submitTasks(listOf(DownloadTask(
+        url = url,
+        title = title?.takeIf { it.isNotBlank() } ?: url.takeIf { ytId != null } ?: platform,
+        thumbnail = thumbnail ?: ytId?.let { com.ytloader.app.TitleFiller.thumbUrl(it) },
+        platform = platform,
+        quality = if (o.audioOnly) str(R.string.home_zvuk, Prefs.audioFormat.uppercase()) else o.label,
+        selector = o.selector, audioOnly = o.audioOnly,
+    )), 0)
 }
 
 /** Чья картинка на карточке: у YouTube — ID видео (ссылки youtu.be и watch дают одну запись). */
@@ -693,15 +785,21 @@ internal fun MainActivity.parseTime(t: String): Long? {
 }
 
 internal fun MainActivity.saveCover() {
-    val i = info ?: return
-    val id = InfoFetcher.youtubeId(i.url)
+    val i = info
+    // обложку YouTube можно сохранить ещё до ответа с форматами — ID уже известен из ссылки
+    val url = i?.url ?: previewUrl ?: return
+    val id = InfoFetcher.youtubeId(url)
     val urls = buildList {
         if (id != null) { add("https://i.ytimg.com/vi/$id/maxresdefault.jpg"); add("https://i.ytimg.com/vi/$id/sddefault.jpg") }
-        i.thumbnail?.let { add(it) }
+        i?.thumbnail?.let { add(it) }
     }
+    if (urls.isEmpty()) return
     snack(str(R.string.home_sohranyayu_oblozhku))
     lifecycleScope.launch {
-        val r = withContext(Dispatchers.IO) { runCatching { Saver.saveImage(this@saveCover, Saver.fetchImage(urls), i.title) } }
+        val title = i?.title?.takeIf { it.isNotBlank() } ?: b.titleText.text?.toString()?.takeIf { it.isNotBlank() }
+        val r = withContext(Dispatchers.IO) {
+            runCatching { Saver.saveImage(this@saveCover, Saver.fetchImage(urls), title ?: str(R.string.ui_main_oblozhka)) }
+        }
         r.onSuccess { snack(str(R.string.home_oblozhka_sohranena, it)) }
             .onFailure { AppLog.e("UI", "Обложка", it); snack("Не удалось сохранить обложку") }
     }

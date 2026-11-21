@@ -88,6 +88,9 @@
             app:key="quick_share" app:title="@string/pref_bystraya_zagruzka_iz_podelitsya"
             app:summary="@string/pref_srazu_kachat_v_kachestve" app:defaultValue="false" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
+            app:key="presets_while_loading" app:title="@string/pref_vse_kachestva_do_otveta"
+            app:summary="@string/pref_pokaz_kachestv_srazu" app:defaultValue="false" app:iconSpaceReserved="false" />
+            <SwitchPreferenceCompat
             app:key="no_playlist" app:title="@string/pref_ssylka_na_video_iz"
             app:defaultValue="true" app:summary="@string/pref_vyklyuchite_chtoby_poluchat_ves" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat

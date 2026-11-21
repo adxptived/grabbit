@@ -65,6 +65,8 @@
     <string name="pref_pri_otkrytii_prilozheniya">При открытии приложения</string>
     <string name="pref_bystraya_zagruzka_iz_podelitsya">Быстрая загрузка из «Поделиться»</string>
     <string name="pref_srazu_kachat_v_kachestve">Сразу качать в качестве по умолчанию, без выбора</string>
+    <string name="pref_vse_kachestva_do_otveta">Все качества до ответа сайта</string>
+    <string name="pref_pokaz_kachestv_srazu">Показывать 2160p–360p, пока карточка грузится. Выключено — только «Лучшее», «Экономно» и «Звук»</string>
     <string name="pref_ssylka_na_video_iz">Ссылка на видео из плейлиста — только это видео</string>
     <string name="pref_vyklyuchite_chtoby_poluchat_ves">Выключите, чтобы получать весь плейлист</string>
     <string name="pref_serialy_v_otdelnuyu_papku">Сериалы — в отдельную папку</string>

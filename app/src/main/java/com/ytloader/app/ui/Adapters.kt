@@ -130,7 +130,15 @@ class TasksAdapter(
                 t.isScheduled -> str(R.string.sched_nachnetsya_v, com.ytloader.app.Scheduler.timeText(t.startAt)) to ""
                 // «Жду Wi-Fi», «Нет сети» и т. п. — причина ожидания важнее общего текста
                 t.wait != com.ytloader.app.Wait.QUEUE && t.message.isNotBlank() -> t.message to ""
-                else -> str(R.string.adapter_zhdet_svoey_ocheredi) to ""
+                else -> {
+                    // место в очереди: по нему видно, когда дойдёт до этой задачи
+                    val queue = currentList.filter {
+                        it.status == Status.QUEUED && !it.isScheduled && it.wait == com.ytloader.app.Wait.QUEUE
+                    }.sortedBy { it.createdAt }
+                    val index = queue.indexOfFirst { it.id == t.id }
+                    if (index >= 0 && queue.size > 1) str(R.string.adapter_ochered_pozitsiya, index + 1, queue.size) to ""
+                    else str(R.string.adapter_zhdet_svoey_ocheredi) to ""
+                }
             }
             Status.PAUSED -> t.message.ifEmpty { str(R.string.adapter_pauza) } to (if (t.progress > 0) "%.0f%%".format(t.progress) else "")
             Status.DONE -> listOfNotNull(str(R.string.adapter_gotovo), t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }).joinToString(" · ") to
@@ -236,6 +244,7 @@ fun LinearProgressIndicator.setMode(indeterminate: Boolean) {
 class SearchAdapter(
     private val items: List<Entry>,
     private val onClick: (Entry) -> Unit,
+    private val onDownload: (Entry) -> Unit,
 ) : RecyclerView.Adapter<SearchAdapter.VH>() {
 
     class VH(val b: com.ytloader.app.databinding.ItemSearchBinding) : RecyclerView.ViewHolder(b.root)
@@ -258,6 +267,9 @@ class SearchAdapter(
         h.b.duration.visibility = if (d.isEmpty()) View.GONE else View.VISIBLE
         h.b.thumb.load(e.thumbnail) { crossfade(true) }
         h.b.root.setOnClickListener { onClick(e) }
+        // плейлист нельзя скачать одной кнопкой — сначала нужно выбрать серии
+        h.b.quickDownload.visibility = if (e.nested) View.GONE else View.VISIBLE
+        h.b.quickDownload.setOnClickListener { onDownload(e) }
     }
 }
 
