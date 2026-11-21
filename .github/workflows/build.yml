@@ -5,6 +5,9 @@ name: Build APK
 # повторные push без смены версии больше не подменяют файлы в уже вышедшем релизе.
 on:
   push:
+    # теги не должны запускать сборку: релиз уже собран из main, а пуш тега после rewrite создавал дубли
+    tags-ignore:
+      - '**'
     paths-ignore:
       - '**.md'
       - .github/workflows/release-notes.yml
