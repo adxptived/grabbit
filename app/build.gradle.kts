@@ -131,7 +131,7 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.6.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     // настоящий org.json вместо заглушки из android.jar
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20260814")
 }
 
 // Release без ключа подписи не собирается: иначе получился бы неподписанный APK или APK,
