@@ -77,7 +77,7 @@
     <string name="pref_primenitsya_posle_perezapuska">Применится после перезапуска</string>
     <string name="pref_proverit_obnovleniya_prilozheniya">Проверить обновления приложения</string>
     <string name="pref_soobschat_o_novyh_versiyah">Сообщать о новых версиях</string>
-    <string name="pref_nuzhen_chtoby_obnovlyatsya_iz">Нужен, чтобы обновляться из закрытого репозитория</string>
+    <string name="pref_nuzhen_chtoby_obnovlyatsya_iz">Необязательно: для приватного форка или повышенного лимита GitHub</string>
     <string name="pref_stranitsa_proekta_na_github">Страница проекта на GitHub</string>
     <string name="pref_spisok_izmeneniy_i_vse">Список изменений и все версии</string>
     <string name="pref_zagruzchik">Загрузчик</string>

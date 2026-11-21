@@ -308,12 +308,12 @@
     <string name="settings_dostupna_versiya">Доступна версия %1$s</string>
     <string name="settings_ne_udalos_proverit">Не удалось проверить: %1$s</string>
     <string name="settings_token_github">Токен GitHub</string>
-    <string name="settings_dlya_zakrytogo_repozitoriya_github">Для закрытого репозитория: github.com → Settings → Developer settings → Fine-grained tokens, доступ «Contents: Read» к репозиторию с приложением. Токен хранится только на телефоне и не попадает в резервные копии.</string>
+    <string name="settings_dlya_zakrytogo_repozitoriya_github">Необязательно. Публичный Grabbit обновляется без токена. Токен нужен только для приватного форка или повышенного лимита GitHub API: github.com → Settings → Developer settings → Fine-grained tokens, доступ «Contents: Read». Хранится только на телефоне и не попадает в резервные копии.</string>
     <string name="settings_sohranit">Сохранить</string>
     <string name="settings_token_udalen">Токен удалён</string>
     <string name="settings_token_sohranen">Токен сохранён</string>
     <string name="settings_zagruzki">«Загрузки» / %1$s</string>
-    <string name="settings_ne_zadan_nuzhen_chtoby">Не задан — нужен, чтобы обновляться из закрытого репозитория</string>
+    <string name="settings_ne_zadan_nuzhen_chtoby">Не задан — публичный Grabbit работает без токена</string>
     <string name="settings_zadan">Задан · ••••</string>
     <string name="settings_zanyato_prevyu_kartinki_dannye">Можно освободить %1$s: картинки, данные о видео, недокачанные части, старые обновления. Кэш yt-dlp и превью истории сохранятся</string>
     <string name="settings_kesh_pust">Кэш пуст</string>
