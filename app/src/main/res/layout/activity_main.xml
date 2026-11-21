@@ -22,7 +22,7 @@
             android:layout_marginTop="8dp"
             android:layout_marginEnd="16dp"
             android:layout_marginBottom="4dp"
-            app:cardBackgroundColor="@color/nav_bar"
+            app:cardBackgroundColor="?attr/glassFill"
             app:cardCornerRadius="30dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/glass_stroke"
