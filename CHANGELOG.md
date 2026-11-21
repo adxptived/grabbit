@@ -407,7 +407,7 @@ User-visible changes, newest first. Versions match the app's `versionName`; rele
 - ✖ In the link field: a "Paste" button, and once there's text — "Clear"
 - Smooth block appearance animations
 
-## 2.6 — New name: Grabbit 🐰
+## 2.6 — New name: Grabbit
 - The app is now called **Grabbit** — a universal video and audio downloader for YouTube, Twitch, VK, Rutube, and 1000+ other sites
 - A new icon: a rabbit with a download arrow
 - APK files: `Grabbit-2.6-arm64-v8a.apk`

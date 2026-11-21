@@ -42,6 +42,7 @@ import java.time.Duration
 class ScreenshotsTest {
     private val out = System.getenv("GRABBIT_SHOTS")?.let { File(it) }
     private var thumb = ""
+    private lateinit var thumbBmp: Bitmap
 
     @Before fun prep() {
         Assume.assumeTrue("GRABBIT_SHOTS не задан", out != null)
@@ -73,6 +74,7 @@ class ScreenshotsTest {
                 shader = RadialGradient(x, y, 170f, Color.parseColor(col), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             })
         }
+        thumbBmp = bmp
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         return "file://" + f.absolutePath
     }
@@ -98,9 +100,46 @@ class ScreenshotsTest {
     private fun save(v: View, name: String) {
         engineReady(); idle()
         stopViewAnimations(v)
+        roundCards(v)
+        applyThumbs(v)
         val bmp = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         v.draw(Canvas(bmp))
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Coil в Robolectric не успевает/не умеет грузить file:// — ставим превью напрямую перед снимком. */
+    private fun applyThumbs(v: View) {
+        if (v is android.widget.ImageView && (v.id == R.id.thumb || v.id == R.id.miniThumb)) {
+            v.setImageBitmap(thumbBmp)
+            v.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        }
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) applyThumbs(v.getChildAt(i))
+    }
+
+    /**
+     * Robolectric не обрезает фон ребёнка по скруглению MaterialCardView: градиент панели
+     * рисуется с квадратными верхними углами, хотя на телефоне карточка их скругляет.
+     * Для снимка перекрашиваем фон в такой же градиент, но со скруглением карточки.
+     */
+    private fun roundCards(v: View) {
+        if (v is com.google.android.material.card.MaterialCardView) {
+            v.clipToOutline = true
+            v.invalidateOutline()
+            if (v.id == R.id.statusPanel) {
+                v.getChildAt(0)?.let { child ->
+                    val gd = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(
+                            androidx.core.content.ContextCompat.getColor(v.context, R.color.hero_start),
+                            androidx.core.content.ContextCompat.getColor(v.context, R.color.hero_end),
+                        ),
+                    )
+                    gd.cornerRadius = v.radius
+                    child.background = gd
+                }
+            }
+        }
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) roundCards(v.getChildAt(i))
     }
 
     private fun shot(a: Activity, name: String) = save(a.window.decorView, name)
