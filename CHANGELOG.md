@@ -2,6 +2,10 @@
 
 User-visible changes, newest first. Versions match the app's `versionName`; releases are published from `main` and take their notes from this file. Older sections are kept as released.
 
+## Unreleased
+- The main screen's top bar is now a floating glass pill, matching the bottom navigation: the app icon and version on the left, browser/logs/settings inside the same capsule.
+- The header subtitle shows only the app version; the yt-dlp version stays in Settings and Logs.
+
 ## 5.17 — Instant cards, download without waiting
 - **Queue while the card is loading**: "Best", "Data saver", and "Audio" are available immediately; "Download" puts the task in the queue and "Download later" schedules it. When the real format list arrives, the chosen preset stays selected and the button never says "Wait…" again.
 - **Full quality list early (optional)**: Settings → App → Convenience → "All qualities before the site responds", off by default. When on, 2160p–360p are selectable while the card loads.

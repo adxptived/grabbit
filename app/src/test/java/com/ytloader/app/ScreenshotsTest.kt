@@ -43,6 +43,7 @@ class ScreenshotsTest {
     private val out = System.getenv("GRABBIT_SHOTS")?.let { File(it) }
     private var thumb = ""
     private lateinit var thumbBmp: Bitmap
+    private lateinit var mainThumbBmp: Bitmap
 
     @Before fun prep() {
         Assume.assumeTrue("GRABBIT_SHOTS не задан", out != null)
@@ -51,6 +52,7 @@ class ScreenshotsTest {
         // ~11 ГБ свободно — без ложного «Мало места»
         listOf(app.cacheDir, app.filesDir).forEach { ShadowStatFs.registerStats(it, 8_000_000, 3_000_000, 3_000_000) }
         thumb = makeThumb(File(app.cacheDir, "shot-thumb.jpg"))
+        mainThumbBmp = roundedTop(thumbBmp, 28f * app.resources.displayMetrics.density)
         Prefs.swipeHintShown = true
         engineReady()
     }
@@ -110,10 +112,37 @@ class ScreenshotsTest {
     /** Coil в Robolectric не успевает/не умеет грузить file:// — ставим превью напрямую перед снимком. */
     private fun applyThumbs(v: View) {
         if (v is android.widget.ImageView && (v.id == R.id.thumb || v.id == R.id.miniThumb)) {
-            v.setImageBitmap(thumbBmp)
+            val main = v.id == R.id.thumb && inside(v, R.id.infoCard)
+            if (main) v.background = null
+            v.setImageBitmap(if (main) mainThumbBmp else thumbBmp)
             v.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
         }
         if (v is android.view.ViewGroup) for (i in 0 until v.childCount) applyThumbs(v.getChildAt(i))
+    }
+
+    private fun inside(v: View, id: Int): Boolean {
+        var p = v.parent
+        while (p is View) {
+            if (p.id == id) return true
+            p = p.parent
+        }
+        return false
+    }
+
+    /** Превью карточки видео: верхние углы скруглены как у карточки, нижние остаются прямыми. */
+    private fun roundedTop(src: Bitmap, radius: Float): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val path = android.graphics.Path().apply {
+            addRoundRect(
+                android.graphics.RectF(0f, 0f, src.width.toFloat(), src.height.toFloat()),
+                floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f),
+                android.graphics.Path.Direction.CW,
+            )
+        }
+        c.clipPath(path)
+        c.drawBitmap(src, 0f, 0f, null)
+        return out
     }
 
     /**

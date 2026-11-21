@@ -234,7 +234,7 @@ class MainActivity : AppCompatActivity() {
                         b.headerSubtitle.text = when (s) {
                             is Engine.State.Loading -> str(R.string.main_zapusk_dvizhka, app)
                             is Engine.State.Updating -> str(R.string.main_obnovlenie_yt_dlp, app)
-                            is Engine.State.Ready -> if (s.version.isNotEmpty()) "$app · yt-dlp ${s.version}" else app
+                            is Engine.State.Ready -> app
 
                             is Engine.State.Failed -> str(R.string.main_oshibka_dvizhka_sm_logi, app)
                         }

@@ -13,16 +13,30 @@
         app:elevation="0dp"
         app:liftOnScroll="false">
 
-        <!-- Шапка: иконка, название, версия и квадратные кнопки справа -->
-        <LinearLayout
+        <!-- Шапка-«пилюля», как нижнее меню: стеклянная капсула с названием и действиями -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/headerCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="20dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="6dp">
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="4dp"
+            app:cardBackgroundColor="@color/nav_bar"
+            app:cardCornerRadius="30dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/glass_stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="6dp">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:layout_width="36dp"
@@ -61,7 +75,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_marginEnd="10dp"
-                android:background="@drawable/bg_icon_square"
+                android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="@string/browser_nazvanie"
                 android:focusable="true"
@@ -81,7 +95,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_marginEnd="10dp"
-                android:background="@drawable/bg_icon_square"
+                android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="@string/ui_logs_logi"
                 android:focusable="true"
@@ -100,7 +114,7 @@
                 android:id="@+id/settingsBtn"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="@drawable/bg_icon_square"
+                android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="@string/ui_main_nastroyki"
                 android:focusable="true"
@@ -115,7 +129,8 @@
                     app:tint="?attr/colorOnSurface" />
             </FrameLayout>
 
-        </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
