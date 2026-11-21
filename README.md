@@ -5,7 +5,7 @@
 [![License: GPL-3.0](https://img.shields.io/github/license/adxptived/grabbit)](LICENSE)
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/about/versions/nougat)
 
-Grabbit downloads video and audio from YouTube, Twitch, VK, Rutube and 1000+ other sites. It is a native Android app (Kotlin, no WebView wrappers) built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), with aria2c for multi-connection downloads and FFmpeg for conversion. Everything runs on the phone: no server, no account, no analytics.
+Grabbit downloads video and audio from YouTube, Twitch, VK, Rutube and 1000+ other sites. It is a native Android app (Kotlin, no WebView wrappers) built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), with aria2c for multi-connection downloads and FFmpeg for conversion. Everything runs on the phone: no server, no Grabbit account, no analytics.
 
 > The app interface is currently in Russian. English localization is on the roadmap.
 
@@ -102,7 +102,7 @@ Grabbit has no analytics, advertising or tracking. Network requests go only to:
 - GitHub, for app updates and for the yt-dlp release check
 - the site you use when you update yt-dlp
 
-Cookies and the optional GitHub token are stored encrypted on the device and excluded from Android backups.
+Cookies and the optional GitHub token stay in the app's private storage and are excluded from Android backups; the token is additionally encrypted with the Android Keystore. Logs and crash reports are only sent when you choose to share them.
 
 ## Credits
 
