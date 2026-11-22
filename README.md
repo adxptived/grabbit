@@ -1,6 +1,6 @@
 # Grabbit
 
-**A free video and audio downloader for Android.** Paste a link, choose a quality, tap Download. Grabbit works with YouTube, Twitch, VK, Rutube and 1000+ other sites, keeps a background queue, and saves files straight to your phone.
+**A free video and audio downloader for Android.** Paste a link, choose a quality, tap Download. Grabbit works with YouTube, Twitch, VK and 1000+ other sites, keeps a background queue, and saves files straight to your phone.
 
 No ads. No tracking. No Grabbit account. Everything runs on the device.
 
@@ -30,11 +30,11 @@ No ads. No tracking. No Grabbit account. Everything runs on the device.
 
 Requires Android 7.0 (API 24) or newer. Updates install over the previous version and keep your downloads, queue and settings.
 
-> The app interface is currently in Russian; English localization is planned. The screenshots show the Russian UI.
+> The interface is available in Russian and English and follows your device language. The screenshots show the English UI.
 
 ## Quick start
 
-1. Copy a video link (from YouTube, Twitch, VK, Rutube, a browser — any supported site).
+1. Copy a video link (from YouTube, Twitch, VK, a browser — any supported site).
 2. Open Grabbit and paste it. The card appears immediately, with the title, cover and qualities.
 3. Pick **Best**, **Data saver**, **Audio**, or an exact resolution.
 4. Tap **Download**. The file is saved to `Downloads/Grabbit`.
@@ -95,7 +95,7 @@ By default in `Downloads/Grabbit` on internal storage. You can choose another fo
 Yes. Grabbit does not need Google Play services or a Google account. Signing in to a site is optional and only used to download content you already have access to.
 
 **Which sites are supported?**
-Anything yt-dlp supports: YouTube, Twitch, VK, Rutube, TikTok, Instagram, X, OK, Dzen, Vimeo, SoundCloud and many more. The list changes with yt-dlp updates, which Grabbit can install from inside the app.
+Anything yt-dlp supports: YouTube, Twitch, VK, TikTok, Instagram, X, Dzen, Vimeo, SoundCloud and many more. The list changes with yt-dlp updates, which Grabbit can install from inside the app.
 
 **Can I download 4K or 60 fps?**
 Only if the site provides such a format. The quality list shows exactly what is available, along with the codec and estimated file size.
