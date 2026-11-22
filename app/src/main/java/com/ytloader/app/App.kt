@@ -147,6 +147,12 @@ class App : Application(), coil.ImageLoaderFactory {
     private class CrashLogger(private val app: App, private val next: Thread.UncaughtExceptionHandler?) :
         Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
+            // Robolectric runs the application inside Gradle's JVM. Let the test runner report the exception.
+            if (Build.FINGERPRINT == "robolectric") {
+                e.printStackTrace()
+                next?.uncaughtException(t, e)
+                return
+            }
             CrashReport.record(t, e)
             runCatching {
                 AppLog.e("CRASH", "Падение в потоке ${t.name}", e)
