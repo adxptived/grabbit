@@ -61,15 +61,18 @@ object InfoFetcher {
 
     private const val CACHE_TTL = 15 * 60 * 1000L
     // до трёх записей на видео (ссылка, «yt:ID», адрес страницы) — хватает примерно на 15 последних
-    private val cache = object : LinkedHashMap<String, Pair<Long, MediaInfo>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>?) = size > 45
+    private data class CacheKey(val url: String, val proxy: String?)
+    private val cache = object : LinkedHashMap<CacheKey, Pair<Long, MediaInfo>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, Pair<Long, MediaInfo>>?) = size > 45
     }
 
     /** Информация из кэша (повторное открытие той же ссылки — мгновенно, в том числе другой ссылкой на то же видео). */
     @Synchronized
     fun cached(url: String): MediaInfo? {
-        val (t, info) = cache[url] ?: cache[key(url)] ?: return null
-        return if (System.currentTimeMillis() - t < CACHE_TTL) info else null
+        val proxy = NetProxy.routeKey()
+        val (t, info) = cache[CacheKey(url, proxy)] ?: cache[CacheKey(key(url), proxy)] ?: return null
+        val ttl = if (info.file != null) FileProbe.PROBE_TTL else CACHE_TTL
+        return if (System.currentTimeMillis() - t < ttl) info else null
     }
 
     /**
@@ -82,16 +85,17 @@ object InfoFetcher {
     private fun key(url: String) = key(url, runCatching { Prefs.noPlaylist }.getOrDefault(false))
 
     /** Идущие сейчас запросы (5.14): загрузка, начатая до ответа карточки, ждёт его, а не анализирует второй раз. */
-    private val running = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<MediaInfo>>()
+    private val running = java.util.concurrent.ConcurrentHashMap<CacheKey, kotlinx.coroutines.CompletableDeferred<MediaInfo>>()
 
     fun fetch(url: String, useCache: Boolean = true): MediaInfo {
         if (useCache) cached(url)?.let { AppLog.i(TAG, "Из кэша: $url"); return it }
         AppLog.i(TAG, "Запрос информации: $url")
-        val k = key(url)
+        val k = CacheKey(key(url), NetProxy.routeKey())
+        val proxy = NetProxy.endpoint(k.proxy)
         val mine = kotlinx.coroutines.CompletableDeferred<MediaInfo>()
         running[k] = mine
         try {
-            return load(url).also { mine.complete(it) }
+            return load(url, k.proxy, proxy).also { mine.complete(it) }
         } catch (e: Throwable) {
             mine.completeExceptionally(e)
             throw e
@@ -101,7 +105,8 @@ object InfoFetcher {
     }
 
     /** Ссылку сейчас анализирует карточка (ответа в кэше ещё нет). */
-    fun isRunning(url: String): Boolean = cached(url) == null && (running.containsKey(key(url)) || running.containsKey(url))
+    fun isRunning(url: String): Boolean =
+        cached(url) == null && running.containsKey(CacheKey(key(url), NetProxy.routeKey()))
 
     /**
      * Ответ для загрузки: из кэша или от запроса, который идёт сейчас (не дольше [timeoutMs]).
@@ -109,7 +114,7 @@ object InfoFetcher {
      */
     suspend fun forDownload(url: String, timeoutMs: Long): MediaInfo? {
         cached(url)?.let { return it }
-        val d = running[key(url)] ?: running[url] ?: return null
+        val d = running[CacheKey(key(url), NetProxy.routeKey())] ?: return null
         return kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
             try {
                 d.await()
@@ -130,9 +135,13 @@ object InfoFetcher {
         cached(url)?.let { return it.takeIf { c -> c.file != null } }
         if (!FileProbe.worthProbing(url)) return null
         val t = System.currentTimeMillis()
+        val cacheKey = CacheKey(url, NetProxy.routeKey())
         val rf = try {
             // у страниц короткое ожидание: медленный сервер не должен задерживать обычный анализ
-            FileProbe.probe(url, timeoutMs = if (FileProbe.looksLikeFile(url)) 8_000 else 4_000)
+            FileProbe.probeCached(
+                url, timeoutMs = if (FileProbe.looksLikeFile(url)) 8_000 else 4_000,
+                endpoint = NetProxy.endpoint(cacheKey.proxy),
+            )
         } catch (e: HttpStatusException) {
             // файл по ссылке видно, но сервер его не отдаёт — ошибку покажет загрузка; страницу разберёт yt-dlp
             if (!FileProbe.looksLikeFile(url)) return null
@@ -151,23 +160,23 @@ object InfoFetcher {
         )
         AppLog.i(TAG, "Файл за ${System.currentTimeMillis() - t} мс: ${rf.name} (${rf.mime ?: "тип неизвестен"}, " +
             (if (rf.size > 0) Formats.sizeText(rf.size) else "размер неизвестен") + ")")
-        synchronized(this) { cache[url] = System.currentTimeMillis() to info }
+        if (rf.size >= 0) synchronized(this) { cache[cacheKey] = t to info }
         return info
     }
 
-    private fun load(url: String): MediaInfo {
+    private fun load(url: String, route: String?, proxy: NetProxy.Endpoint?): MediaInfo {
         val t = System.currentTimeMillis()
         val ytId = youtubeId(url)
         // YouTube: сначала быстрый анализ без JS (около секунды), при неудаче — обычный
-        val fast = if (ytId != null && Engine.fastYoutubeAllowed()) fetchFast(url, ytId) else null
+        val fast = if (ytId != null && Engine.fastYoutubeAllowed()) fetchFast(url, ytId, proxy) else null
         val info = fast ?: try {
-            val resp = Engine.execute(flatRequest(url, Prefs.noPlaylist))
+            val resp = Engine.execute(flatRequest(url, Prefs.noPlaylist, proxy = proxy))
             if (resp.err.isNotBlank()) AppLog.d(TAG, "stderr: ${resp.err.take(4000)}")
             Engine.logWarnings(TAG, resp.err)
             val json = JSONObject(resp.out)
             parse(json, url).let { i ->
                 // сохраняем полный ответ: загрузка возьмёт его и не будет второй раз разбирать страницу
-                if (i.isPlaylist) expandSeasons(i) else i.copy(infoJson = saveInfoJson(url, resp.out))
+                if (i.isPlaylist) expandSeasons(i) else i.copy(infoJson = saveInfoJson(url, resp.out, proxy))
             }
         } catch (e: Exception) {
             // 5.15: видео на странице нет — может, есть фото (пост, статья, Pinterest): предлагаем его
@@ -180,9 +189,9 @@ object InfoFetcher {
         }
         synchronized(this) {
             val now = System.currentTimeMillis()
-            cache[url] = now to info
-            key(url).takeIf { it != url }?.let { cache[it] = now to info }
-            if (!info.isPlaylist) key(info.url).takeIf { it != url }?.let { cache[it] = now to info }
+            cache[CacheKey(url, route)] = now to info
+            key(url).takeIf { it != url }?.let { cache[CacheKey(it, route)] = now to info }
+            if (!info.isPlaylist) key(info.url).takeIf { it != url }?.let { cache[CacheKey(it, route)] = now to info }
         }
         AppLog.i(
             TAG,
@@ -198,10 +207,10 @@ object InfoFetcher {
      * прямые ссылки на все качества за секунду, без скачивания и решения задач плеера (8–30 с
      * с QuickJS на телефоне). null — не подошёл (вход, «вы не бот», неполный список): обычный путь.
      */
-    private fun fetchFast(url: String, ytId: String): MediaInfo? {
+    private fun fetchFast(url: String, ytId: String, proxy: NetProxy.Endpoint?): MediaInfo? {
         val t = System.currentTimeMillis()
         val resp = try {
-            Engine.execute(flatRequest(url, Prefs.noPlaylist, fast = true))
+            Engine.execute(flatRequest(url, Prefs.noPlaylist, fast = true, proxy = proxy))
         } catch (e: com.yausername.youtubedl_android.YoutubeDL.CanceledException) {
             throw e
         } catch (e: Exception) {
@@ -220,7 +229,7 @@ object InfoFetcher {
             AppLog.i(TAG, "Быстрый анализ за ${System.currentTimeMillis() - t} мс: $why → обычный анализ")
             return null
         }
-        return if (parsed.isPlaylist) expandSeasons(parsed) else parsed.copy(infoJson = saveInfoJson(url, resp.out))
+        return if (parsed.isPlaylist) expandSeasons(parsed) else parsed.copy(infoJson = saveInfoJson(url, resp.out, proxy))
     }
 
     /** Чем ответ быстрого анализа хуже обычного; null — подходит. [quick] — качества из прямого запроса, если есть. */
@@ -237,7 +246,9 @@ object InfoFetcher {
         return null
     }
 
-    private fun flatRequest(url: String, noPlaylist: Boolean, fast: Boolean = false) = YoutubeDLRequest(url).apply {
+    private fun flatRequest(
+        url: String, noPlaylist: Boolean, fast: Boolean = false, proxy: NetProxy.Endpoint? = NetProxy.endpoint(),
+    ) = YoutubeDLRequest(url).apply {
         addOption("-J")
         addOption("--flat-playlist")
         // огромные каналы/плейлисты: первые записи приходят сразу, а не после обхода тысяч страниц
@@ -247,7 +258,7 @@ object InfoFetcher {
         addOption("--socket-timeout", "15")
         // меньше лишних запросов к YouTube — быстрее ответ
         addOption("--extractor-args", if (fast) Engine.FAST_YT_ARGS else Engine.ytExtractorArgs(Engine.ytClientOrder().first()))
-        Engine.applyCommon(this, cookies = !fast)
+        Engine.applyCommon(this, cookies = !fast, proxy = proxy)
         if (fast) Engine.disableJs(this)
     }
 
@@ -314,10 +325,16 @@ object InfoFetcher {
 
     const val INFO_TTL = 3 * 60 * 60 * 1000L
 
-    private fun saveInfoJson(url: String, json: String): String? {
+    internal fun infoFile(path: String?, proxy: NetProxy.Endpoint?): java.io.File? =
+        path?.let { java.io.File(it) }?.takeIf {
+            val routeMatches = if (proxy == null) !it.name.startsWith("proxy-") else it.name.startsWith(proxy.infoPrefix)
+            routeMatches && it.isFile && System.currentTimeMillis() - it.lastModified() < INFO_TTL
+        }
+
+    private fun saveInfoJson(url: String, json: String, proxy: NetProxy.Endpoint?): String? {
         val dir = infoDir ?: return null
         return try {
-            val f = java.io.File(dir, "${url.hashCode().toUInt()}-${System.currentTimeMillis()}.json")
+            val f = java.io.File(dir, "${proxy?.infoPrefix.orEmpty()}${url.hashCode().toUInt()}-${System.currentTimeMillis()}.json")
             f.writeText(json)
             f.absolutePath
         } catch (e: Exception) {
@@ -383,16 +400,32 @@ object InfoFetcher {
     fun youtubeId(url: String): String? =
         Regex("(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\\.be/)([\\w-]{11})").find(url)?.groupValues?.get(1)
 
-    /** Мгновенные название и автор через oEmbed (без запуска yt-dlp). */
-    fun quickPreview(url: String): Pair<String, String?>? {
-        val api = "https://www.youtube.com/oembed?format=json&url=" + java.net.URLEncoder.encode(url, "UTF-8")
-        val c = runCatching { java.net.URL(api).openConnection() as java.net.HttpURLConnection }.getOrNull() ?: return null
+    data class QuickPreview(val title: String, val author: String?, val thumbnail: String?)
+
+    private fun isVimeo(url: String) = Links.matchesDomain(Links.host(url), "vimeo.com")
+
+    fun supportsQuickPreview(url: String): Boolean = youtubeId(url) != null || isVimeo(url)
+
+    /** Быстрый oEmbed для карточки и очереди, без запуска движка. */
+    fun quickPreview(url: String): QuickPreview? {
+        val ytId = youtubeId(url)
+        val endpoint = when {
+            ytId != null -> "https://www.youtube.com/oembed?format=json&url="
+            isVimeo(url) -> "https://vimeo.com/api/oembed.json?url="
+            else -> return null
+        }
+        val api = endpoint + java.net.URLEncoder.encode(url, "UTF-8")
+        val c = runCatching { NetProxy.open(api) }.getOrNull() ?: return null
         return try {
             c.connectTimeout = 4000; c.readTimeout = 4000
             c.setRequestProperty("User-Agent", "Mozilla/5.0")
             if (c.responseCode == 200) {
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                j.optString("title") to j.optStringOrNull("author_name")
+                QuickPreview(
+                    j.optStringOrNull("title") ?: return null,
+                    j.optStringOrNull("author_name"),
+                    ytId?.let(TitleFiller::thumbUrl) ?: j.optStringOrNull("thumbnail_url"),
+                )
             } else null
         } catch (e: Exception) {
             null
@@ -523,6 +556,17 @@ object InfoFetcher {
             e.startsWith("twitch") -> "Twitch"
             e.startsWith("vk") -> "VK"
             e.startsWith("rutube") -> "Rutube"
+            e.startsWith("bilibili") -> "Bilibili"
+            e.startsWith("dailymotion") -> "Dailymotion"
+            e.startsWith("coub") -> "Coub"
+            e.startsWith("soundcloud") -> "SoundCloud"
+            e.startsWith("reddit") -> "Reddit"
+            e.startsWith("vimeo") -> "Vimeo"
+            e.startsWith("facebook") -> "Facebook"
+            e.startsWith("kick") -> "Kick"
+            e.startsWith("streamable") -> "Streamable"
+            e.startsWith("tiktok") -> "TikTok"
+            e.startsWith("instagram") -> "Instagram"
             e.isEmpty() -> str(R.string.home_video)
             else -> extractor.removeSuffix("IE")
         }

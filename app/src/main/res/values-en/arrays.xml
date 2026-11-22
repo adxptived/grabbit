@@ -49,4 +49,11 @@
         <item>%(upload_date>%Y-%m-%d|no date)s — %(title).120B.%(ext)s</item>
         <item>%(uploader,channel|Unknown author).60B — %(upload_date>%Y-%m-%d|no date)s — %(title).100B.%(ext)s</item>
     </string-array>
+
+    <string-array name="speed_profile_names">
+        <item>Eco</item><item>Normal</item><item>Turbo</item>
+    </string-array>
+    <string-array name="speed_profile_values">
+        <item>eco</item><item>normal</item><item>turbo</item>
+    </string-array>
 </resources>

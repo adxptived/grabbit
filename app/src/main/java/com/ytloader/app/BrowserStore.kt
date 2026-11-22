@@ -23,6 +23,12 @@ object BrowserStore {
         Page("https://ok.ru/video", "OK"),
         Page("https://vimeo.com", "Vimeo"),
         Page("https://www.bilibili.tv", "Bilibili"),
+        Page("https://soundcloud.com", "SoundCloud"),
+        Page("https://coub.com", "Coub"),
+        Page("https://kick.com", "Kick"),
+        Page("https://streamable.com", "Streamable"),
+        Page("https://www.dailymotion.com", "Dailymotion"),
+        Page("https://www.facebook.com/watch", "Facebook"),
     )
 
     fun parse(json: String): List<Page> = runCatching {

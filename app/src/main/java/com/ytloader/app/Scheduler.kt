@@ -63,7 +63,7 @@ object Scheduler {
 
     fun timeText(t: Long): String {
         val f = java.text.SimpleDateFormat(
-            if (android.text.format.DateUtils.isToday(t)) "HH:mm" else "d MMM, HH:mm", java.util.Locale("ru")
+            if (android.text.format.DateUtils.isToday(t)) "HH:mm" else "d MMM, HH:mm", java.util.Locale.getDefault()
         )
         return f.format(java.util.Date(t))
     }

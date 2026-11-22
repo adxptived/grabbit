@@ -45,7 +45,7 @@ object Prefs {
     val noPlaylist get() = bool("no_playlist", true)
     /** Серии сериала/плейлиста — в отдельную папку, с номерами в имени */
     val seriesFolder get() = bool("series_folder", true)
-    val retries get() = str("retries", "10")
+    val retries get() = str("retries", "10").toIntOrNull()?.takeIf { it >= 0 } ?: 10
     var downloader: String
         get() = str("downloader", "auto")
         set(v) = sp.edit().putString("downloader", v).apply()
@@ -57,6 +57,18 @@ object Prefs {
         set(v) = sp.edit().putBoolean("force_ipv4", v).apply()
     // 5.9: по умолчанию две загрузки сразу — у плейлистов коротких роликов узкое место в анализе страниц
     val parallel get() = str("parallel", "2").toIntOrNull()?.coerceIn(1, 3) ?: 2
+
+    // Профиль скорости и прокси
+    val speedProfile: String
+        get() = str("speed_profile", "normal").let { if (it == "eco" || it == "turbo") it else "normal" }
+    val turbo get() = speedProfile == "turbo"
+    val eco get() = speedProfile == "eco"
+    val proxyEnabled get() = bool("proxy_enabled", false)
+    val proxyUrl get() = str("proxy_url", "")
+
+    val ariaPieceSize get() = if (turbo) "8M" else "1M"
+    val nativeBuffer get() = if (turbo) "4M" else if (eco) "512K" else "1M"
+    val fileBufferBytes get() = if (turbo) 262144 else if (eco) 32768 else 65536
 
     // Файл
     val embedThumbnail get() = bool("embed_thumbnail", true)

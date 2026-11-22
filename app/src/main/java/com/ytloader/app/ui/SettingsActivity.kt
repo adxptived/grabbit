@@ -17,6 +17,7 @@ import com.ytloader.app.App
 import com.ytloader.app.AppLog
 import com.ytloader.app.BuildConfig
 import com.ytloader.app.Engine
+import com.ytloader.app.NetProxy
 import com.ytloader.app.Prefs
 import com.ytloader.app.R
 import com.ytloader.app.databinding.ActivitySettingsBinding
@@ -151,6 +152,17 @@ class SettingsFragment : PreferenceFragmentCompat() {
             findPreference<EditTextPreference>(key)?.setOnBindEditTextListener {
                 it.inputType = InputType.TYPE_CLASS_NUMBER
             }
+        }
+
+        findPreference<EditTextPreference>("proxy_url")?.apply {
+            setOnBindEditTextListener { it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
+            setOnPreferenceChangeListener { _, value ->
+                val address = value.toString().trim()
+                validateProxy(address, allowEmpty = !Prefs.proxyEnabled)
+            }
+        }
+        findPreference<Preference>("proxy_enabled")?.setOnPreferenceChangeListener { _, value ->
+            value == false || validateProxy(Prefs.proxyUrl, allowEmpty = false)
         }
 
         findPreference<Preference>("theme")?.setOnPreferenceChangeListener { _, v ->
@@ -382,6 +394,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
             toast(str(R.string.settings_ne_udalos_prochitat_fayl))
         }
         refreshCookies()
+    }
+
+    private fun validateProxy(address: String, allowEmpty: Boolean): Boolean {
+        if ((allowEmpty && address.isEmpty()) || NetProxy.parse(address) != null) return true
+        toast(str(R.string.pref_proxy_invalid))
+        return false
     }
 
     private fun toast(s: String) = Toast.makeText(requireContext(), s, Toast.LENGTH_SHORT).show()

@@ -1,6 +1,5 @@
 package com.ytloader.app
 
-import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 
@@ -102,7 +101,7 @@ object PageImages {
     }
 
     private fun exists(u: String): Boolean = runCatching {
-        val c = URL(u).openConnection() as HttpURLConnection
+        val c = NetProxy.open(u)
         c.requestMethod = "HEAD"; c.connectTimeout = 5000; c.readTimeout = 5000
         c.setRequestProperty("User-Agent", DownloadService.BROWSER_UA)
         try { c.responseCode in 200..299 } finally { c.disconnect() }
@@ -125,7 +124,7 @@ object PageImages {
     private fun download(url: String, ua: String): String {
         var cur = FileProbe.normalize(url)
         repeat(6) {
-            val c = URL(cur).openConnection() as HttpURLConnection
+            val c = NetProxy.open(cur)
             c.instanceFollowRedirects = false
             c.connectTimeout = 10_000; c.readTimeout = 15_000
             c.setRequestProperty("User-Agent", ua)

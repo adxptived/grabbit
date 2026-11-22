@@ -2,8 +2,6 @@ package com.ytloader.app
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Быстрый поиск по YouTube напрямую через внутренний API сайта (InnerTube):
@@ -20,17 +18,19 @@ object YtSearch {
     const val PARAMS_PLAYLISTS = "EgIQAw=="
 
     fun search(query: String, limit: Int = 30, playlists: Boolean = false): List<Entry> {
+        val lang = java.util.Locale.getDefault().language.ifEmpty { "en" }
+        val country = java.util.Locale.getDefault().country.ifEmpty { "US" }
         val body = JSONObject()
             .put("context", JSONObject().put("client", JSONObject()
                 .put("clientName", "WEB")
                 .put("clientVersion", CLIENT_VERSION)
-                .put("hl", "ru")
-                .put("gl", "RU")))
+                .put("hl", lang)
+                .put("gl", country)))
             .put("query", query)
             .put("params", if (playlists) PARAMS_PLAYLISTS else PARAMS_VIDEOS)
             .toString()
 
-        val c = URL(ENDPOINT).openConnection() as HttpURLConnection
+        val c = NetProxy.open(ENDPOINT)
         try {
             c.requestMethod = "POST"
             c.connectTimeout = 6000; c.readTimeout = 8000

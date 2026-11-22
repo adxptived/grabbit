@@ -77,6 +77,13 @@
                 app:entries="@array/parallel_names" app:entryValues="@array/parallel_values"
                 app:defaultValue="2" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <SwitchPreferenceCompat
+                app:key="proxy_enabled" app:title="@string/pref_proxy_enabled" app:icon="@drawable/ic_network"
+                app:summary="@string/pref_proxy_summary" app:defaultValue="false" app:iconSpaceReserved="false" />
+            <EditTextPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+                app:key="proxy_url" app:title="@string/pref_proxy_url" app:icon="@drawable/ic_globe"
+                app:defaultValue="" app:summary="@string/pref_proxy_address_hint"
+                app:iconSpaceReserved="false" />
+            <SwitchPreferenceCompat
                 app:key="wifi_only" app:title="@string/pref_tolko_po_wi_fi" app:icon="@drawable/ic_wifi" app:defaultValue="false"
                 app:summary="@string/pref_po_mobilnoy_seti_zagruzki"
                 app:iconSpaceReserved="false" />
@@ -126,6 +133,10 @@
     <!-- 6. Движок и скорость -->
     <PreferenceScreen app:key="cat_engine" app:title="@string/pref_dvizhok_yt_dlp" app:icon="@drawable/ic_settings" app:iconSpaceReserved="false">
         <PreferenceCategory app:title="@string/settings_skorost" app:iconSpaceReserved="false">
+            <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
+                app:key="speed_profile" app:title="@string/pref_speed_profile" app:icon="@drawable/ic_speed"
+                app:entries="@array/speed_profile_names" app:entryValues="@array/speed_profile_values"
+                app:defaultValue="normal" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
             <ListPreference app:negativeButtonText="@string/dl_otmena" app:positiveButtonText="@string/adapter_gotovo"
                 app:key="downloader" app:title="@string/pref_zagruzchik" app:icon="@drawable/ic_download"
                 app:entries="@array/downloader_names" app:entryValues="@array/downloader_values"

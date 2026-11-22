@@ -35,7 +35,7 @@ class MediaSniffer {
         val embed = hint == "iframe"
         val kind = if (embed) embedKind(url) ?: return false
         else kindOf(url) ?: if (hint == "audio") str(R.string.adapter_zvuk_2) else str(R.string.home_video)
-        if (!keys.add(dedupKey(url))) return false
+        if (!keys.add(if (embed) url.substringBefore('#') else dedupKey(url))) return false
         found += Item(url, kind, label(url, kind), embed)
         return true
     }
@@ -57,16 +57,35 @@ class MediaSniffer {
         /** Встроенные плееры, которые yt-dlp умеет разбирать. */
         private val EMBEDS = listOf(
             "youtube.com/embed/" to "YouTube", "youtube-nocookie.com/embed/" to "YouTube",
-            "player.vimeo.com/video/" to "Vimeo", "vk.com/video_ext" to "VK", "vkvideo.ru/video_ext" to "VK",
-            "rutube.ru/play/embed/" to "Rutube", "dzen.ru/embed/" to str(R.string.xa_platform_dzen), "ok.ru/videoembed/" to "OK",
-            "dailymotion.com/embed/" to "Dailymotion", "geo.dailymotion.com/player" to "Dailymotion",
+            "player.vimeo.com/video/" to "Vimeo", "vk.com/video_ext.php" to "VK",
+            "vkvideo.ru/video_ext.php" to "VK", "vk.ru/video_ext.php" to "VK",
+            "rutube.ru/play/embed/" to "Rutube", "dzen.ru/embed/" to "Dzen", "ok.ru/videoembed/" to "OK",
+            "dailymotion.com/embed/" to "Dailymotion", "geo.dailymotion.com/player/" to "Dailymotion",
+            "geo.dailymotion.com/player.html" to "Dailymotion",
             "player.twitch.tv" to "Twitch", "clips.twitch.tv/embed" to "Twitch", "coub.com/embed/" to "Coub",
-            "streamable.com/e/" to "Streamable", "facebook.com/plugins/video" to "Facebook",
-            "player.bilibili.com" to "Bilibili", "tiktok.com/embed" to "TikTok", "instagram.com/p/" to "Instagram",
+            "streamable.com/e/" to "Streamable", "facebook.com/plugins/video.php" to "Facebook",
+            "player.bilibili.com/player.html" to "Bilibili", "tiktok.com/embed/" to "TikTok",
+            "tiktok.com/player/" to "TikTok", "instagram.com/p/" to "Instagram",
+            "w.soundcloud.com/player" to "SoundCloud", "player.soundcloud.com/player" to "SoundCloud",
+            "p.soundcloud.com/player" to "SoundCloud",
         )
 
-        fun embedKind(url: String): String? =
-            EMBEDS.firstOrNull { (k, _) -> k in url.lowercase() }?.let { str(R.string.xa_player_prefix, it.second) }
+        fun embedKind(url: String): String? {
+            val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+            if (uri.scheme?.lowercase() !in setOf("http", "https")) return null
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return null
+            val path = uri.rawPath.orEmpty().ifEmpty { "/" }
+            val platform = EMBEDS.firstOrNull { (pattern, _) ->
+                val domain = pattern.substringBefore('/')
+                val route = pattern.removePrefix(domain).ifEmpty { "/" }
+                Links.matchesDomain(host, domain) && when {
+                    route == "/" -> path == route
+                    route.endsWith('/') -> path.startsWith(route)
+                    else -> path == route || path == "$route/"
+                }
+            }?.second ?: return null
+            return str(R.string.xa_player_prefix, if (platform == "Dzen") str(R.string.xa_platform_dzen) else platform)
+        }
 
         /** Скрипт для страницы: видео- и аудиоэлементы, og:video и iframe-плееры → JSON [[url, hint]…] */
         const val SCAN_JS = "(function(){var o=[];function a(u,k){if(u&&/^https?:/.test(u))o.push([u,k]);}" +

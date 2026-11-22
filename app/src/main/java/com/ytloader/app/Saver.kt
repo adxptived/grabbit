@@ -208,14 +208,14 @@ object Saver {
         for (u in urls) {
             var connection: java.net.HttpURLConnection? = null
             try {
-                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                val c = NetProxy.open(u)
                 connection = c
                 c.connectTimeout = 8000; c.readTimeout = 15000
                 c.setRequestProperty("User-Agent", "Mozilla/5.0")
                 if (c.responseCode != 200 || c.contentLength > maxBytes) continue
                 c.inputStream.use { input ->
                     val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
+                    val buffer = ByteArray(32 * 1024)
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break

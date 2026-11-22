@@ -2,7 +2,12 @@
 
 User-visible changes, newest first. Versions match the app's `versionName`; releases are published from `main` and take their notes from this file. Older sections are kept as released.
 
-## Unreleased
+## 5.18 — Speed profiles, proxy, more sources
+- **Speed profile** in Settings → Engine: **Eco**, **Normal** and **Turbo**. Turbo enables multi-connection YouTube downloads, 8 MB aria2c pieces, 4 MB buffers, 16 MB chunks, drops the subtitle throttle and lowers the storage reserve; Eco trims buffers and raises retries for unstable networks.
+- **Proxy support** (HTTP, HTTPS, SOCKS5) in Settings → Network: downloads, file probing, covers and quick YouTube requests go through the proxy; a broken proxy address stops the request instead of silently connecting directly, and one route is used for the whole attempt.
+- **Nine more sites get named cards and instant quality presets**: Reddit, Vimeo, Bilibili, Dailymotion, Coub, Streamable, Facebook, SoundCloud and Kick. Browser start page gains tiles for SoundCloud, Coub, Kick and Streamable, embedded players are recognized for all of them, and Vimeo links get an instant title, author and cover via oEmbed.
+- **Faster downloads all round**: the video card wait before a download starts is cut from 45 s to 8 s; direct-link probing is cached and shared between the card and the downloader; format sizes are parsed once per info.json; retry backoff is capped at 15 s per attempt; ffmpeg output and file copies use larger buffers.
+- **Localization fixed**: the Dzen instant card works on English devices again, YouTube quick requests use the device language and region, and scheduled-download dates follow the system locale.
 - The main screen's top bar is now a floating glass pill, matching the bottom navigation: the app icon and version on the left, browser/logs/settings inside the same capsule.
 - The header subtitle shows only the app version; the yt-dlp version stays in Settings and Logs.
 

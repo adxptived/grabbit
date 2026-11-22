@@ -479,4 +479,14 @@
     <string name="home_batch_sequential">Скачивать ссылки по очереди</string>
     <string name="home_batch_quality_fallback">Если качества нет, скачать максимальное</string>
     <string name="home_quick_queue">Добавить в очередь</string>
+
+    <!-- Профиль скорости и прокси -->
+    <string name="pref_speed_profile">Профиль скорости</string>
+    <string name="pref_speed_profile_summary">Турбо: многопоточный YouTube и большие буферы</string>
+    <string name="pref_proxy_enabled">Использовать прокси</string>
+    <string name="pref_proxy_summary">HTTP или SOCKS5 для загрузок и сведений о медиа. Браузер, вход и обновления используют системную сеть.</string>
+    <string name="pref_proxy_url">Адрес прокси</string>
+    <string name="pref_proxy_address_hint">HTTP или SOCKS5 без логина и пароля</string>
+    <string name="pref_proxy_invalid">Введите адрес прокси без логина и пароля, например http://host:8080 или socks5://host:1080</string>
+    <string name="pref_proxy_socks_section">Для скачивания фрагмента через прокси выберите HTTP. FFmpeg не поддерживает SOCKS5.</string>
 </resources>

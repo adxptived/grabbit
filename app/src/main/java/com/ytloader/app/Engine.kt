@@ -375,11 +375,21 @@ object Engine {
     }
 
     /** Параметры, общие для получения информации и загрузки. [cookies] = false — без входа (быстрый анализ). */
-    fun applyCommon(req: YoutubeDLRequest, cookies: Boolean = true) {
+    internal fun applyCommon(req: YoutubeDLRequest, cookies: Boolean = true, proxy: NetProxy.Endpoint? = NetProxy.endpoint()) {
         val file = Prefs.cookiesFile()
         if (cookies && file.exists() && file.length() > 0) req.addOption("--cookies", file.absolutePath)
         req.addOption("--retries", Prefs.retries)
         req.addOption("--extractor-retries", "3")
+        // прокси применяется ко всем сетевым запросам yt-dlp (включая обложки и субтитры)
+        proxy?.let { endpoint ->
+            req.addOption("--proxy", endpoint.url)
+            req.addOption("--hls-prefer-native")
+            req.addOption("--compat-options", "no-direct-merge")
+            if (endpoint.proxy.type() == java.net.Proxy.Type.SOCKS) {
+                // FFmpeg может быть выбран самим yt-dlp для live HLS. Через SOCKS он может читать только локальные файлы.
+                req.addOption("--downloader-args", "ffmpeg_i:-protocol_whitelist file,pipe")
+            }
+        }
         // без --no-warnings (D9): предупреждения о JS-проверке YouTube, PO-токене, cookies и
         // пропавших форматах попадают в лог и отчёты — по ним видно настоящую причину сбоя
         // постоянный кэш yt-dlp (расшифровка подписей плеера YouTube и т.п.):

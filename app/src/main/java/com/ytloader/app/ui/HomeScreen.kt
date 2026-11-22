@@ -155,7 +155,18 @@ internal fun MainActivity.plural(n: Int, one: String, few: String, many: String)
 internal fun MainActivity.hostPlatform(url: String): String = com.ytloader.app.Links.platform(url)
 
 /** Сайты, для которых карточка с качествами показывается сразу — без пустого экрана и ожидания yt-dlp. */
-private val PREVIEW_PLATFORMS = setOf("Twitch", "VK", "Rutube", "TikTok", "Instagram", "X", "Дзен", "OK")
+private val PREVIEW_HOSTS = setOf(
+    "twitch.tv", "vk.com", "vk.ru", "vkvideo.ru", "vk.me", "rutube.ru", "tiktok.com", "instagram.com",
+    "x.com", "twitter.com", "dzen.ru", "zen.yandex.ru", "ok.ru",
+    "reddit.com", "redd.it", "redditmedia.com", "vimeo.com", "bilibili.com", "bilibili.tv", "b23.tv", "dailymotion.com", "dai.ly", "coub.com",
+    "streamable.com", "facebook.com", "fb.watch", "soundcloud.com", "kick.com",
+)
+
+/** По хосту, а не по названию: display-name локализуется («Дзен» → «Dzen»). */
+private fun isPreviewHost(url: String): Boolean {
+    val host = com.ytloader.app.Links.host(url)
+    return PREVIEW_HOSTS.any { com.ytloader.app.Links.matchesDomain(host, it) }
+}
 
 internal fun MainActivity.search(query: String) {
     b.urlLayout.error = null
@@ -197,9 +208,9 @@ internal fun MainActivity.render(s: MainViewModel.Screen) {
                     s.title ?: str(R.string.home_zagruzhayu), s.author, "YouTube",
                 )
                 // VK, Rutube, Twitch…: карточка с выбором качества сразу, без пустого экрана
-                platform in PREVIEW_PLATFORMS -> showPreview(
-                    s.url, R.drawable.thumb_video, thumbItem(s.url),
-                    s.title ?: str(R.string.home_zagruzhayu), Uri.parse(s.url).host?.removePrefix("www."), platform,
+                isPreviewHost(s.url) -> showPreview(
+                    s.url, s.thumbnail ?: R.drawable.thumb_video, thumbItem(s.url),
+                    s.title ?: str(R.string.home_zagruzhayu), s.author ?: Uri.parse(s.url).host?.removePrefix("www."), platform,
                 )
                 else -> {
                     info = null

@@ -52,6 +52,29 @@ class HttpStatusException(val code: Int, message: String) : IOException(message)
 object FileProbe {
     private const val MAX_REDIRECTS = 10
 
+    /** Короткий кэш зондирования: карточка и загрузка часто спрашивают одну и ту же ссылку подряд. */
+    internal const val PROBE_TTL = 60_000L
+    private data class ProbeKey(val url: String, val headers: Map<String, String>, val proxyUrl: String?)
+    private data class ProbeEntry(val at: Long, val file: RemoteFile)
+    private val probes = ConcurrentHashMap<ProbeKey, ProbeEntry>()
+    internal val defaultHeaders = mapOf("User-Agent" to DownloadService.BROWSER_UA)
+
+    /**
+     * Короткий кэш [probe] отдельно для каждого набора заголовков и адреса прокси.
+     */
+    internal fun probeCached(
+        url: String, headers: Map<String, String> = defaultHeaders, timeoutMs: Int = 10_000, refresh: Boolean = false,
+        endpoint: NetProxy.Endpoint? = NetProxy.endpoint(),
+    ): RemoteFile {
+        val key = ProbeKey(normalize(url), headers.toMap(), endpoint?.url)
+        if (refresh) probes.remove(key)
+        probes[key]?.let { if (System.nanoTime() - it.at < PROBE_TTL * 1_000_000L) return it.file }
+        val rf = probe(key.url, key.headers, timeoutMs, endpoint)
+        if (probes.size > 64) probes.clear()
+        probes[key] = ProbeEntry(System.nanoTime(), rf)
+        return rf
+    }
+
     /** Видео и звук: их качает yt-dlp (качества, звук, обложка). */
     private val MEDIA_EXT = setOf(
         "mp4", "m4v", "mkv", "webm", "mov", "avi", "flv", "3gp", "ts", "mts", "wmv", "mpg", "mpeg", "ogv",
@@ -82,7 +105,8 @@ object FileProbe {
     private val VIDEO_HOSTS = listOf(
         "youtube.com", "youtu.be", "youtube-nocookie.com", "twitch.tv", "vk.com", "vk.ru", "vkvideo.ru", "rutube.ru",
         "tiktok.com", "instagram.com", "x.com", "twitter.com", "dzen.ru", "ok.ru", "facebook.com", "fb.watch",
-        "vimeo.com", "dailymotion.com", "reddit.com", "bilibili.com", "soundcloud.com", "coub.com", "kick.com",
+        "vimeo.com", "dailymotion.com", "dai.ly", "reddit.com", "redd.it", "redditmedia.com", "bilibili.com",
+        "bilibili.tv", "b23.tv", "soundcloud.com", "coub.com", "kick.com", "streamable.com",
     )
 
     private val MIME_EXT = mapOf(
@@ -110,14 +134,16 @@ object FileProbe {
      * Что отдаёт сервер по ссылке. [headers] — Referer, Cookie, User-Agent страницы (встроенный браузер).
      * Бросает IOException (нет сети) или [HttpStatusException] (ошибка сервера).
      */
-    fun probe(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 10_000): RemoteFile {
-        val origin = normalize(url)
+    fun probe(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 10_000): RemoteFile =
+        probe(normalize(url), headers, timeoutMs, NetProxy.endpoint())
+
+    private fun probe(origin: String, headers: Map<String, String>, timeoutMs: Int, endpoint: NetProxy.Endpoint?): RemoteFile {
         var cur = origin
         var get = false
         var hops = 0
         while (true) {
             val h = headersFor(cur, origin, headers)
-            val c = open(cur, h, timeoutMs)
+            val c = open(cur, h, timeoutMs, endpoint)
             try {
                 if (get) c.setRequestProperty("Range", "bytes=0-0") else c.requestMethod = "HEAD"
                 val code = c.responseCode
@@ -137,7 +163,7 @@ object FileProbe {
                 val kind = classify(mime, cd, cur)
                 // HEAD без размера: размер файла часто есть в ответе на GET первого байта
                 if (!get && kind == FileKind.FILE && size < 0) {
-                    val again = runCatching { probeRange(cur, h, timeoutMs) }.getOrNull()
+                    val again = runCatching { probeRange(cur, h, timeoutMs, endpoint) }.getOrNull()
                     if (again != null && again.first > 0) return RemoteFile(cur, nameFrom(cd, cur, mime), mime, again.first, again.second, kind, validator(c))
                 }
                 return RemoteFile(cur, nameFrom(cd, cur, mime), mime, size, ranges, kind, validator(c))
@@ -160,8 +186,8 @@ object FileProbe {
     }
 
     /** Размер и поддержка частей по GET первого байта. */
-    private fun probeRange(url: String, headers: Map<String, String>, timeoutMs: Int): Pair<Long, Boolean>? {
-        val c = open(url, headers, timeoutMs)
+    private fun probeRange(url: String, headers: Map<String, String>, timeoutMs: Int, endpoint: NetProxy.Endpoint?): Pair<Long, Boolean>? {
+        val c = open(url, headers, timeoutMs, endpoint)
         return try {
             c.setRequestProperty("Range", "bytes=0-0")
             when (c.responseCode) {
@@ -185,8 +211,10 @@ object FileProbe {
     /** «bytes 0-0/12345» → 12345 */
     internal fun totalFromRange(v: String?): Long = v?.substringAfterLast('/')?.trim()?.toLongOrNull() ?: -1L
 
-    internal fun open(url: String, headers: Map<String, String>, timeoutMs: Int): HttpURLConnection {
-        val c = URL(url).openConnection() as HttpURLConnection
+    internal fun open(
+        url: String, headers: Map<String, String>, timeoutMs: Int, endpoint: NetProxy.Endpoint? = NetProxy.endpoint(),
+    ): HttpURLConnection {
+        val c = NetProxy.open(url, endpoint)
         c.instanceFollowRedirects = false
         c.connectTimeout = timeoutMs
         c.readTimeout = timeoutMs
@@ -384,12 +412,14 @@ object FileErrors {
  * Состояние кусков — в «имя.parts»: после перезапуска приложения загрузка продолжается.
  * Блокирующий вызов [run]; [stop] прерывает его сразу, недокачанное остаётся для продолжения.
  */
-class FileDownloader(
+internal class FileDownloader(
     private val out: File,
     private val headers: Map<String, String>,
     private val connections: Int = 1,
     private val timeoutMs: Int = 20_000,
     private val retries: Int = 4,
+    private val bufferSize: Int = BUF,
+    private val endpoint: NetProxy.Endpoint? = NetProxy.endpoint(),
     private val onProgress: (done: Long, total: Long, conns: Int) -> Unit = { _, _, _ -> },
 ) {
     class Stopped : IOException("Остановлено")
@@ -468,7 +498,7 @@ class FileDownloader(
 
     private fun runSegment(rf: RemoteFile, s: Seg, errors: ConcurrentLinkedQueue<Throwable>) {
         var attempt = 0
-        val buf = ByteArray(BUF)
+        val buf = ByteArray(bufferSize)
         while (s.left > 0 && !halted()) {
             val before = s.done.get()
             val from = s.start + before
@@ -514,7 +544,7 @@ class FileDownloader(
         var total = rf.size
         var attempt = 0
         writeState(rf, emptyList())
-        val buf = ByteArray(BUF)
+        val buf = ByteArray(bufferSize)
         var lastReport = 0L
         while (true) {
             if (halted()) throw Stopped()
@@ -582,7 +612,7 @@ class FileDownloader(
     private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)", RegexOption.IGNORE_CASE)
 
     private fun request(rf: RemoteFile, from: Long, to: Long): HttpURLConnection {
-        val c = FileProbe.open(rf.url, headers, timeoutMs)
+        val c = FileProbe.open(rf.url, headers, timeoutMs, endpoint)
         if (from >= 0) {
             c.setRequestProperty("Range", "bytes=$from-" + if (to >= 0) "$to" else "")
             // файл на сервере сменился — сервер отдаст его целиком (200), и мы начнём заново
@@ -651,7 +681,7 @@ class FileDownloader(
 }
 
 /** Идущие загрузки файлов: пауза и отмена останавливают их сразу (как процессы yt-dlp). */
-object FileTransfers {
+internal object FileTransfers {
     private val active = ConcurrentHashMap<String, FileDownloader>()
     fun register(id: String, d: FileDownloader) { active[id] = d }
     fun unregister(id: String, d: FileDownloader) { active.remove(id, d) }

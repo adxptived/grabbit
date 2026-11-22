@@ -2,8 +2,6 @@ package com.ytloader.app
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Быстрый список качеств YouTube одним запросом к API плеера YouTube — без запуска Python.
@@ -108,12 +106,14 @@ object YtQuick {
     }
 
     private fun request(client: Client, videoId: String, t0: Long): MediaInfo? {
+        val lang = java.util.Locale.getDefault().language.ifEmpty { "en" }
+        val country = java.util.Locale.getDefault().country.ifEmpty { "US" }
         val ctx = JSONObject()
             .put("clientName", client.name)
             .put("clientVersion", client.version)
             .put("userAgent", client.ua)
-            .put("hl", "ru")
-            .put("gl", "RU")
+            .put("hl", lang)
+            .put("gl", country)
         client.device.forEach { (k, v) -> ctx.put(k, v) }
         val body = JSONObject()
             .put("context", JSONObject().put("client", ctx))
@@ -122,7 +122,7 @@ object YtQuick {
             .put("racyCheckOk", true)
             .toString()
         val ms = { System.currentTimeMillis() - t0 }
-        val c = URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection
+        val c = NetProxy.open("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
         try {
             c.requestMethod = "POST"
             c.connectTimeout = 5000; c.readTimeout = 6000

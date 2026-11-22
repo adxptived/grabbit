@@ -209,7 +209,7 @@ class DownloadService : Service() {
         if (InfoFetcher.isRunning(task.url)) DownloadRepo.update(task.id) {
             if (it.status == Status.RUNNING && it.stage == Stage.CONNECTING) it.copy(message = str(R.string.xb_getting_video_info)) else it
         }
-        val info = InfoFetcher.forDownload(task.url, CARD_WAIT_MS) ?: return null
+        val info = InfoFetcher.forDownload(task.url, if (Prefs.turbo) TURBO_CARD_WAIT_MS else CARD_WAIT_MS) ?: return null
         val path = info.takeIf { !it.isPlaylist }?.infoJson ?: return null
         val waited = System.currentTimeMillis() - t
         AppLog.i(TAG, "Данные о видео — из карточки" + if (waited > 300) " (ждал ${waited} мс)" else "")
@@ -293,25 +293,35 @@ class DownloadService : Service() {
             return runTask(file)
         }
 
-        val useAria = !forceNative && task.section == null && Engine.aria2Ready && when (Prefs.downloader) {
+        val preferAria = !forceNative && task.section == null && Engine.aria2Ready && when (Prefs.downloader) {
             "aria2c" -> true
             "native" -> false
             // «Авто»: с решёнными JS-задачами (D2) YouTube быстрее и стабильнее отдаёт поток одному
             // соединению кусками по 10 МБ — много параллельных запросов к googlevideo чаще ловят 403;
             // aria2c — для остальных сайтов и прямых файлов. При отказе aria2c — стандартный.
-            else -> !(isYt && Engine.jsRuntime != null)
+            // Турбо-профиль явно включает многопоточность и для YouTube (fallback на 403 уже есть ниже).
+            else -> !(isYt && Engine.jsRuntime != null) || Prefs.turbo
         }
-        // YouTube: общее число соединений (параллельно × на файл) не больше 8 — иначе ловим 429/403
-        val conns = if (isYt) minOf(Prefs.connections, maxOf(2, 8 / Prefs.parallel.coerceAtLeast(1))) else Prefs.connections
+        // YouTube: общее число соединений (параллельно × на файл) не больше 8 — иначе ловим 429/403.
+        // В турбо-профиле потолок 16 соединений.
+        val conns = if (isYt) {
+            val budget = if (Prefs.turbo) 16 else 8
+            minOf(Prefs.connections, maxOf(2, budget / Prefs.parallel.coerceAtLeast(1)))
+        } else Prefs.connections
         // 5.14: «Скачать» нажали, пока карточка ещё анализирует ссылку (качества уже показаны прямым
         // запросом), — ждём её ответ: обычно это секунды, а второй такой же анализ параллельно лишь мешает
         val infoJson = task.infoJson
             ?: if (isYt && !noInfoJson && clientIdx == 0 && task.section == null) cardInfo(task) else null
-        // готовый JSON из карточки видео: загрузка стартует без повторного анализа страницы
-        val infoFile = infoJson?.let { File(it) }?.takeIf {
-            !noInfoJson && clientIdx == 0 && task.section == null && it.exists() &&
-                System.currentTimeMillis() - it.lastModified() < InfoFetcher.INFO_TTL
+        val proxy = try {
+            NetProxy.endpoint()
+        } catch (e: NetProxy.InvalidConfiguration) {
+            tracks.remove(id)
+            fail(task, e.message.orEmpty(), e.toString())
+            return
         }
+        val useAria = preferAria && proxy?.proxy?.type() != java.net.Proxy.Type.SOCKS
+        // готовый JSON из карточки видео: загрузка стартует без повторного анализа страницы
+        val infoFile = if (!noInfoJson && clientIdx == 0 && task.section == null) InfoFetcher.infoFile(infoJson, proxy) else null
         AppLog.i(TAG, "Загрузчик: " + (if (useAria) "aria2c ×$conns" else "стандартный") +
             (if (isYt) ", клиент YouTube: ${client.ifEmpty { "по умолчанию" }}" else "") +
             (if (infoFile != null) ", быстрый старт (без повторного анализа)" else ""))
@@ -321,7 +331,7 @@ class DownloadService : Service() {
         if (!TaskProcesses.ensureGone(dir)) AppLog.w(TAG, "Процессы прошлой попытки не завершились за 3 с")
         if (stoppedByUser(id)) { tracks.remove(id); return }
         try {
-            val req = buildRequest(task, dir, useAria, conns, infoFile, client, resultFile, ipv4)
+            val req = buildRequest(task, dir, useAria, conns, infoFile, client, resultFile, ipv4, proxy)
             val resp = Engine.execute(req, processId = id, callback = { p: Float, eta: Long, line: String ->
                 onLine(id, p, eta, line)
             })
@@ -546,7 +556,7 @@ class DownloadService : Service() {
 
     /** Ссылка без видео: файл (по заголовкам ответа) или главная картинка страницы; null — ни то ни другое. */
     private fun fileOrImage(task: DownloadTask): DownloadTask? {
-        val rf = FileProbe.probe(task.url, fileHeaders(task))
+        val rf = FileProbe.probeCached(task.url, fileHeaders(task))
         if (rf.kind == FileKind.FILE) {
             AppLog.i(TAG, "Ссылка — файл, а не видео: ${rf.name} (${rf.mime ?: "тип неизвестен"})")
             return toFileTask(task, name = rf.name, mime = rf.mime)
@@ -562,14 +572,16 @@ class DownloadService : Service() {
      * Файл по прямой ссылке (архив, документ, картинка, APK…): без yt-dlp, с докачкой после паузы
      * и обрыва; большие файлы — в несколько соединений (как aria2c у видео).
      */
-    private suspend fun runFile(task: DownloadTask, dir: File) {
+    private suspend fun runFile(task: DownloadTask, dir: File, refreshProbe: Boolean = false) {
         val id = task.id
         val headers = fileHeaders(task)
+        var redirected = false
         try {
             DownloadRepo.update(id) {
                 if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = str(R.string.dl_podklyuchenie), part = 1, parts = 1) else it
             }
-            val rf = FileProbe.probe(task.url, headers)
+            val proxy = NetProxy.endpoint()
+            val rf = FileProbe.probeCached(task.url, headers, refresh = refreshProbe || id in netRetries.keys, endpoint = proxy)
             if (stoppedByUser(id)) return
             if (rf.kind == FileKind.PAGE) {
                 AppLog.w(TAG, "Вместо файла сайт отдал страницу: ${rf.mime} ${rf.url.take(200)}")
@@ -603,7 +615,10 @@ class DownloadService : Service() {
             var mark = -1L
             var markAt = 0L
             var bps = 0.0
-            val d = FileDownloader(out, FileProbe.headersFor(rf.url, task.url, headers), conns) progress@{ done, total, used ->
+            val d = FileDownloader(
+                out, FileProbe.headersFor(rf.url, task.url, headers), conns,
+                bufferSize = Prefs.fileBufferBytes, endpoint = proxy,
+            ) progress@{ done, total, used ->
                 val now = System.currentTimeMillis()
                 if (mark < 0) { mark = done; markAt = now }
                 if (now - markAt >= 1000) {
@@ -629,6 +644,7 @@ class DownloadService : Service() {
             try {
                 // пауза или отмена между проверкой и регистрацией — не начинаем
                 if (stoppedByUser(id)) return
+                redirected = rf.url != FileProbe.normalize(task.url)
                 d.run(rf)
             } finally {
                 FileTransfers.unregister(id, d)
@@ -657,6 +673,9 @@ class DownloadService : Service() {
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             if (stoppedByUser(id)) return
+            if (!refreshProbe && redirected && e is HttpStatusException && e.code in setOf(401, 403, 404, 410)) {
+                return runFile(task, dir, refreshProbe = true)
+            }
             val raw = e.toString()
             val msg = e.message.orEmpty()
             if ("ENOSPC" in msg || "No space left" in msg) {
@@ -664,7 +683,8 @@ class DownloadService : Service() {
                 fail(task, str(R.string.file_err_space), raw)
                 return
             }
-            val net = e is java.io.IOException && e !is HttpStatusException && e !is FileDownloader.Incomplete &&
+            val net = e is java.io.IOException && e !is NetProxy.InvalidConfiguration &&
+                e !is HttpStatusException && e !is FileDownloader.Incomplete &&
                 e !is javax.net.ssl.SSLHandshakeException && e !is java.net.MalformedURLException
             if (net && networkRetry(task, raw, ipv4 = false) { again, _ -> runFile(again, dir) }) return
             netRetries.remove(id)
@@ -706,9 +726,8 @@ class DownloadService : Service() {
                 else it.copy(stage = Stage.VIDEO, part = 1, parts = 1, progress = 0f, partProgress = 0f, message = str(R.string.xb_downloading_subs))
             }
             dir.listFiles()?.forEach { it.deleteRecursively() }
-            val infoFile = task.infoJson?.let { File(it) }?.takeIf {
-                clientIdx == 0 && it.exists() && System.currentTimeMillis() - it.lastModified() < InfoFetcher.INFO_TTL
-            }
+            val proxy = NetProxy.endpoint()
+            val infoFile = if (clientIdx == 0) InfoFetcher.infoFile(task.infoJson, proxy) else null
             val req = (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
                 if (infoFile != null) addOption("--load-info-json", infoFile.absolutePath)
                 addOption("--skip-download")
@@ -721,7 +740,7 @@ class DownloadService : Service() {
                 if (isYt) addOption("--extractor-args", Engine.ytExtractorArgs(client))
                 if (ipv4 && !Prefs.forceIpv4) addOption("--force-ipv4")
                 task.referer?.let { addOption("--referer", it) }
-                Engine.applyCommon(this)
+                Engine.applyCommon(this, proxy = proxy)
             }
             val resp = Engine.execute(req, processId = id)
             Engine.logWarnings(TAG, resp.err)
@@ -805,7 +824,7 @@ class DownloadService : Service() {
                 if (inp == null) { fail(task, str(R.string.job_err_source), "no access: $src"); return }
                 val pending = File(dir, "input.$srcExt.copying")
                 try {
-                    inp.use { i -> pending.outputStream().use { i.copyTo(it, 1 shl 20) } }
+                    inp.use { i -> pending.outputStream().use { i.copyTo(it, 4 shl 20) } }
                     if (!pending.renameTo(input)) error(str(R.string.xb_source_prepare_failed))
                 } finally {
                     pending.delete()
@@ -960,7 +979,7 @@ class DownloadService : Service() {
 
     private fun buildRequest(
         task: DownloadTask, dir: File, useAria: Boolean, conns: Int, infoFile: File?, client: String, resultFile: File,
-        ipv4: Boolean = false,
+        ipv4: Boolean, proxy: NetProxy.Endpoint?,
     ) = (if (infoFile != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(task.url)).apply {
         if (infoFile != null) addOption("--load-info-json", infoFile.absolutePath)
         // точный путь готового файла (после склейки и всех обработок); в отличие от --print
@@ -991,6 +1010,9 @@ class DownloadService : Service() {
         addOption("--continue")
         addOption("--socket-timeout", "20")
         task.section?.let {
+            if (proxy?.proxy?.type() == java.net.Proxy.Type.SOCKS) {
+                error(str(R.string.pref_proxy_socks_section))
+            }
             // фрагмент вырезает только ffmpeg — никаких других загрузчиков, иначе скачается всё видео
             addOption("--download-sections", it)
             addOption("--downloader", "ffmpeg")
@@ -1002,7 +1024,7 @@ class DownloadService : Service() {
         if (Engine.atLeast("2024.08.01")) addOption("--progress-delta", "0.5")
         // --- скорость ---
         addOption("-N", Prefs.fragments.toString())          // параллельные фрагменты (HLS/DASH: Twitch и др.)
-        addOption("--buffer-size", "1M")
+        addOption("--buffer-size", Prefs.nativeBuffer)
         if (task.section != null) {
             // для фрагмента скорость задаёт ffmpeg
         } else if (useAria) {
@@ -1010,15 +1032,19 @@ class DownloadService : Service() {
             addOption("--downloader", "libaria2c.so")
             addOption("--downloader", "dash,m3u8:native")
             val n = conns
+            // -j — число ОДНОВРЕМЕННЫХ ФАЙЛОВ в одном вызове (видео+звук), а не число сплитов.
+            // Раньше -j = conns давало до 16×16 соединений и лишнюю конкуренцию за канал.
+            val jobs = if (task.audioOnly) 1 else 2
+            val piece = Prefs.ariaPieceSize
             addOption(
                 "--downloader-args",
-                "aria2c:-x $n -s $n -j $n -k 1M --min-split-size=1M --file-allocation=none " +
-                    "--summary-interval=1 --console-log-level=warn --max-tries=10 --retry-wait=2 " +
+                "aria2c:-x $n -s $n -j $jobs -k $piece --min-split-size=$piece --file-allocation=none " +
+                    "--summary-interval=1 --console-log-level=warn --max-tries=${(Prefs.retries.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong())} --retry-wait=2 " +
                     "--connect-timeout=15 --timeout=30 --optimize-concurrent-downloads=true"
             )
         } else {
             // кусками по 10 МБ — YouTube не режет скорость одиночному соединению
-            addOption("--http-chunk-size", "10M")
+            addOption("--http-chunk-size", if (Prefs.turbo) "16M" else "10M")
             // сайт «придушил» скорость — yt-dlp заново получит ссылки и продолжит быстрее
             addOption("--throttled-rate", "100K")
         }
@@ -1035,7 +1061,7 @@ class DownloadService : Service() {
                 addOption("--sub-langs", Prefs.subLangs)
                 addOption("--embed-subs")
                 // YouTube отвечает 429 на частые запросы субтитров — пауза в секунду между языками (D7)
-                if (task.platform == "YouTube") addOption("--sleep-subtitles", "1")
+                if (task.platform == "YouTube" && !Prefs.turbo) addOption("--sleep-subtitles", "1")
             }
         }
         if (Prefs.embedThumbnail && !(task.audioOnly && Prefs.audioFormat == "opus")) {
@@ -1044,7 +1070,7 @@ class DownloadService : Service() {
         }
         if (Prefs.embedMetadata) addOption("--embed-metadata")
         if (Prefs.sponsorBlock && task.platform == "YouTube") addOption("--sponsorblock-remove", "sponsor,selfpromo")
-        Engine.applyCommon(this)
+        Engine.applyCommon(this, proxy = proxy)
     }
 
     // ---------- Разбор вывода yt-dlp ----------
@@ -1313,10 +1339,17 @@ class DownloadService : Service() {
         private const val MIN_FREE = 200L * 1024 * 1024
         /** Сколько ждать ответа карточки видео, прежде чем анализировать ссылку самой загрузке. */
         private const val CARD_WAIT_MS = 45_000L
+        private const val TURBO_CARD_WAIT_MS = 8_000L
 
-        /** Сколько места нужно для загрузки (D12): 2,1 × размер + 200 МБ запаса минус уже скачанное. */
+        /** Размеры форматов из info.json: файл до 32 МБ, а строка «Downloading N formats» приходит на каждый кусок. */
+        private val formatSizeCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Long>>>()
+
+        /** Части и склейка или файл и его копия на внутреннем накопителе занимают место одновременно. */
         fun requiredSpace(expected: Long, alreadyHave: Long = 0): Long =
-            if (expected <= 0) MIN_FREE else maxOf(MIN_FREE, (expected * 2.1).toLong() + MIN_FREE - alreadyHave)
+            if (expected <= 0) MIN_FREE else maxOf(
+                MIN_FREE,
+                (expected * 2.1).toLong().coerceAtMost(Long.MAX_VALUE - MIN_FREE) + MIN_FREE - alreadyHave.coerceAtLeast(0),
+            )
 
         fun noSpaceText(need: Long, free: Long): String =
             str(R.string.xb_no_space, Formats.bytes(need), Formats.bytes(free))
@@ -1365,7 +1398,11 @@ class DownloadService : Service() {
         /** Размеры форматов «137», «140» из info.json карточки (filesize или filesize_approx); 0 — неизвестно. */
         fun formatSizes(infoJson: String?, ids: List<String>): List<Long> {
             val f = infoJson?.let { File(it) }?.takeIf { it.isFile && it.length() < 32L shl 20 } ?: return emptyList()
-            return try {
+            // ключ включает ids: один и тот же info.json спрашивают для разных пар форматов
+            val key = f.absolutePath + "\n" + ids.joinToString(",")
+            val stamp = f.lastModified()
+            formatSizeCache[key]?.let { if (it.first == stamp) return it.second }
+            val sizes = try {
                 val formats = org.json.JSONObject(f.readText()).optJSONArray("formats") ?: return emptyList()
                 ids.map { want ->
                     var size = 0L
@@ -1380,6 +1417,9 @@ class DownloadService : Service() {
             } catch (e: Exception) {
                 emptyList()
             }
+            if (formatSizeCache.size > 32) formatSizeCache.clear()
+            formatSizeCache[key] = stamp to sizes
+            return sizes
         }
 
         /** «Песня [dQw4w9WgXcQ].mp4» → «Песня» */

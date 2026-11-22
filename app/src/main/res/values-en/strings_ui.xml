@@ -479,4 +479,14 @@
     <string name="home_batch_sequential">Download links one at a time</string>
     <string name="home_batch_quality_fallback">If the quality is unavailable, download the highest</string>
     <string name="home_quick_queue">Add to queue</string>
+
+    <!-- Speed profile and proxy -->
+    <string name="pref_speed_profile">Speed profile</string>
+    <string name="pref_speed_profile_summary">Turbo: multi-connection YouTube and larger buffers</string>
+    <string name="pref_proxy_enabled">Use proxy</string>
+    <string name="pref_proxy_summary">HTTP or SOCKS5 for downloads and media metadata. The browser, sign-in and updates use the system network.</string>
+    <string name="pref_proxy_url">Proxy address</string>
+    <string name="pref_proxy_address_hint">HTTP or SOCKS5 without a username and password</string>
+    <string name="pref_proxy_invalid">Enter a proxy address without a username and password, such as http://host:8080 or socks5://host:1080</string>
+    <string name="pref_proxy_socks_section">Choose an HTTP proxy to download a clip. FFmpeg does not support SOCKS5.</string>
 </resources>

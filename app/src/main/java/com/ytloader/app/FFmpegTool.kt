@@ -85,24 +85,28 @@ object FFmpegTool {
         val tail = ArrayDeque<String>()
         var total = durationHint
         try {
-            // ffmpeg пишет прогресс через \r — читаем посимвольно, режем и по \r, и по \n
+            // ffmpeg пишет прогресс через \r — режем и по \r, и по \n, но читаем блоками, а не посимвольно
             val r = p.inputStream.bufferedReader()
+            val chunk = CharArray(8192)
             val line = StringBuilder()
+            fun consume(s: String) {
+                val l = s.trim()
+                if (l.isEmpty()) return
+                if (tail.size >= 15) tail.removeFirst()
+                tail.addLast(l)
+                if (total <= 0) DURATION_RE.find(l)?.let { total = seconds(it) }
+                TIME_RE.find(l)?.let { m ->
+                    if (total > 0) onProgress((seconds(m) * 100f / total).coerceIn(0f, 99f))
+                }
+            }
             while (true) {
-                val c = r.read()
-                if (c == -1 || c == '\r'.code || c == '\n'.code) {
-                    val l = line.toString().trim()
-                    line.clear()
-                    if (l.isNotEmpty()) {
-                        if (tail.size >= 15) tail.removeFirst()
-                        tail.addLast(l)
-                        if (total <= 0) DURATION_RE.find(l)?.let { total = seconds(it) }
-                        TIME_RE.find(l)?.let { m ->
-                            if (total > 0) onProgress((seconds(m) * 100f / total).coerceIn(0f, 99f))
-                        }
-                    }
-                    if (c == -1) break
-                } else line.append(c.toChar())
+                val n = r.read(chunk)
+                if (n < 0) { consume(line.toString()); break }
+                for (i in 0 until n) {
+                    val c = chunk[i]
+                    if (c == '\r' || c == '\n') { consume(line.toString()); line.clear() }
+                    else line.append(c)
+                }
             }
             val code = p.waitFor()
             if (code != 0) error(str(R.string.xb_ffmpeg_failed, code, tail.joinToString("\n")))

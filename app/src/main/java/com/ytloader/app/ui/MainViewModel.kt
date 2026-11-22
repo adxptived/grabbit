@@ -28,7 +28,10 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
     sealed interface Screen {
         data object Idle : Screen
         /** Ждём ответ yt-dlp; для YouTube уже есть превью и, возможно, название */
-        data class Loading(val url: String, val ytId: String?, val title: String? = null, val author: String? = null) : Screen
+        data class Loading(
+            val url: String, val ytId: String?, val title: String? = null,
+            val author: String? = null, val thumbnail: String? = null,
+        ) : Screen
         data class Loaded(val info: MediaInfo) : Screen
         data class Searching(val query: String, val series: Boolean = false) : Screen
         data class Results(val query: String, val list: List<Entry>, val series: Boolean = false) : Screen
@@ -61,10 +64,12 @@ class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : Vi
         _screen.value = if (quick != null) Screen.Loaded(quick) else Screen.Loading(url, ytId)
         val started = System.currentTimeMillis()
         job = viewModelScope.launch {
-            if (ytId != null && quick == null) launch {
+            if (quick == null && InfoFetcher.supportsQuickPreview(url)) launch {
                 val p = withContext(Dispatchers.IO) { InfoFetcher.quickPreview(url) } ?: return@launch
                 val cur = _screen.value
-                if (cur is Screen.Loading && cur.url == url) _screen.value = cur.copy(title = p.first, author = p.second)
+                if (cur is Screen.Loading && cur.url == url) {
+                    _screen.value = cur.copy(title = p.title, author = p.author, thumbnail = p.thumbnail)
+                }
             }
             // YouTube: качества одним прямым запросом — карточка готова, пока yt-dlp ещё думает;
             // его полный ответ потом тихо подменит данные (для быстрого старта загрузки)

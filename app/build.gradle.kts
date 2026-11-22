@@ -21,8 +21,8 @@ android {
         applicationId = "com.ytloader.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 62
-        versionName = "5.17"
+        versionCode = 63
+        versionName = "5.18"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

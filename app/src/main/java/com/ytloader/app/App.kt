@@ -17,6 +17,7 @@ class App : Application(), coil.ImageLoaderFactory {
      * превью не перекачиваются при каждом открытии списка.
      */
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .okHttpClient { okhttp3.OkHttpClient.Builder().proxySelector(NetProxy.imageProxySelector).build() }
         .respectCacheHeaders(false)
         .crossfade(true)
         .diskCache {

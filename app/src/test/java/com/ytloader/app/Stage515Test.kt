@@ -161,6 +161,7 @@ class Stage515Test {
     private class Server(val data: ByteArray) {
         val ranged: MutableList<String> = Collections.synchronizedList(ArrayList<String>())
         val gets = AtomicInteger()
+        val heads = AtomicInteger()
         @Volatile var ranges = true
         @Volatile var fakeRanges = false
         @Volatile var wrongRangeStart = false
@@ -207,6 +208,7 @@ class Stage515Test {
             val method = req.substringBefore(' ')
             val path = req.substringAfter(' ').substringBefore(' ').substringBefore('?')
             val head = method == "HEAD"
+            if (head) heads.incrementAndGet()
             val out = BufferedOutputStream(c.getOutputStream())
             fun reply(code: Int, h: Map<String, String>, body: ByteArray = ByteArray(0), from: Int = 0, len: Int = body.size, cut: Int = -1) {
                 out.write("HTTP/1.1 $code X\r\n".toByteArray())
@@ -260,6 +262,74 @@ class Stage515Test {
 
     private fun server(size: Int): Server = Server(Random(size).nextBytes(size)).also { servers += it }
     private fun outFile(name: String = "test.bin"): File = Files.createTempDirectory("g515").toFile().also { dirs += it }.let { File(it, name) }
+
+    private val prefs get() = androidx.preference.PreferenceManager.getDefaultSharedPreferences(App.instance)
+
+    @Test fun fileCardAndDownloaderReuseProbeOnlyOnSameRoute() {
+        val s = server(100)
+        val url = s.url()
+        assertEquals(100L, InfoFetcher.fileInfo(url)?.file?.size)
+        assertEquals(100L, FileProbe.probeCached(url, mapOf("User-Agent" to DownloadService.BROWSER_UA)).size)
+        assertEquals(1, s.heads.get())
+
+        prefs.edit().putBoolean("proxy_enabled", true).commit()
+        try {
+            org.junit.Assert.assertThrows(IOException::class.java) { FileProbe.probeCached(url) }
+            assertEquals(1, s.heads.get())
+        } finally {
+            prefs.edit().remove("proxy_enabled").commit()
+        }
+    }
+
+    @Test fun proxyAddressCannotSilentlyLoseItsSchemeOrCredentials() {
+        assertNull(NetProxy.parse("https://proxy.example:8080"))
+        assertNull(NetProxy.parse("http://user:password@proxy.example:8080"))
+        assertEquals(java.net.Proxy.Type.HTTP, NetProxy.parse("proxy.example:8080")?.type())
+        assertEquals(java.net.Proxy.Type.SOCKS, NetProxy.parse("socks5://[::1]:1080")?.type())
+    }
+
+    @Test fun httpProxyIsUsedForProbeAndDownloadEvenIfSettingChangesMidAttempt() {
+        val origin = server(100)
+        val proxy = server(200)
+        val url = origin.url()
+        assertEquals(100L, FileProbe.probeCached(url).size)
+
+        prefs.edit().putString("proxy_url", proxy.url().substringBefore("/files")).putBoolean("proxy_enabled", true).commit()
+        val endpoint = NetProxy.endpoint()
+        val info = FileProbe.probeCached(url, endpoint = endpoint)
+        assertEquals(200L, info.size)
+        val output = outFile()
+        val downloader = FileDownloader(output, emptyMap(), endpoint = endpoint)
+
+        prefs.edit().remove("proxy_enabled").remove("proxy_url").commit()
+        downloader.run(info)
+        assertArrayEquals(proxy.data, output.readBytes())
+        assertEquals(0, origin.gets.get())
+        assertEquals(1, proxy.gets.get())
+        assertEquals(100L, FileProbe.probeCached(url).size)
+    }
+
+    @Test fun retrySettingAndDiskSpaceArePreservedInTurbo() {
+        prefs.edit().putString("speed_profile", "turbo").putString("retries", "3").commit()
+        try {
+            val request = com.yausername.youtubedl_android.YoutubeDLRequest("https://example.com")
+            Engine.applyCommon(request)
+            val command = request.buildCommand()
+            assertEquals("3", command[command.indexOf("--retries") + 1])
+            assertEquals(2_309_715_200L, DownloadService.requiredSpace(1_000_000_000L))
+        } finally {
+            prefs.edit().remove("speed_profile").remove("retries").commit()
+        }
+    }
+
+    @Test fun sourceTilesAndIframeRecognition() {
+        assertTrue(BrowserStore.SITES.any { it.title == "Dailymotion" })
+        assertTrue(BrowserStore.SITES.any { it.title == "Facebook" })
+        assertNull(MediaSniffer.embedKind("https://example.org/?next=https://kick.com/"))
+        assertNull(MediaSniffer.embedKind("https://kick.com/channel"))
+        assertNull(MediaSniffer.embedKind("https://streamable.com.evil.test/e/sample"))
+        assertEquals(str(R.string.xa_player_prefix, "Streamable"), MediaSniffer.embedKind("https://streamable.com/e/sample"))
+    }
 
     @After fun tearDown() {
         servers.forEach { it.stop() }
