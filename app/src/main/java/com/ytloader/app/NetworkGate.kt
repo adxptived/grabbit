@@ -137,12 +137,12 @@ object NetworkGate {
 
     fun waitReason(n: Net, wifiOnly: Boolean): String? = when (block(n, wifiOnly)) {
         Block.NONE -> null
-        Block.NO_NETWORK -> "Нет сети — продолжу, когда появится"
-        Block.CAPTIVE -> "Wi-Fi просит войти на странице сети — продолжу после входа"
+        Block.NO_NETWORK -> str(R.string.xa_wait_no_network)
+        Block.CAPTIVE -> str(R.string.xa_wait_captive)
         Block.WIFI_ONLY -> when {
-            n.meteredWifi -> "Жду Wi-Fi: эта сеть Wi-Fi помечена лимитной (раздача с телефона?)"
-            n.vpn -> "Жду Wi-Fi: сейчас мобильная сеть через VPN"
-            else -> "Жду Wi-Fi — загрузка по мобильной сети выключена"
+            n.meteredWifi -> str(R.string.xa_wait_wifi_metered)
+            n.vpn -> str(R.string.xa_wait_wifi_vpn)
+            else -> str(R.string.xa_wait_wifi_off)
         }
     }
 

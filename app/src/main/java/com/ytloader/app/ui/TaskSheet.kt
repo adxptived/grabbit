@@ -186,7 +186,7 @@ class TaskSheet : BottomSheetDialogFragment() {
                     // запланированная остаётся запланированной, а не стартует сразу
                     DownloadRepo.update(t.id) {
                         if (it.status != Status.CANCELED) it
-                        else it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = "В очереди", wait = com.ytloader.app.Wait.QUEUE)
+                        else it.copy(status = Status.QUEUED, stage = Stage.WAITING, message = str(R.string.dl_v_ocheredi), wait = com.ytloader.app.Wait.QUEUE)
                     }
                     com.ytloader.app.Scheduler.arm(ctx)
                     if (t.startAt <= System.currentTimeMillis()) DownloadService.start(ctx)

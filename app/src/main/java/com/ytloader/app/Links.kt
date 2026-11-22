@@ -19,10 +19,10 @@ object Links {
             on("tiktok.com") -> "TikTok"
             on("instagram.com") -> "Instagram"
             on("x.com", "twitter.com") -> "X"
-            on("dzen.ru", "zen.yandex.ru") -> "Дзен"
+            on("dzen.ru", "zen.yandex.ru") -> str(R.string.xa_platform_dzen)
             on("ok.ru") -> "OK"
             else -> h.removePrefix("www.").removePrefix("m.").substringBefore('.').replaceFirstChar { it.uppercase() }
-                .ifEmpty { "Видео" }
+                .ifEmpty { str(R.string.home_video) }
         }
     }
 }

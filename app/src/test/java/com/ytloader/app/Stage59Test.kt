@@ -1,4 +1,8 @@
-package com.ytloader.app
+﻿package com.ytloader.app
+
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import com.ytloader.app.YtErrors.Fix
 import com.ytloader.app.ui.CookiesExport
@@ -11,6 +15,8 @@ import java.io.File
 import java.nio.file.Files
 
 /** Проверки этапа 5.9: кнопки ошибок, причина ожидания, прогресс по размерам, обложка, cookies из браузера. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class Stage59Test {
 
     private fun task(id: String, status: Status = Status.QUEUED, referer: String? = null) = DownloadTask(

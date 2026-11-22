@@ -78,7 +78,8 @@ internal fun MainActivity.askLocalAction(items: List<LocalFiles.Item>, copies: B
         if (items.size == 1) add(str(R.string.local_trim) to { askTrim(localTask(items[0])) })
     }
     var chosen = false
-    val title = if (items.size == 1) items[0].name else str(R.string.local_title_n, items.size, plural(items.size, "файл", "файла", "файлов"))
+    val title = if (items.size == 1) items[0].name else str(R.string.local_title_n, items.size,
+        plural(items.size, str(R.string.xc_plural_fayl), str(R.string.xc_plural_fayla), str(R.string.xc_plural_faylov)))
     MaterialAlertDialogBuilder(this)
         .setCustomTitle(dialogTitleWithHint(title, str(R.string.local_hint)))
         .setItems(actions.map { it.first }.toTypedArray()) { _, w -> chosen = true; actions[w].second() }

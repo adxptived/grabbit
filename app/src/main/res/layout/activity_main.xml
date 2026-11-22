@@ -299,7 +299,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:hint="@string/ui_main_ssylka_ili_poisk_po"
-                app:endIconContentDescription="Вставить"
+                app:endIconContentDescription="@string/xc_paste"
                 app:endIconDrawable="@drawable/ic_paste"
                 app:endIconMode="custom">
 

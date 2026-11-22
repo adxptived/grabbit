@@ -12,9 +12,9 @@ object BrowserStore {
     /** Популярные видеосайты на стартовой странице. */
     val SITES = listOf(
         Page("https://m.youtube.com", "YouTube"),
-        Page("https://vkvideo.ru", "VK Видео"),
+        Page("https://vkvideo.ru", str(R.string.xa_platform_vk_video)),
         Page("https://rutube.ru", "Rutube"),
-        Page("https://dzen.ru/video", "Дзен"),
+        Page("https://dzen.ru/video", str(R.string.xa_platform_dzen)),
         Page("https://www.twitch.tv", "Twitch"),
         Page("https://www.tiktok.com", "TikTok"),
         Page("https://www.instagram.com", "Instagram"),

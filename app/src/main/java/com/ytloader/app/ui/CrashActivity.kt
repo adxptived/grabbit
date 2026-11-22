@@ -68,7 +68,7 @@ class CrashActivity : AppCompatActivity() {
 
         // отчёт читает файлы — не на главном потоке
         thread(name = "crash-report") {
-            val text = runCatching { CrashReport.build() }.getOrElse { "Не удалось собрать отчёт: $it" }
+            val text = runCatching { CrashReport.build() }.getOrElse { str(R.string.xc_report_build_failed, it) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 report.text = text

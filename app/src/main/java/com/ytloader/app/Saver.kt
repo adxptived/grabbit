@@ -51,14 +51,14 @@ object Saver {
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: error("Не удалось создать файл в «Загрузках»")
+                ?: error(str(R.string.xa_save_err_create_downloads))
             try {
                 resolver.openFileDescriptor(uri, "w")!!.use { pfd ->
                     java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out, onProgress) }
                 }
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
-                check(resolver.update(uri, values, null, null) == 1) { "Не удалось опубликовать файл в «Загрузках»" }
+                check(resolver.update(uri, values, null, null) == 1) { str(R.string.xa_save_err_publish_downloads) }
             } catch (e: Exception) {
                 runCatching { resolver.delete(uri, null, null) }
                 throw e
@@ -95,7 +95,7 @@ object Saver {
 
     private fun saveToTree(ctx: Context, tree: Uri, src: File, mime: String, sub: String?, onProgress: ((Float) -> Unit)?): SavedFile {
         val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)
-            ?.takeIf { it.canWrite() } ?: error("Нет доступа к выбранной папке — выберите её заново в настройках")
+            ?.takeIf { it.canWrite() } ?: error(str(R.string.xa_save_err_no_tree_access))
         val dir = sub?.let { n -> childDir(ctx, tree, root, n) } ?: root
         // MIME, для которого система знает расширение, — имя без расширения, иначе провайдер
         // документов допишет второе («видео.mp4.mp4»); неизвестный MIME — имя как есть
@@ -103,7 +103,7 @@ object Saver {
         val known = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
         val docMime = if (known != null && known == ext) mime else "application/octet-stream"
         val docName = if (known != null && known == ext) src.nameWithoutExtension else src.name
-        val doc = dir.createFile(docMime, docName) ?: error("Не удалось создать файл в выбранной папке")
+        val doc = dir.createFile(docMime, docName) ?: error(str(R.string.xa_save_err_create_tree))
         try {
             ctx.contentResolver.openFileDescriptor(doc.uri, "w")!!.use { pfd ->
                 java.io.FileOutputStream(pfd.fileDescriptor).channel.use { out -> fastCopy(src, out, onProgress) }
@@ -112,7 +112,7 @@ object Saver {
             doc.delete()
             throw e
         }
-        return SavedFile(doc.uri, "${dir.name ?: "Папка"}/${doc.name ?: src.name}", mime)
+        return SavedFile(doc.uri, "${dir.name ?: str(R.string.xa_folder)}/${doc.name ?: src.name}", mime)
     }
 
     /** Имя файла, под которым MediaStore его записал. */
@@ -157,7 +157,7 @@ object Saver {
         val id = android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(tree))
         // «primary:Movies/Grabbit» → «Память телефона/Movies/Grabbit», «1234-ABCD:Video» → «SD-карта/Video»
         val (vol, path) = id.substringBefore(':') to id.substringAfter(':', "")
-        val volName = if (vol == "primary") "Память телефона" else "SD-карта"
+        val volName = if (vol == "primary") str(R.string.xa_storage_phone) else str(R.string.xa_storage_sd)
         if (path.isEmpty()) volName else "$volName/$path".ifEmpty { d.name }
     }.getOrNull()
 
@@ -174,7 +174,7 @@ object Saver {
                 pos += n
                 onProgress?.invoke(if (size > 0) pos.toFloat() / size else 1f)
             }
-            if (pos < size) error("Скопировано не полностью: $pos из $size")
+            if (pos < size) error(str(R.string.xa_copy_incomplete, pos, size))
         }
     }
 
@@ -189,7 +189,7 @@ object Saver {
                 put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folder)
             }
             val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: error("Не удалось создать файл")
+                ?: error(str(R.string.xa_save_err_create))
             ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
             "Pictures/$folder/$name"
         } else {
@@ -219,7 +219,7 @@ object Saver {
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
-                        if (count > maxBytes - output.size()) throw java.io.IOException("Обложка слишком большая")
+                        if (count > maxBytes - output.size()) throw java.io.IOException(str(R.string.xa_cover_too_large))
                         output.write(buffer, 0, count)
                     }
                     if (output.size() > 2000) return output.toByteArray()
@@ -229,6 +229,6 @@ object Saver {
                 connection?.disconnect()
             }
         }
-        error("Не удалось скачать обложку")
+        error(str(R.string.xa_cover_download_failed))
     }
 }

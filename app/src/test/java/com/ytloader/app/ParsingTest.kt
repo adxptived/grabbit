@@ -1,4 +1,8 @@
-package com.ytloader.app
+﻿package com.ytloader.app
+
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -7,6 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ParsingTest {
 
     @Test fun versionCompare() {
@@ -38,9 +44,9 @@ class ParsingTest {
     }
 
     @Test fun humanErrors() {
-        assertEquals("Видео приватное", DownloadService.humanError("ERROR: [youtube] abc: Private video"))
+        assertEquals(str(R.string.xa_err_private), DownloadService.humanError("ERROR: [youtube] abc: Private video"))
         assertTrue(DownloadService.humanError("ERROR: HTTP Error 403: Forbidden").contains("403"))
-        assertEquals("Ошибка: something odd", DownloadService.humanError("noise\nERROR: something odd"))
+        assertEquals(str(R.string.home_oshibka) + "something odd", DownloadService.humanError("noise\nERROR: something odd"))
     }
 
     @Test fun ytDlpAge() {
@@ -213,7 +219,7 @@ class ParsingTest {
         assertEquals("DASH", MediaSniffer.kindOf("https://cdn.site.ru/v/manifest.mpd"))
         assertEquals("MP4", MediaSniffer.kindOf("https://cdn.site.ru/files/video.mp4?range=0-100"))
         assertEquals("MP4", MediaSniffer.kindOf("https://cdn.site.ru/get?file=clip.mp4"))
-        assertEquals("Звук MP3", MediaSniffer.kindOf("https://x.ru/a/song.mp3"))
+        assertEquals(str(R.string.xa_kind_audio_ext, "MP3"), MediaSniffer.kindOf("https://x.ru/a/song.mp3"))
         assertNull(MediaSniffer.kindOf("https://cdn.site.ru/v/seg-12-v1.ts"))
         assertNull(MediaSniffer.kindOf("https://cdn.site.ru/v/chunk-5.m4s"))
         assertNull(MediaSniffer.kindOf("https://cdn.site.ru/v/init.mp4"))
@@ -258,8 +264,8 @@ class ParsingTest {
     // ---------- Браузер: плееры на странице, история; ссылки ----------
 
     @Test fun pageScan() {
-        assertEquals("Плеер YouTube", MediaSniffer.embedKind("https://www.youtube.com/embed/abcdefghijk?rel=0"))
-        assertEquals("Плеер VK", MediaSniffer.embedKind("https://vk.com/video_ext.php?oid=-1&id=2"))
+        assertEquals(str(R.string.xa_player_prefix, "YouTube"), MediaSniffer.embedKind("https://www.youtube.com/embed/abcdefghijk?rel=0"))
+        assertEquals(str(R.string.xa_player_prefix, "VK"), MediaSniffer.embedKind("https://vk.com/video_ext.php?oid=-1&id=2"))
         assertNull(MediaSniffer.embedKind("https://ads.example.com/frame.html"))
         val raw = org.json.JSONObject.quote("""[["https://cdn.x.ru/v/stream","video"],["https://rutube.ru/play/embed/abc","iframe"],["https://ads.x.ru/f","iframe"],["blob:https://x.ru/1","video"]]""")
         val pairs = MediaSniffer.parseScan(raw)
@@ -267,7 +273,7 @@ class ParsingTest {
         val s = MediaSniffer()
         pairs.forEach { (u, h) -> s.offerFromPage(u, h) }
         assertEquals(2, s.items().size)
-        assertEquals("Видео", s.items()[0].kind)
+        assertEquals(str(R.string.home_video), s.items()[0].kind)
         assertTrue(s.items()[1].embed)
         assertEquals(emptyList<Pair<String, String>>(), MediaSniffer.parseScan("null"))
     }

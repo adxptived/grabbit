@@ -107,7 +107,8 @@ internal fun MainActivity.askBatch(urls: List<String>) {
     }
     MaterialAlertDialogBuilder(this)
         // у диалога со списком вариантов не бывает текста — всё нужное в заголовке
-        .setTitle(str(R.string.home_skachat, urls.size, plural(urls.size, "ссылку", "ссылки", "ссылок")))
+        .setTitle(str(R.string.home_skachat, urls.size, plural(urls.size,
+            str(R.string.xc_plural_ssylku), str(R.string.xc_plural_ssylki), str(R.string.xc_plural_ssylok))))
         .setSingleChoiceItems(labels.toTypedArray(), choice) { _, w ->
             choice = w
             fallback.isEnabled = presets[w].height > 0
@@ -373,7 +374,8 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     )
     val dur = when {
         i.isLive -> "LIVE"
-        i.images && i.isPlaylist -> "${i.entries.size} " + plural(i.entries.size, "картинка", "картинки", "картинок")
+        i.images && i.isPlaylist -> "${i.entries.size} " + plural(i.entries.size,
+            str(R.string.xc_plural_kartinka), str(R.string.xc_plural_kartinki), str(R.string.xc_plural_kartinok))
         i.isPlaylist -> str(R.string.home_video_2, i.entries.size)
         plain -> ""
         else -> formatDuration(i.duration)
@@ -801,7 +803,7 @@ internal fun MainActivity.saveCover() {
             runCatching { Saver.saveImage(this@saveCover, Saver.fetchImage(urls), title ?: str(R.string.ui_main_oblozhka)) }
         }
         r.onSuccess { snack(str(R.string.home_oblozhka_sohranena, it)) }
-            .onFailure { AppLog.e("UI", "Обложка", it); snack("Не удалось сохранить обложку") }
+            .onFailure { AppLog.e("UI", "Обложка", it); snack(str(R.string.xc_cover_save_failed)) }
     }
 }
 

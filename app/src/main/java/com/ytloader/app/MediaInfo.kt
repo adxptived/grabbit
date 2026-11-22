@@ -289,7 +289,7 @@ object InfoFetcher {
             val eps = sub.entries.filter { !it.nested }
             if (eps.isEmpty()) continue
             seasonNo++
-            val name = e.title.takeUnless { it.isBlank() || it.startsWith("Эпизод ") } ?: sub.title
+            val name = e.title.takeUnless { it.isBlank() || it.startsWith("Эпизод ") || it.startsWith("Episode ") } ?: sub.title
             eps.forEachIndexed { i, ep ->
                 if (out.size < limit) out += ep.copy(
                     season = name, seasonNo = seasonNo, episodeNo = i + 1,
@@ -474,7 +474,7 @@ object InfoFetcher {
                 }
                 entries += Entry(
                     url = u,
-                    title = e.optString("title").ifEmpty { "Эпизод ${entries.size + 1}" },
+                    title = e.optString("title").ifEmpty { str(R.string.xa_episode_fallback, entries.size + 1) },
                     thumbnail = thumb,
                     duration = e.optDouble("duration", 0.0).toLong(),
                     uploader = e.optStringOrNull("channel") ?: e.optStringOrNull("uploader"),
@@ -488,7 +488,7 @@ object InfoFetcher {
 
         return MediaInfo(
             url = j.optString("webpage_url").ifEmpty { srcUrl },
-            title = j.optString("title").ifEmpty { "Без названия" },
+            title = j.optString("title").ifEmpty { str(R.string.xa_untitled) },
             uploader = j.optStringOrNull("uploader") ?: j.optStringOrNull("channel"),
             thumbnail = j.optStringOrNull("thumbnail") ?: bestThumb(j) ?: entries.firstOrNull()?.thumbnail,
             duration = duration,
@@ -523,7 +523,7 @@ object InfoFetcher {
             e.startsWith("twitch") -> "Twitch"
             e.startsWith("vk") -> "VK"
             e.startsWith("rutube") -> "Rutube"
-            e.isEmpty() -> "Видео"
+            e.isEmpty() -> str(R.string.home_video)
             else -> extractor.removeSuffix("IE")
         }
     }

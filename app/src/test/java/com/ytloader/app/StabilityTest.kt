@@ -1,4 +1,8 @@
-package com.ytloader.app
+﻿package com.ytloader.app
+
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +15,8 @@ import java.io.File
 import java.nio.file.Files
 
 /** Проверки исправлений аудита 5.7: ошибки, платформы, очередь, процессы, логи, сеть. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class StabilityTest {
 
     private fun human(s: String) = DownloadService.humanError(s)
@@ -19,41 +25,41 @@ class StabilityTest {
 
     @Test fun humanErrorsPhrases() {
         assertTrue(human("ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate for some users.")
-            .startsWith("Ограничение по возрасту"))
+            .startsWith(str(R.string.xa_err_age)))
         assertTrue(human("ERROR: [youtube] x: Sign in to confirm you’re not a bot. Use --cookies-from-browser")
-            .contains("не бот"))
-        assertEquals("Видео недоступно или удалено",
+            .contains(str(R.string.xa_err_bot)))
+        assertEquals(str(R.string.xa_err_unavailable),
             human("ERROR: [youtube] x: Video unavailable. This video has been removed by the uploader"))
         assertTrue(human("ERROR: [youtube] x: The uploader has not made this video available in your country")
-            .startsWith("Недоступно в вашей стране"))
+            .startsWith(str(R.string.xa_err_geo)))
         assertTrue(human("ERROR: [youtube] x: This content isn't available, try again later. The current session has been rate-limited by YouTube")
-            .contains("временно ограничил"))
-        assertTrue(human("ERROR: [youtube] x: This live event will begin in 3 hours.").startsWith("Трансляция ещё не началась"))
-        assertEquals("Стрим сейчас не идёт", human("ERROR: [twitch:stream] abc: The channel is not currently live"))
-        assertEquals("Видео защищено DRM, скачать нельзя", human("ERROR: [x] 1: This video is DRM protected"))
-        assertEquals("Видео не найдено (404)", human("ERROR: [generic] Unable to download webpage: HTTP Error 404: Not Found"))
-        assertEquals("Только для спонсоров канала", human("ERROR: [youtube] x: Join this channel to get access to members-only content"))
+            .contains(str(R.string.xa_err_rate_limited_network)))
+        assertTrue(human("ERROR: [youtube] x: This live event will begin in 3 hours.").startsWith(str(R.string.xa_err_upcoming)))
+        assertEquals(str(R.string.xa_err_offline), human("ERROR: [twitch:stream] abc: The channel is not currently live"))
+        assertEquals(str(R.string.xa_err_drm), human("ERROR: [x] 1: This video is DRM protected"))
+        assertEquals(str(R.string.xa_err_404), human("ERROR: [generic] Unable to download webpage: HTTP Error 404: Not Found"))
+        assertEquals(str(R.string.xa_err_members), human("ERROR: [youtube] x: Join this channel to get access to members-only content"))
         assertTrue(human("ERROR: [youtube] x: Unable to download API page: <urlopen error [Errno 7] No address associated with hostname>")
-            .startsWith("Проблема с интернетом"))
+            .startsWith(str(R.string.xa_err_network)))
         assertTrue(human("ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests")
-            .contains("субтитры"))
+            .contains(str(R.string.xa_err_subs_429)))
     }
 
     /** Ложные срабатывания старого поиска подстрок. */
     @Test fun humanErrorsFalseCases() {
         // «not found» — не 404
-        assertNotEquals("Видео не найдено (404)", human("ERROR: ffmpeg not found. Please install or provide the path"))
+        assertNotEquals(str(R.string.xa_err_404), human("ERROR: ffmpeg not found. Please install or provide the path"))
         assertTrue(human("ERROR: ffmpeg not found. Please install").contains("ffmpeg"))
-        assertNotEquals("Видео не найдено (404)", human("ERROR: cookies file not found: /x/cookies.txt"))
+        assertNotEquals(str(R.string.xa_err_404), human("ERROR: cookies file not found: /x/cookies.txt"))
         // «age» внутри page/usage/message + «restricted» — не возрастное ограничение
-        assertFalse(human("ERROR: [vimeo] 1: This page is restricted by the owner, see usage message").startsWith("Ограничение по возрасту"))
-        assertFalse(human("ERROR: [vimeo] 1: This page restricted to logged in users").startsWith("Ограничение по возрасту"))
-        assertTrue(human("ERROR: [youtube] x: This video is age-restricted").startsWith("Ограничение по возрасту"))
+        assertFalse(human("ERROR: [vimeo] 1: This page is restricted by the owner, see usage message").startsWith(str(R.string.xa_err_age)))
+        assertFalse(human("ERROR: [vimeo] 1: This page restricted to logged in users").startsWith(str(R.string.xa_err_age)))
+        assertTrue(human("ERROR: [youtube] x: This video is age-restricted").startsWith(str(R.string.xa_err_age)))
         // «drm» внутри слова — не DRM
-        assertNotEquals("Видео защищено DRM, скачать нельзя", human("ERROR: [generic] hydrmatic: Unable to extract title"))
+        assertNotEquals(str(R.string.xa_err_drm), human("ERROR: [generic] hydrmatic: Unable to extract title"))
         // предупреждения не влияют на итог: решает строка ERROR
-        assertEquals("Видео приватное", human("WARNING: [youtube] HTTP Error 403: retrying\nWARNING: timed out\nERROR: [youtube] x: Private video"))
-        assertEquals("Ошибка: something odd", human("WARNING: Sign in to confirm\nnoise\nERROR: something odd"))
+        assertEquals(str(R.string.xa_err_private), human("WARNING: [youtube] HTTP Error 403: retrying\nWARNING: timed out\nERROR: [youtube] x: Private video"))
+        assertEquals(str(R.string.home_oshibka) + "something odd", human("WARNING: Sign in to confirm\nnoise\nERROR: something odd"))
         // сетевая ошибка — только если она в строке ERROR, а не в предупреждении о повторе
         assertFalse(YtErrors.isNetworkError("WARNING: The read operation timed out\nERROR: [youtube] x: Private video"))
         assertTrue(YtErrors.isNetworkError("ERROR: unable to download video data: <urlopen error [Errno 101] Network is unreachable>"))
@@ -61,11 +67,11 @@ class StabilityTest {
 
     @Test fun outdatedAndJsRuntime() {
         assertTrue(human("WARNING: Your yt-dlp version (2024.01.01) is older than 90 days!\nERROR: unable to download video data: HTTP Error 403: Forbidden")
-            .contains("устарел"))
+            .contains(str(R.string.xa_err_yt_dlp_outdated)))
         assertTrue(human("ERROR: unable to download video data: HTTP Error 403: Forbidden").contains("403"))
         assertTrue(human("WARNING: [youtube] x: No supported JavaScript runtime could be found.\nERROR: [youtube] x: Requested format is not available")
-            .contains("JS-проверка"))
-        assertEquals("Выбранное качество недоступно — выберите другое",
+            .contains(str(R.string.xa_err_js_challenge)))
+        assertEquals(str(R.string.xa_err_bad_quality),
             human("ERROR: [youtube] x: Requested format is not available. Use --list-formats"))
     }
 
@@ -89,7 +95,7 @@ class StabilityTest {
         assertEquals("VK", Links.platform("https://m.vk.com/video-1_2"))
         assertEquals("X", Links.platform("https://mobile.twitter.com/a/status/1"))
         assertEquals("Twitch", Links.platform("https://www.twitch.tv/x"))
-        assertEquals("Дзен", Links.platform("https://zen.yandex.ru/video/1"))
+        assertEquals(str(R.string.xa_platform_dzen), Links.platform("https://zen.yandex.ru/video/1"))
         assertEquals("OK", Links.platform("https://ok.ru/video/1"))
     }
 
@@ -228,8 +234,8 @@ class StabilityTest {
         assertEquals(NetworkGate.WIFI_ONLY_GRACE, NetworkGate.stopDelay(mobile, wifiOnly = true))
         assertEquals(NetworkGate.LOST_GRACE, NetworkGate.stopDelay(none, wifiOnly = false))
         assertFalse(NetworkGate.allowed(portal, wifiOnly = false))
-        assertTrue(NetworkGate.waitReason(portal, wifiOnly = false)!!.contains("войти"))
+        assertTrue(NetworkGate.waitReason(portal, wifiOnly = false)!!.contains(str(R.string.xa_wait_captive)))
         assertNull(NetworkGate.waitReason(mobile, wifiOnly = false))
-        assertTrue(NetworkGate.waitReason(mobile, wifiOnly = true)!!.startsWith("Жду Wi-Fi"))
+        assertTrue(NetworkGate.waitReason(mobile, wifiOnly = true)!!.startsWith(str(R.string.xa_wait_wifi_off)))
     }
 }

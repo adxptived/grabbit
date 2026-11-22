@@ -72,50 +72,50 @@ object YtErrors {
         fun has(vararg p: String) = p.any { it in e }
         return when {
             AGE.containsMatchIn(e) ->
-                "Ограничение по возрасту — войдите в YouTube: Настройки → Аккаунт"
+                str(R.string.xa_err_age)
             has("sign in to confirm", "not a bot", "captcha challenge") ->
-                "YouTube просит подтвердить, что вы не бот: Настройки → Аккаунт → «Войти в YouTube»"
-            has("private video", "video is private") -> "Видео приватное"
+                str(R.string.xa_err_bot)
+            has("private video", "video is private") -> str(R.string.xa_err_private)
             has("members-only", "members only", "join this channel", "channel's members", "channel members") ->
-                "Только для спонсоров канала"
-            SUBSCRIBERS.containsMatchIn(e) -> "Только для подписчиков — войдите в аккаунт: Настройки → Аккаунт"
+                str(R.string.xa_err_members)
+            SUBSCRIBERS.containsMatchIn(e) -> str(R.string.xa_err_subscribers)
             DRM.containsMatchIn(e) ->
-                "Видео защищено DRM, скачать нельзя"
+                str(R.string.xa_err_drm)
             has("available in your country", "available from your location", "available in your region",
                 "geo restrict", "geo-restrict", "georestrict", "geo-blocked", "geoblocked") ->
-                "Недоступно в вашей стране. Можно попробовать через VPN"
+                str(R.string.xa_err_geo)
             has("content isn't available", "content isn’t available", "rate-limited by youtube") ->
-                "YouTube временно ограничил доступ с вашей сети (до часа). Подождите или смените сеть"
+                str(R.string.xa_err_rate_limited_network)
             has("live event will begin", "premieres in", "premiere will begin", "will begin in", "stream will begin",
                 "is upcoming", "scheduled stream") ->
-                "Трансляция ещё не началась — поставьте загрузку по расписанию"
-            has("is offline", "not currently live", "is not live", "stream is offline") -> "Стрим сейчас не идёт"
-            has("unsupported url") -> "Сайт не поддерживается"
-            has("aria2c exited") -> "Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»"
+                str(R.string.xa_err_upcoming)
+            has("is offline", "not currently live", "is not live", "stream is offline") -> str(R.string.xa_err_offline)
+            has("unsupported url") -> str(R.string.xa_err_unsupported_site)
+            has("aria2c exited") -> str(R.string.xa_err_multithread_rejected)
             // раньше HTTP-кодов: ошибка субтитров содержит код ответа, но видео тут ни при чём
             has("unable to download video subtitles") ->
-                if (has("http error 429", "too many requests")) "Субтитры не скачались: слишком много запросов. Повторите позже или выключите субтитры в настройках"
-                else "Не удалось скачать субтитры. Повторите позже или выключите субтитры в настройках"
+                if (has("http error 429", "too many requests")) str(R.string.xa_err_subs_429)
+                else str(R.string.xa_err_subs_fail)
             jsChallengeFailed(all) && has("http error 403", "requested format is not available", "only images are available",
                 "no video formats") ->
-                "YouTube не отдал видео: не решена JS-проверка. Обновите движок: Настройки → Движок"
+                str(R.string.xa_err_js_challenge)
             has("http error 403") && ("older than 90 days" in all || "older than" in e) ->
-                "YouTube отклонил запрос: yt-dlp устарел. Обновите движок (нужен интернет без обрывов)"
-            has("http error 403") -> "Доступ запрещён (403). Обновите движок yt-dlp или загрузите cookies"
-            has("failed to update") -> "Не удалось обновить yt-dlp: обрыв соединения. Попробуйте без VPN или позже"
-            has("http error 429", "too many requests") -> "Слишком много запросов. Подождите и повторите"
-            has("http error 404", "404: not found") -> "Видео не найдено (404)"
+                str(R.string.xa_err_yt_dlp_outdated)
+            has("http error 403") -> str(R.string.xa_err_403)
+            has("failed to update") -> str(R.string.xa_err_update_failed)
+            has("http error 429", "too many requests") -> str(R.string.xa_err_429)
+            has("http error 404", "404: not found") -> str(R.string.xa_err_404)
             has("video unavailable", "video is unavailable", "video is no longer available", "video has been removed",
-                "been terminated", "video does not exist") -> "Видео недоступно или удалено"
-            has("no space left") -> "Недостаточно места на телефоне"
-            has("requested format is not available") -> "Выбранное качество недоступно — выберите другое"
+                "been terminated", "video does not exist") -> str(R.string.xa_err_unavailable)
+            has("no space left") -> str(R.string.xa_err_no_space)
+            has("requested format is not available") -> str(R.string.xa_err_bad_quality)
             has("ffmpeg not found", "ffprobe not found", "ffmpeg is not installed", "ffprobe and ffmpeg not found") ->
-                "Не найден ffmpeg — перезапустите приложение"
+                str(R.string.xa_err_ffmpeg)
             has("netscape format cookies") || has("cookies file") && has("invalid", "does not look like", "could not") ->
-                "Файл cookies не читается — загрузите его заново: Настройки → Аккаунт"
+                str(R.string.xa_err_cookies)
             NETWORK.any { it in e } ->
-                "Проблема с интернетом. С VPN попробуйте настройку «Только IPv4» или другую сеть"
-            else -> "Ошибка: " + lastError(raw)
+                str(R.string.xa_err_network)
+            else -> str(R.string.home_oshibka) + lastError(raw)
         }
     }
 
@@ -132,7 +132,7 @@ object YtErrors {
         fun has(vararg p: String) = p.any { it in e }
         val out = mutableListOf<Fix>()
         when {
-            message.startsWith("Мало места") || has("no space left") -> out += Fix.CLEAR_CACHE
+            message.startsWith("Мало места") || message.startsWith("Not enough storage") || has("no space left") -> out += Fix.CLEAR_CACHE
             has("unable to download video subtitles") -> out += Fix.NO_SUBS
             has("aria2c exited") -> out += Fix.STANDARD_DOWNLOADER
             has("requested format is not available") -> { out += Fix.OTHER_QUALITY; out += Fix.UPDATE_ENGINE }

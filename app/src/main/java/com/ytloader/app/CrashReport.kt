@@ -37,9 +37,9 @@ object CrashReport {
     /** Вызывается из обработчика падений — максимально просто, без потоков. */
     fun record(thread: Thread, e: Throwable) = write(
         buildString {
-            appendLine("Время: ${now()}")
-            appendLine("Версия: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            appendLine("Поток: ${thread.name}")
+            appendLine(str(R.string.xc_report_time, now()))
+            appendLine(str(R.string.xc_report_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+            appendLine(str(R.string.xc_report_thread, thread.name))
             appendLine()
             append(Log.getStackTraceString(e))
         }
@@ -53,9 +53,9 @@ object CrashReport {
         AppLog.e("Guard", "Сбой: $where (приложение продолжает работу)", e)
         write(
             buildString {
-                appendLine("Время: ${now()}")
-                appendLine("Версия: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                appendLine("Не фатально: $where")
+                appendLine(str(R.string.xc_report_time, now()))
+                appendLine(str(R.string.xc_report_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+                appendLine(str(R.string.xc_report_nonfatal, where))
                 appendLine()
                 append(Log.getStackTraceString(e))
             },
@@ -105,16 +105,16 @@ object CrashReport {
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("ABI ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("yt-dlp ${runCatching { Prefs.ytdlpVersion }.getOrDefault("?")}")
-            appendLine("Отчёт собран: ${now()}")
+            appendLine(str(R.string.xc_report_collected, now()))
             appendLine()
             if (crashes.isEmpty()) {
-                appendLine("=== Падений не было ===")
+                appendLine(str(R.string.xc_report_no_crashes))
             } else crashes.forEachIndexed { i, f ->
-                appendLine("=== ${if (i == 0) "Последняя ошибка" else "Ошибка ${i + 1}"} ===")
-                appendLine(runCatching { f.readText() }.getOrDefault("(не прочитать)"))
+                appendLine(if (i == 0) str(R.string.xc_report_last_error) else str(R.string.xc_report_error_n, i + 1))
+                appendLine(runCatching { f.readText() }.getOrDefault(str(R.string.xc_report_unreadable)))
                 appendLine()
             }
-            appendLine("=== Последние строки лога ===")
+            appendLine(str(R.string.xc_report_log_tail))
             append(log)
         }
     }
@@ -134,19 +134,19 @@ object CrashReport {
         return Intent.createChooser(
             Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, "Grabbit ${BuildConfig.VERSION_NAME} — отчёт об ошибке")
-                .putExtra(Intent.EXTRA_TEXT, "Отчёт об ошибке Grabbit ${BuildConfig.VERSION_NAME}" + (first?.let { "\n$it" } ?: ""))
+                .putExtra(Intent.EXTRA_SUBJECT, str(R.string.xc_share_subject, BuildConfig.VERSION_NAME))
+                .putExtra(Intent.EXTRA_TEXT, str(R.string.xc_share_text, BuildConfig.VERSION_NAME) + (first?.let { "\n$it" } ?: ""))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-            "Отправить отчёт",
+            str(R.string.report_otpravit),
         )
     }
 
     /** Текстом — запасной вариант, если файлом поделиться не вышло. */
     fun shareIntent(text: String): Intent = Intent.createChooser(
         Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Grabbit ${BuildConfig.VERSION_NAME} — отчёт об ошибке")
+            .putExtra(Intent.EXTRA_SUBJECT, str(R.string.xc_share_subject, BuildConfig.VERSION_NAME))
             .putExtra(Intent.EXTRA_TEXT, text),
-        "Отправить отчёт",
+        str(R.string.report_otpravit),
     )
 
     private fun now() = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.US).format(Date())

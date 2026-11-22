@@ -69,14 +69,14 @@ object AppUpdater {
         }
         when (c.responseCode) {
             200 -> {}
-            401 -> error("Токен GitHub не подходит — проверьте его в настройках («О программе»)")
+            401 -> error(str(R.string.xb_token_bad))
             // репозиторий без релизов или нет сети; приватный форк без токена тоже отвечает 404
             404 -> error(
-                if (token.isEmpty()) "Релизы не найдены (404) — проверьте сеть или страницу релизов"
-                else "Релизы недоступны (404): проверьте доступ токена или наличие релизов"
+                if (token.isEmpty()) str(R.string.xb_releases_404_empty)
+                else str(R.string.xb_releases_404_token)
             )
-            403, 429 -> error("GitHub временно ограничил запросы (${c.responseCode}) — попробуйте позже")
-            else -> error("GitHub ответил ${c.responseCode}")
+            403, 429 -> error(str(R.string.xb_github_limited, c.responseCode))
+            else -> error(str(R.string.xb_github_response, c.responseCode))
         }
         val j = JSONObject(c.inputStream.bufferedReader().readText())
         Prefs.lastAppUpdateCheck = System.currentTimeMillis()
@@ -161,7 +161,7 @@ object AppUpdater {
             val out = java.io.File(dir, "Grabbit-${rel.version}.apk")
             try {
                 AppLog.i(TAG, "Скачиваю обновление ${rel.version}" + if (viaApi) " (с токеном)" else "")
-                progress("Скачиваю обновление…", -1)
+                progress(str(R.string.xb_downloading_update), -1)
                 var c = URL(url).openConnection() as HttpURLConnection
                 c.instanceFollowRedirects = false
                 c.connectTimeout = 15_000; c.readTimeout = 30_000
@@ -173,14 +173,14 @@ object AppUpdater {
                 // переадресация на хранилище файлов — туда идём уже без токена
                 var hops = 0
                 while (c.responseCode in 300..399 && hops++ < 5) {
-                    val loc = c.getHeaderField("Location") ?: error("GitHub не дал ссылку на файл")
+                    val loc = c.getHeaderField("Location") ?: error(str(R.string.xb_no_download_link))
                     c.disconnect()
                     c = URL(loc).openConnection() as HttpURLConnection
                     c.instanceFollowRedirects = false
                     c.connectTimeout = 15_000; c.readTimeout = 30_000
                     c.setRequestProperty("User-Agent", "Grabbit/${BuildConfig.VERSION_NAME}")
                 }
-                if (c.responseCode != 200) error("GitHub ответил ${c.responseCode}")
+                if (c.responseCode != 200) error(str(R.string.xb_github_response, c.responseCode))
                 val total = c.contentLengthLong
                 val md = java.security.MessageDigest.getInstance("SHA-256")
                 c.inputStream.use { input ->
@@ -195,7 +195,7 @@ object AppUpdater {
                             md.update(buf, 0, n)
                             done += n
                             val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                            if (pct != lastPct) { lastPct = pct; progress("Скачиваю обновление… $pct%", pct) }
+                            if (pct != lastPct) { lastPct = pct; progress(str(R.string.xb_downloading_update_pct, pct), pct) }
                         }
                     }
                 }
@@ -203,7 +203,7 @@ object AppUpdater {
                 val expected = rel.apkSha256
                 if (expected != null && expected != actual) {
                     out.delete()
-                    error("контрольная сумма не совпала — файл повреждён")
+                    error(str(R.string.xb_bad_checksum))
                 }
                 AppLog.i(TAG, "Обновление скачано" + if (expected != null) ", контрольная сумма совпала" else "")
                 // U4: тем же ключом, что и установленная версия (или его преемником по ротации)?
@@ -211,14 +211,14 @@ object AppUpdater {
                 val sig = checkSigner(app, out)
                 if (sig == SignerCheck.MISMATCH) {
                     out.delete()
-                    error("файл подписан другим ключом — установить его поверх этой версии нельзя")
+                    error(str(R.string.xb_bad_signature))
                 }
                 nm.cancel(nid)
                 readyToInstall(app, rel, out)
             } catch (e: Exception) {
                 out.delete()
                 AppLog.e(TAG, "Не удалось скачать обновление", e)
-                progress("Не удалось скачать обновление: ${e.message?.take(80)}", 0)
+                progress(str(R.string.xb_update_download_failed, e.message?.take(80)), 0)
             }
         }
     }

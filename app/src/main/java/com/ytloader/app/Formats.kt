@@ -43,7 +43,7 @@ object Formats {
             )
         }
         if (list.isEmpty()) {
-            list += QualityOption("Лучшее", container.uppercase(), "bv*+ba/b", false, 0)
+            list += QualityOption(str(R.string.ui_main_luchshee), container.uppercase(), "bv*+ba/b", false, 0)
         }
         list += audioOption(sizeText(info.audioSize)).copy(size = info.audioSize)
         return list
@@ -70,7 +70,7 @@ object Formats {
     fun presets(): List<QualityOption> {
         val c = Prefs.container.uppercase()
         val heights = listOf(2160, 1440, 1080, 720, 480, 360)
-        return listOf(QualityOption("Лучшее", c, bestSelector(), false, 0)) +
+        return listOf(QualityOption(str(R.string.ui_main_luchshee), c, bestSelector(), false, 0)) +
             heights.map { QualityOption("${it}p", listOfNotNull(c, badge(it)).joinToString(" · "), videoSelector(it), false, it) } +
             audioOption(null)
     }
@@ -93,7 +93,7 @@ object Formats {
             "opus" -> "ba[acodec=opus]/ba/b"
             else -> "ba/b"
         }
-        return QualityOption("Только звук", listOfNotNull(af.uppercase(), size).joinToString(" · "), sel, true, 0)
+        return QualityOption(str(R.string.ui_main_tolko_zvuk), listOfNotNull(af.uppercase(), size).joinToString(" · "), sel, true, 0)
     }
 
     /**
@@ -144,14 +144,15 @@ object Formats {
     fun sizeText(bytes: Long): String? {
         if (bytes <= 0) return null
         val mb = bytes / 1_048_576.0
-        return if (mb >= 1024) "~%.1f ГБ".format(mb / 1024) else "~%.0f МБ".format(mb.coerceAtLeast(1.0))
+        return if (mb >= 1024) str(R.string.xa_size_gb).format(mb / 1024)
+        else str(R.string.xa_size_mb).format(mb.coerceAtLeast(1.0))
     }
 
     /** Точный размер: «345.2 МБ». */
     fun bytes(b: Long): String = when {
         b <= 0 -> "—"
-        b >= 1L shl 30 -> "%.2f ГБ".format(b / 1073741824.0)
-        b >= 1L shl 20 -> "%.1f МБ".format(b / 1048576.0)
-        else -> "%.0f КБ".format(b / 1024.0)
+        b >= 1L shl 30 -> str(R.string.xa_bytes_gb).format(b / 1073741824.0)
+        b >= 1L shl 20 -> str(R.string.xa_bytes_mb).format(b / 1048576.0)
+        else -> str(R.string.xa_bytes_kb).format(b / 1024.0)
     }
 }

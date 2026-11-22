@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Grabbit</string>
+    <string name="welcome_steps">1. Copy the video link\n2. Tap the paste button in the field above — or «Share» → Grabbit in the site\'s app\n3. Choose a quality and tap «Download»\n\nJust type a title and we\'ll find it on YouTube</string>
+    <string name="welcome_tips">💡 «Share → Download now» — download without opening the app\n🌐 Site not supported? Open it in Grabbit\'s browser — it will find the video on the page\n🕑 Clock button next to «Download» — download at night or at a set time</string>
+</resources>

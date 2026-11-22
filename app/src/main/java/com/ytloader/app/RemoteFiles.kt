@@ -122,7 +122,7 @@ object FileProbe {
                 if (get) c.setRequestProperty("Range", "bytes=0-0") else c.requestMethod = "HEAD"
                 val code = c.responseCode
                 if (code in 300..399 && code != 304) {
-                    val loc = c.getHeaderField("Location") ?: throw HttpStatusException(code, "HTTP Error $code: переадресация без адреса")
+                    val loc = c.getHeaderField("Location") ?: throw HttpStatusException(code, "HTTP Error $code: " + str(R.string.xb_redirect_no_location))
                     if (++hops > MAX_REDIRECTS) throw IOException("Too many redirects")
                     cur = normalize(URL(URL(cur), loc).toString())
                     continue
@@ -394,7 +394,7 @@ class FileDownloader(
 ) {
     class Stopped : IOException("Остановлено")
     /** Скачалось меньше, чем обещал сервер, и докачать не вышло. */
-    class Incomplete(have: Long, want: Long) : IOException("Файл скачался не полностью: $have из $want байт")
+    class Incomplete(have: Long, want: Long) : IOException(str(R.string.xb_incomplete, have, want))
     private class RangeIgnored : IOException("Сервер не отдаёт файл частями")
 
     @Volatile var stopped = false
@@ -607,7 +607,7 @@ class FileDownloader(
         val have = part.length()
         if (size > 0 && have != size) throw Incomplete(have, size)
         if (out.exists()) out.delete()
-        if (!part.renameTo(out)) throw IOException("Не удалось переименовать ${part.name}")
+        if (!part.renameTo(out)) throw IOException(str(R.string.xb_rename_failed, part.name))
         state.delete()
     }
 

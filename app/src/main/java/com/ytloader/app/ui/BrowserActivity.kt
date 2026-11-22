@@ -452,7 +452,8 @@ a{display:inline-block;margin-top:18px;padding:12px 26px;border-radius:22px;back
             h.b.kindIcon.setImageResource(
                 when {
                     it.embed -> R.drawable.ic_video_library
-                    it.kind.startsWith("Звук") -> R.drawable.ic_music
+                    it.kind.startsWith(str(R.string.adapter_zvuk_2)) ||
+                        it.kind.startsWith(str(R.string.xa_kind_audio_ext, "").trim()) -> R.drawable.ic_music
                     else -> R.drawable.ic_play
                 }
             )

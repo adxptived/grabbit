@@ -1,4 +1,8 @@
-package com.ytloader.app
+﻿package com.ytloader.app
+
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.ytloader.app.ui.ThumbPlan
@@ -11,6 +15,8 @@ import org.junit.Test
 import java.io.File
 
 /** Проверки 5.14: превью без мигания, быстрый анализ YouTube без JS, проверка обновлений без блокировки. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class Stage514Test {
 
     // ---------- Превью: когда перезагружать картинку ----------

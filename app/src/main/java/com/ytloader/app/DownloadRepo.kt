@@ -27,14 +27,14 @@ enum class Wait { QUEUE, NO_NETWORK, CAPTIVE, WAIT_WIFI }
 
 /** Этап загрузки — для подробного статуса. */
 enum class Stage(val title: String) {
-    WAITING("В очереди"),
-    CONNECTING("Подключение"),
-    VIDEO("Загрузка видео"),
-    AUDIO("Загрузка звука"),
-    MERGING("Склейка видео и звука"),
-    POSTPROCESS("Обработка"),
-    SAVING("Сохранение"),
-    FINISHED("Готово"),
+    WAITING(str(R.string.dl_v_ocheredi)),
+    CONNECTING(str(R.string.xa_stage_connecting)),
+    VIDEO(str(R.string.xa_stage_video)),
+    AUDIO(str(R.string.xa_stage_audio)),
+    MERGING(str(R.string.xa_stage_merging)),
+    POSTPROCESS(str(R.string.adapter_obrabotka)),
+    SAVING(str(R.string.adapter_sohranenie)),
+    FINISHED(str(R.string.adapter_gotovo)),
 }
 
 data class DownloadTask(
@@ -76,7 +76,7 @@ data class DownloadTask(
     val fragment: String = "",
     /** Сколько соединений сейчас использует aria2c */
     val connections: Int = 0,
-    val message: String = "В очереди",
+    val message: String = str(R.string.dl_v_ocheredi),
     val createdAt: Long = System.currentTimeMillis(),
     val startedAt: Long = 0,
     val finishedAt: Long = 0,
@@ -118,9 +118,9 @@ data class DownloadTask(
     val opensAsMedia get() = mime?.let { it.startsWith("video/") || it.startsWith("audio/") } ?: (!isFileJob && !isSubsJob)
     /** Название этапа с учётом вида задачи: у файла не «Загрузка видео», а «Загрузка файла» */
     val stageTitle: String get() = when {
-        stage == Stage.VIDEO && isFileJob -> "Загрузка файла"
-        stage == Stage.VIDEO && isSubsJob -> "Загрузка субтитров"
-        stage == Stage.POSTPROCESS && isLocalJob -> "Обработка"
+        stage == Stage.VIDEO && isFileJob -> str(R.string.xa_stage_file)
+        stage == Stage.VIDEO && isSubsJob -> str(R.string.xa_stage_subs)
+        stage == Stage.POSTPROCESS && isLocalJob -> str(R.string.adapter_obrabotka)
         else -> stage.title
     }
 }
@@ -275,7 +275,7 @@ object DownloadRepo {
             if (i < 0) return@update l
             val next = l[i]
             val c = next.copy(
-                status = Status.RUNNING, stage = Stage.CONNECTING, message = "Подключение…",
+                status = Status.RUNNING, stage = Stage.CONNECTING, message = str(R.string.dl_podklyuchenie),
                 startedAt = if (next.startedAt == 0L) now else next.startedAt,
                 speed = "", speedBps = 0, eta = 0, error = null,
             )
@@ -296,7 +296,7 @@ object DownloadRepo {
     fun runningCount() = _tasks.value.count { it.status == Status.RUNNING }
     fun queuedCount() = _tasks.value.count { it.status == Status.QUEUED }
 
-    fun pause(id: String, reason: String = "Пауза") {
+    fun pause(id: String, reason: String = str(R.string.adapter_pauza)) {
         val (old, _) = change(id) { t ->
             // файл уже скачан и копируется в «Загрузки» — пауза только потеряла бы готовый результат
             if (!t.isActive || t.stage == Stage.SAVING) null
@@ -310,21 +310,21 @@ object DownloadRepo {
         val (old, _) = change(id) { t ->
             if (t.availableHeights.isNotEmpty() || (t.status != Status.PAUSED && t.status != Status.ERROR && t.status != Status.CANCELED)) null
             // «Продолжить» вручную — значит сейчас, даже если загрузка была запланирована
-            else t.copy(status = Status.QUEUED, stage = Stage.WAITING, message = "В очереди", wait = Wait.QUEUE, error = null, startAt = 0)
+            else t.copy(status = Status.QUEUED, stage = Stage.WAITING, message = str(R.string.dl_v_ocheredi), wait = Wait.QUEUE, error = null, startAt = 0)
         } ?: return
         AppLog.i(TAG, "Продолжить: «${old.title}»")
     }
 
     /** Запланированную загрузку — начать сейчас. */
     fun startNow(id: String) {
-        update(id) { if (it.isScheduled) it.copy(startAt = 0, message = "В очереди", wait = Wait.QUEUE) else it }
+        update(id) { if (it.isScheduled) it.copy(startAt = 0, message = str(R.string.dl_v_ocheredi), wait = Wait.QUEUE) else it }
         AppLog.i(TAG, "Начать сейчас: «${get(id)?.title}»")
     }
 
     fun cancel(id: String) {
         val (old, _) = change(id) { t ->
             if (t.status == Status.DONE || t.status == Status.CANCELED) null
-            else t.copy(status = Status.CANCELED, message = "Отменено", speed = "", speedBps = 0, eta = 0)
+            else t.copy(status = Status.CANCELED, message = str(R.string.adapter_otmeneno), speed = "", speedBps = 0, eta = 0)
         } ?: return
         // папку удаляем только после того, как процессы задачи точно завершились (иначе aria2c
         // успеет пересоздать в ней файлы, и они переживут удаление до следующего запуска)
@@ -340,7 +340,7 @@ object DownloadRepo {
         _tasks.update { l -> l.filterNot { it.id == id } }
     }
 
-    fun pauseAll(reason: String = "Пауза", includeScheduled: Boolean = true) = _tasks.value
+    fun pauseAll(reason: String = str(R.string.adapter_pauza), includeScheduled: Boolean = true) = _tasks.value
         .filter { it.isActive && (includeScheduled || !it.isScheduled) }
         .forEach { pause(it.id, reason) }
     /** Продолжить загрузки, прерванные закрытием приложения. Возвращает их число. */
@@ -370,7 +370,7 @@ object DownloadRepo {
 
     /** «Скачать по мобильной сети» (D5): задача больше не ждёт Wi-Fi. */
     fun allowMobile(id: String) {
-        change(id) { if (it.allowMetered || it.isFinished) null else it.copy(allowMetered = true, message = "В очереди", wait = Wait.QUEUE) } ?: return
+        change(id) { if (it.allowMetered || it.isFinished) null else it.copy(allowMetered = true, message = str(R.string.dl_v_ocheredi), wait = Wait.QUEUE) } ?: return
         AppLog.i(TAG, "Разрешена мобильная сеть: «${get(id)?.title}»")
     }
 
@@ -467,7 +467,7 @@ object DownloadRepo {
                     // процесс был убит — такие задачи ставим на паузу, их можно продолжить
                     if (it.isActive && !(it.status == Status.QUEUED && (it.startAt > 0 || it.sequentialBatch != null))) {
                         synchronized(interrupted) { interrupted += it.id }
-                        it.copy(status = Status.PAUSED, message = "Прервано — нажмите «Продолжить»")
+                        it.copy(status = Status.PAUSED, message = str(R.string.xa_interrupted))
                     } else it
                 }
             // пока читали, могли успеть добавить новые загрузки — они остаются в конце
@@ -547,7 +547,7 @@ object DownloadRepo {
         return DownloadTask(
             id = j.optString("id", UUID.randomUUID().toString()), url = url,
             title = j.optString("title", url), thumbnail = s("thumbnail"),
-            platform = j.optString("platform", "Видео"), quality = j.optString("quality"),
+            platform = j.optString("platform", str(R.string.home_video)), quality = j.optString("quality"),
             selector = j.optString("selector", "bv*+ba/b"), audioOnly = j.optBoolean("audioOnly"), section = s("section"),
             status = runCatching { Status.valueOf(j.optString("status")) }.getOrDefault(Status.ERROR),
             stage = runCatching { Stage.valueOf(j.optString("stage")) }.getOrDefault(Stage.WAITING),

@@ -175,7 +175,7 @@ class TasksAdapter(
         val t = getItem(position)
         val b = h.b
         b.title.text = t.title
-        b.quality.text = "${t.platform} · ${t.quality.replace(" ✂", " · фрагмент")}"
+        b.quality.text = "${t.platform} · ${t.quality.replace(" ✂", str(R.string.xc_quality_fragment))}"
         // сохранённая копия сменяет ссылку без перезагрузки — превью не мигает
         b.thumb.showThumb(com.ytloader.app.ThumbCache.model(t), t.id)
 

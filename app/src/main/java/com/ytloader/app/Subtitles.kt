@@ -31,16 +31,16 @@ object Subtitles {
             when {
                 // YouTube: «xx-orig» — распознанная речь на языке видео, остальное — машинный перевод на 100+ языков
                 orig.isNotEmpty() -> {
-                    orig.forEach { k -> out += SubTrack(k, langName(base(k), auto) + " — автоматические", true) }
-                    if ("ru" in keys && !have("ru")) out += SubTrack("ru", "Русский — автоперевод", true)
+                    orig.forEach { k -> out += SubTrack(k, str(R.string.xa_sub_auto, langName(base(k), auto)), true) }
+                    if ("ru" in keys && !have("ru")) out += SubTrack("ru", str(R.string.xa_sub_ru_autotrans), true)
                 }
                 // у сайта немного автоматических дорожек — все
                 keys.size <= 8 -> keys.sortedBy { rank(it) }.forEach { k ->
-                    if (!have(base(k))) out += SubTrack(k, langName(k, auto) + " — автоматические", true)
+                    if (!have(base(k))) out += SubTrack(k, str(R.string.xa_sub_auto, langName(k, auto)), true)
                 }
                 // старый yt-dlp: какая дорожка исходная, не видно — русский и английский
                 else -> listOf("ru", "en").filter { it in keys && !have(it) }.forEach { k ->
-                    out += SubTrack(k, langName(k, auto) + " — автоматические", true)
+                    out += SubTrack(k, str(R.string.xa_sub_auto, langName(k, auto)), true)
                 }
             }
         }
@@ -56,12 +56,12 @@ object Subtitles {
     /** «en» → «Английский»; неизвестный код — название от сайта или сам код. */
     fun langName(lang: String, src: JSONObject? = null): String {
         val code = lang.removeSuffix("-orig")
-        val byLocale = runCatching { Locale.forLanguageTag(code).getDisplayName(RU) }.getOrNull().orEmpty()
+        val byLocale = runCatching { Locale.forLanguageTag(code).getDisplayName(Locale.getDefault()) }.getOrNull().orEmpty()
         val name = byLocale.takeIf { it.isNotBlank() && !it.equals(code, true) }
             ?: src?.optJSONArray(lang)?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() }
                 ?.replace(Regex("\\s*\\((?:auto-generated|Original)\\)", RegexOption.IGNORE_CASE), "")
             ?: code
-        return name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(RU) else it.toString() }
+        return name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
     }
 
     fun parseSelector(s: String): Selector? {

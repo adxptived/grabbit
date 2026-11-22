@@ -73,7 +73,7 @@ object FFmpegTool {
     fun run(ctx: Context, id: String, args: List<String>, durationHint: Long, onProgress: (Float) -> Unit) {
         val base = File(ctx.noBackupFilesDir, "youtubedl-android/packages")
         val bin = File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg.so")
-        if (!bin.exists()) error("ffmpeg не найден — дождитесь запуска движка")
+        if (!bin.exists()) error(str(R.string.xb_ffmpeg_missing))
         val pb = ProcessBuilder(listOf(bin.absolutePath) + args).redirectErrorStream(true)
         pb.environment().apply {
             put("LD_LIBRARY_PATH", listOf("python", "ffmpeg").joinToString(":") { File(base, "$it/usr/lib").absolutePath })
@@ -105,7 +105,7 @@ object FFmpegTool {
                 } else line.append(c.toChar())
             }
             val code = p.waitFor()
-            if (code != 0) error("ffmpeg завершился с ошибкой $code\n" + tail.joinToString("\n"))
+            if (code != 0) error(str(R.string.xb_ffmpeg_failed, code, tail.joinToString("\n")))
         } finally {
             running.remove(id)
         }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="quality_names">
+        <item>Best available</item>
+        <item>4K (2160p)</item>
+        <item>2K (1440p)</item>
+        <item>Full HD (1080p)</item>
+        <item>HD (720p)</item>
+        <item>480p</item>
+        <item>360p</item>
+        <item>Audio only</item>
+    </string-array>
+    <string-array name="quality_values">
+        <item>best</item><item>2160</item><item>1440</item><item>1080</item>
+        <item>720</item><item>480</item><item>360</item><item>audio</item>
+    </string-array>
+
+    <string-array name="container_names"><item>MP4 (compatible)</item><item>MKV</item></string-array>
+    <string-array name="container_values"><item>mp4</item><item>mkv</item></string-array>
+
+    <string-array name="audio_names"><item>M4A (AAC)</item><item>MP3</item><item>OPUS</item></string-array>
+    <string-array name="audio_values"><item>m4a</item><item>mp3</item><item>opus</item></string-array>
+
+    <string-array name="rate_names">
+        <item>Unlimited</item><item>1 MB/s</item><item>2 MB/s</item><item>5 MB/s</item><item>10 MB/s</item>
+    </string-array>
+    <string-array name="rate_values"><item>0</item><item>1M</item><item>2M</item><item>5M</item><item>10M</item></string-array>
+
+    <string-array name="theme_names"><item>System</item><item>Light</item><item>Dark</item></string-array>
+    <string-array name="theme_values"><item>system</item><item>light</item><item>dark</item></string-array>
+    <string-array name="parallel_names"><item>1 (sequential)</item><item>2 at once</item><item>3 at once</item></string-array>
+    <string-array name="parallel_values"><item>1</item><item>2</item><item>3</item></string-array>
+    <string-array name="downloader_names"><item>Auto (recommended)</item><item>Always aria2c (multi-threaded)</item><item>Always standard (yt-dlp)</item></string-array>
+    <string-array name="downloader_values"><item>auto</item><item>aria2c</item><item>native</item></string-array>
+    <string-array name="conn_names"><item>4</item><item>8</item><item>16 (max)</item></string-array>
+    <string-array name="conn_values"><item>4</item><item>8</item><item>16</item></string-array>
+    <!-- yt-dlp filename templates -->
+    <string-array name="name_template_names">
+        <item>Title</item>
+        <item>Title [id]</item>
+        <item>Author — Title</item>
+        <item>Date — Title</item>
+        <item>Author — Date — Title</item>
+    </string-array>
+    <string-array name="name_template_values" translatable="false">
+        <item>%(title).200B.%(ext)s</item>
+        <item>%(title).120B [%(id)s].%(ext)s</item>
+        <item>%(uploader,channel|Unknown author).60B — %(title).120B.%(ext)s</item>
+        <item>%(upload_date>%Y-%m-%d|no date)s — %(title).120B.%(ext)s</item>
+        <item>%(uploader,channel|Unknown author).60B — %(upload_date>%Y-%m-%d|no date)s — %(title).100B.%(ext)s</item>
+    </string-array>
+</resources>

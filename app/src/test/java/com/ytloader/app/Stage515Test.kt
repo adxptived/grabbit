@@ -1,4 +1,8 @@
-package com.ytloader.app
+﻿package com.ytloader.app
+
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import com.ytloader.app.ui.ThumbPlan
 import com.ytloader.app.ui.ThumbPlan.Act
@@ -28,6 +32,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /** Проверки 5.15: файлы по прямой ссылке, картинки страниц, субтитры, сжатие, задачи без yt-dlp. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class Stage515Test {
 
     // ---------- Что по ссылке: страница, видео или файл ----------
@@ -500,11 +506,12 @@ class Stage515Test {
         """)
         val t = Subtitles.tracks(j)
         assertEquals(listOf("sub:ru", "sub:en", "auto:en-orig"), t.map { it.selector })
-        assertEquals("Русский", t[0].name)
-        assertEquals("Английский — автоматические", t[2].name)
+        val ruName = java.util.Locale.forLanguageTag("ru").getDisplayName(java.util.Locale.getDefault()).replaceFirstChar { it.uppercaseChar() }
+        assertEquals(ruName, t[0].name)
+        assertEquals(str(R.string.xa_sub_auto, Subtitles.langName("en")), t[2].name)
         val auto = Subtitles.tracks(JSONObject("""{"automatic_captions": {"de-orig": [{"ext":"vtt"}], "ru": [{"ext":"vtt"}], "en": [{"ext":"vtt"}]}}"""))
         assertEquals(listOf("auto:de-orig", "auto:ru"), auto.map { it.selector })
-        assertEquals("Русский — автоперевод", auto[1].name)
+        assertEquals(str(R.string.xa_sub_ru_autotrans), auto[1].name)
         assertTrue(Subtitles.tracks(JSONObject("{}")).isEmpty())
     }
 
@@ -558,9 +565,9 @@ class Stage515Test {
         assertFalse(task("subs").isLocalJob)
         listOf("mp3", "m4a", "trim", "compress").forEach { assertTrue(it, task(it).isLocalJob) }
         assertFalse(task(null).isLocalJob)
-        assertEquals("Загрузка файла", task("file").stageTitle)
-        assertEquals("Загрузка субтитров", task("subs").stageTitle)
-        assertEquals("Обработка", task("compress", Stage.POSTPROCESS).stageTitle)
+        assertEquals(str(R.string.xa_stage_file), task("file").stageTitle)
+        assertEquals(str(R.string.xa_stage_subs), task("subs").stageTitle)
+        assertEquals(str(R.string.adapter_obrabotka), task("compress", Stage.POSTPROCESS).stageTitle)
         assertEquals(Stage.VIDEO.title, task(null).stageTitle)
     }
 

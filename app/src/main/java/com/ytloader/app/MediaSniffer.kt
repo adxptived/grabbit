@@ -34,7 +34,7 @@ class MediaSniffer {
         if (!url.startsWith("http") || found.size >= LIMIT) return false
         val embed = hint == "iframe"
         val kind = if (embed) embedKind(url) ?: return false
-        else kindOf(url) ?: if (hint == "audio") "Звук" else "Видео"
+        else kindOf(url) ?: if (hint == "audio") str(R.string.adapter_zvuk_2) else str(R.string.home_video)
         if (!keys.add(dedupKey(url))) return false
         found += Item(url, kind, label(url, kind), embed)
         return true
@@ -58,7 +58,7 @@ class MediaSniffer {
         private val EMBEDS = listOf(
             "youtube.com/embed/" to "YouTube", "youtube-nocookie.com/embed/" to "YouTube",
             "player.vimeo.com/video/" to "Vimeo", "vk.com/video_ext" to "VK", "vkvideo.ru/video_ext" to "VK",
-            "rutube.ru/play/embed/" to "Rutube", "dzen.ru/embed/" to "Дзен", "ok.ru/videoembed/" to "OK",
+            "rutube.ru/play/embed/" to "Rutube", "dzen.ru/embed/" to str(R.string.xa_platform_dzen), "ok.ru/videoembed/" to "OK",
             "dailymotion.com/embed/" to "Dailymotion", "geo.dailymotion.com/player" to "Dailymotion",
             "player.twitch.tv" to "Twitch", "clips.twitch.tv/embed" to "Twitch", "coub.com/embed/" to "Coub",
             "streamable.com/e/" to "Streamable", "facebook.com/plugins/video" to "Facebook",
@@ -66,7 +66,7 @@ class MediaSniffer {
         )
 
         fun embedKind(url: String): String? =
-            EMBEDS.firstOrNull { (k, _) -> k in url.lowercase() }?.let { "Плеер " + it.second }
+            EMBEDS.firstOrNull { (k, _) -> k in url.lowercase() }?.let { str(R.string.xa_player_prefix, it.second) }
 
         /** Скрипт для страницы: видео- и аудиоэлементы, og:video и iframe-плееры → JSON [[url, hint]…] */
         const val SCAN_JS = "(function(){var o=[];function a(u,k){if(u&&/^https?:/.test(u))o.push([u,k]);}" +
@@ -98,7 +98,7 @@ class MediaSniffer {
             return when (ext) {
                 "m3u8" -> "HLS"
                 "mpd" -> "DASH"
-                "mp3", "m4a", "aac", "ogg", "opus" -> "Звук " + ext.uppercase()
+                "mp3", "m4a", "aac", "ogg", "opus" -> str(R.string.xa_kind_audio_ext, ext.uppercase())
                 else -> ext.uppercase()
             }
         }

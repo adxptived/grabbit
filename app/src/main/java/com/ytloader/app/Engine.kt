@@ -69,7 +69,7 @@ object Engine {
         } catch (e: Throwable) {
             AppLog.e("Engine", "Не удалось запустить движок", e)
             _state.value = State.Failed(e.message ?: e.toString())
-            initialized.completeExceptionally(IllegalStateException("Движок не запустился: ${e.message}", e))
+            initialized.completeExceptionally(IllegalStateException(str(R.string.xb_engine_start_failed, e.message), e))
             return@launch
         }
 
@@ -136,7 +136,7 @@ object Engine {
         return (versionAgeDays() ?: 0) > 90
     }
 
-    class BusyException : IllegalStateException("Идёт загрузка — обновите yt-dlp, когда она закончится")
+    class BusyException : IllegalStateException(str(R.string.xb_busy))
 
     /**
      * Обновление с повторами: сеть на телефоне (особенно с VPN) часто обрывается.
@@ -157,9 +157,9 @@ object Engine {
         if (latest != null && latest == current) {
             Prefs.lastUpdate = System.currentTimeMillis()
             if (current != Prefs.ytdlpVersion) Prefs.ytdlpVersion = current
-            return "Уже последняя версия ($current)".also { AppLog.i("Engine", it) }
+            return str(R.string.xb_already_latest, current).also { AppLog.i("Engine", it) }
         }
-        if (latest == null && background) throw java.io.IOException("GitHub не ответил — проверю обновления позже")
+        if (latest == null && background) throw java.io.IOException(str(R.string.xb_github_no_answer))
         // Ждём опросом, а не tryLock(timeout): ожидающий «писатель» в ReentrantReadWriteLock блокирует
         // новых «читателей» — превью и новые загрузки замирали бы на всё время ожидания
         var last: Throwable? = null
@@ -180,7 +180,7 @@ object Engine {
             // паузу между попытками ждём без блокировки — превью и загрузки в это время работают
             if (attempt < 3) Thread.sleep(attempt * 3000L)
         }
-        throw last ?: IllegalStateException("Не удалось обновить yt-dlp")
+        throw last ?: IllegalStateException(str(R.string.xb_update_failed))
     }
 
     /** Тег последнего выпуска yt-dlp (тот же адрес, что у youtubedl-android), с таймаутами. */
@@ -209,9 +209,9 @@ object Engine {
             Prefs.lastUpdate = System.currentTimeMillis()
             val v = readVersion(ctx)
             val text = when (status?.name) {
-                "DONE" -> "yt-dlp обновлён до $v"
-                "ALREADY_UP_TO_DATE" -> "Уже последняя версия ($v)"
-                else -> "Готово ($v)"
+                "DONE" -> str(R.string.xb_updated_to, v)
+                "ALREADY_UP_TO_DATE" -> str(R.string.xb_already_latest, v)
+                else -> str(R.string.xb_done_version, v)
             }
             AppLog.i("Engine", text)
             _state.value = State.Ready(v)
@@ -308,25 +308,25 @@ object Engine {
         val jsFailed = YtErrors.jsChallengeFailed(err)
         val lines = mutableListOf<String>()
         lines += "yt-dlp: " + version.ifEmpty { "?" }
-        lines += "JS-рантайм: " + when {
-            js == null -> "не определён"
-            js.startsWith("none") -> "нет ✗ — часть форматов YouTube недоступна"
-            jsFailed -> "$js — JS-проверка не решена ✗"
-            else -> "$js ✓"
+        lines += str(R.string.xb_check_js_runtime) + when {
+            js == null -> str(R.string.xb_check_js_undefined)
+            js.startsWith("none") -> str(R.string.xb_check_js_none)
+            jsFailed -> str(R.string.xb_check_js_failed, js)
+            else -> str(R.string.xb_check_js_ok, js)
         }
         lines += "Cookies: " + when {
-            !hasCookies -> "нет (вход не выполнен)"
-            "no longer valid" in err -> "устарели ✗ — войдите в YouTube заново"
-            else -> "есть"
+            !hasCookies -> str(R.string.xb_check_cookies_no_login)
+            "no longer valid" in err -> str(R.string.xb_check_cookies_stale)
+            else -> str(R.string.xb_check_cookies_yes)
         }
-        lines += "Клиент: " + client.ifEmpty { "по умолчанию" }
+        lines += str(R.string.xb_check_client) + client.ifEmpty { str(R.string.xb_default) }
         val fmt = out.lineSequence().map { it.trim() }.lastOrNull { it.contains('|') }?.split('|')
         lines += if (ok && fmt != null) {
             val h = fmt.getOrNull(0)?.toIntOrNull()
-            "Видео доступно ✓" + (if (h != null) " · ${h}p" else "") + " · " + codecName(fmt.getOrNull(1).orEmpty()) +
-                " · ${"%.1f".format(ms / 1000.0)} с"
-        } else if (ok) "Видео доступно ✓"
-        else "Ошибка ✗: " + YtErrors.human(err)
+            str(R.string.xb_check_video_ok) + (if (h != null) str(R.string.xb_check_height, h) else "") + " · " +
+                codecName(fmt.getOrNull(1).orEmpty()) + str(R.string.xb_check_sec, "%.1f".format(ms / 1000.0))
+        } else if (ok) str(R.string.xb_check_video_ok)
+        else str(R.string.xb_check_error, YtErrors.human(err))
         return lines.joinToString("\n")
     }
 

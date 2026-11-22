@@ -153,7 +153,7 @@ class DownloadService : Service() {
             AppLog.e(TAG, "Движок не готов", e)
             while (true) {
                 val t = DownloadRepo.claimNext() ?: break
-                DownloadRepo.update(t.id) { it.copy(status = Status.ERROR, message = "Движок не запустился", error = e.message) }
+                DownloadRepo.update(t.id) { it.copy(status = Status.ERROR, message = str(R.string.xb_engine_not_started), error = e.message) }
             }
             return
         }
@@ -180,7 +180,7 @@ class DownloadService : Service() {
                 break
             }
             awaitClaimable()
-            DownloadRepo.markQueued("В очереди", Wait.QUEUE) { NetworkGate.allowedFor(it) }
+            DownloadRepo.markQueued(str(R.string.dl_v_ocheredi), Wait.QUEUE) { NetworkGate.allowedFor(it) }
             AppLog.i(TAG, "Сеть появилась — продолжаю")
         }
     }
@@ -207,7 +207,7 @@ class DownloadService : Service() {
     private suspend fun cardInfo(task: DownloadTask): String? {
         val t = System.currentTimeMillis()
         if (InfoFetcher.isRunning(task.url)) DownloadRepo.update(task.id) {
-            if (it.status == Status.RUNNING && it.stage == Stage.CONNECTING) it.copy(message = "Получаю данные о видео…") else it
+            if (it.status == Status.RUNNING && it.stage == Stage.CONNECTING) it.copy(message = str(R.string.xb_getting_video_info)) else it
         }
         val info = InfoFetcher.forDownload(task.url, CARD_WAIT_MS) ?: return null
         val path = info.takeIf { !it.isPlaylist }?.infoJson ?: return null
@@ -224,7 +224,7 @@ class DownloadService : Service() {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!stoppedByUser(task.id)) fail(task, "Не удалось проверить доступные качества", e.message.orEmpty())
+            if (!stoppedByUser(task.id)) fail(task, str(R.string.xb_quality_check_failed), e.message.orEmpty())
             return null
         }
         if (info.file != null) return task
@@ -232,16 +232,16 @@ class DownloadService : Service() {
         val chosen = options.firstOrNull { it.height == task.preferredHeight }
             ?: options.firstOrNull()?.takeIf { task.allowBestFallback }
         if (chosen == null && options.isEmpty() && !task.allowBestFallback) {
-            if (!stoppedByUser(task.id)) fail(task, "Не удалось определить разрешения видео", "Нет данных о форматах")
+            if (!stoppedByUser(task.id)) fail(task, str(R.string.xb_video_resolution_failed), str(R.string.xb_no_format_data))
             return null
         }
         DownloadRepo.update(task.id) { current ->
             if (current.status != Status.RUNNING) current
             else if (chosen == null && options.isNotEmpty()) current.copy(
-                status = Status.PAUSED, message = "Выберите доступное качество", availableHeights = options.map { it.height },
+                status = Status.PAUSED, message = str(R.string.xb_choose_available_quality), availableHeights = options.map { it.height },
             )
             else current.copy(
-                title = info.title, quality = chosen?.label ?: "Лучшее",
+                title = info.title, quality = chosen?.label ?: str(R.string.ui_main_luchshee),
                 selector = chosen?.let { Formats.videoSelector(it.height, exact = true) } ?: Formats.bestSelector(),
                 preferredHeight = 0, availableHeights = emptyList(),
                 infoJson = info.infoJson, expectedSize = chosen?.size ?: 0,
@@ -329,10 +329,10 @@ class DownloadService : Service() {
             Engine.logWarnings(TAG, resp.err)
             if (stoppedByUser(id)) return
 
-            val file = finalFile(dir, resultFile) ?: error("Файл не найден после загрузки")
+            val file = finalFile(dir, resultFile) ?: error(str(R.string.xb_file_not_found))
 
             DownloadRepo.update(id) {
-                it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0)
+                it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f, speed = "", speedBps = 0, eta = 0)
             }
             val saved = Saver.save(this, file, task.folder, saveProgress(id))
             val size = file.length()
@@ -369,7 +369,7 @@ class DownloadService : Service() {
             if (useAria && errText.contains("aria2c", true)) {
                 // aria2c не справился — повторяем тем же заданием через стандартный загрузчик
                 AppLog.w(TAG, "aria2c ошибся (${e.message?.lineSequence()?.lastOrNull { it.isNotBlank() }}), повторяю стандартным загрузчиком")
-                DownloadRepo.update(id) { it.copy(message = "Повтор стандартным загрузчиком…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                DownloadRepo.update(id) { it.copy(message = str(R.string.xb_retry_native), stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
                 tracks.remove(id)
                 dir.deleteRecursively()
                 return runTask(task, forceNative = true, afterUpdate = afterUpdate, noInfoJson = noInfoJson, clientIdx = clientIdx)
@@ -377,7 +377,7 @@ class DownloadService : Service() {
             if (infoFile != null) {
                 // ссылки в сохранённом JSON могли устареть — пробуем с полным анализом
                 AppLog.w(TAG, "Быстрый старт не удался, повторяю с полным анализом: ${e.message?.lineSequence()?.lastOrNull { it.isNotBlank() }}")
-                DownloadRepo.update(id) { it.copy(message = "Повтор…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                DownloadRepo.update(id) { it.copy(message = str(R.string.xb_retry), stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
                 tracks.remove(id)
                 return runTask(task, forceNative = forceNative, afterUpdate = afterUpdate, noInfoJson = true, clientIdx = clientIdx)
             }
@@ -396,7 +396,7 @@ class DownloadService : Service() {
                 AppLog.w(TAG, "Субтитры не скачались — повторяю без них: ${YtErrors.lastError(raw)}")
                 DownloadRepo.update(id) {
                     if (it.status != Status.RUNNING) it
-                    else it.copy(noSubs = true, message = "Субтитры недоступны — качаю без них…", stage = Stage.CONNECTING)
+                    else it.copy(noSubs = true, message = str(R.string.xb_no_subs_retry), stage = Stage.CONNECTING)
                 }
                 tracks.remove(id)
                 val again = DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return
@@ -410,8 +410,8 @@ class DownloadService : Service() {
                     AppLog.w(TAG, "Выбранного формата нет — повторяю с лучшим доступным ($soft)")
                     DownloadRepo.update(id) {
                         if (it.status != Status.RUNNING) it
-                        else it.copy(selector = soft, quality = it.quality + " → доступное",
-                            message = "Нужного качества нет — качаю лучшее доступное…", stage = Stage.CONNECTING,
+                        else it.copy(selector = soft, quality = it.quality + str(R.string.xb_quality_fallback),
+                            message = str(R.string.xb_best_available_retry), stage = Stage.CONNECTING,
                             progress = 0f, partProgress = 0f)
                     }
                     tracks.remove(id)
@@ -425,7 +425,7 @@ class DownloadService : Service() {
                 val stale = System.currentTimeMillis() - Prefs.lastUpdate > 6 * 60 * 60 * 1000L
                 if (!afterUpdate && stale) {
                     AppLog.w(TAG, "403 от YouTube — пробую обновить yt-dlp (${Prefs.ytdlpVersion})")
-                    DownloadRepo.update(id) { it.copy(message = "Обновляю yt-dlp…", stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
+                    DownloadRepo.update(id) { it.copy(message = str(R.string.xb_updating_ytdlp), stage = Stage.CONNECTING, progress = 0f, partProgress = 0f) }
                     // только если yt-dlp больше ничем не занят: ожидание блокировало бы остальные загрузки
                     if (runCatching { Engine.update(applicationContext, waitMs = 0) }.onFailure { AppLog.w(TAG, "Обновить не удалось: ${it.message}") }.isSuccess) {
                         tracks.remove(id)
@@ -437,7 +437,7 @@ class DownloadService : Service() {
                     val next = clients[clientIdx + 1]
                     AppLog.w(TAG, "403 с клиентом «${client.ifEmpty { "по умолчанию" }}» — пробую «${next.ifEmpty { "по умолчанию" }}»")
                     DownloadRepo.update(id) {
-                        it.copy(message = "YouTube отказал, пробую другой способ (${clientIdx + 2}/${clients.size})…",
+                        it.copy(message = str(R.string.xb_youtube_refused, clientIdx + 2, clients.size),
                             stage = Stage.CONNECTING, progress = 0f, partProgress = 0f)
                     }
                     tracks.remove(id)
@@ -452,7 +452,7 @@ class DownloadService : Service() {
                 AppLog.w(TAG, "Ссылка со страницы отклонена (${YtErrors.lastError(raw).take(120)}) — пробую через адрес страницы")
                 DownloadRepo.update(id) {
                     if (it.status != Status.RUNNING) it
-                    else it.copy(url = task.referer, message = "Ссылка устарела — ищу видео на странице заново…",
+                    else it.copy(url = task.referer, message = str(R.string.xb_link_expired),
                         stage = Stage.CONNECTING, progress = 0f, partProgress = 0f)
                 }
                 tracks.remove(id)
@@ -501,18 +501,18 @@ class DownloadService : Service() {
         // сеть есть — пауза перед повтором, чтобы не долбить сайт; поток воркера не блокируется,
         // а пауза или отмена во время ожидания срабатывают сразу
         val waitSec = n * 3
-        val hint = if (NetworkGate.noInternet()) "сеть без доступа в интернет" else "обрыв связи"
+        val hint = if (NetworkGate.noInternet()) str(R.string.xb_net_no_internet) else str(R.string.xb_net_disconnected)
         val useIpv4 = ipv4 || (n >= 2 && !Prefs.forceIpv4 && "timed out" in YtErrors.errorPart(raw).lowercase())
         if (useIpv4 && !ipv4) AppLog.i(TAG, "Повторные таймауты — следующая попытка через IPv4")
         AppLog.w(TAG, "Сетевая ошибка ($n): $last — повтор через $waitSec с")
         DownloadRepo.update(id) {
             if (it.status != Status.RUNNING) it
-            else it.copy(stage = Stage.WAITING, message = "Повтор через $waitSec с: $hint…", speed = "", speedBps = 0, eta = 0)
+            else it.copy(stage = Stage.WAITING, message = str(R.string.xb_retry_in, waitSec, hint), speed = "", speedBps = 0, eta = 0)
         }
         tracks.remove(id)
         if (!stillRunningAfter(id, waitSec * 1000L)) return true
         val t = DownloadRepo.get(id)?.takeIf { it.status == Status.RUNNING } ?: return true
-        DownloadRepo.update(id) { if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = "Подключение…") else it }
+        DownloadRepo.update(id) { if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = str(R.string.dl_podklyuchenie)) else it }
         again(t, useIpv4)
         return true
     }
@@ -538,7 +538,7 @@ class DownloadService : Service() {
                 quality = FileProbe.qualityLabel(name, mime), section = null,
                 // добавлено списком ссылок — названия ещё нет: имя файла или заголовок страницы
                 title = if (it.title == it.url || it.title.isBlank()) title ?: name else it.title,
-                stage = Stage.CONNECTING, message = "Подключение…", progress = 0f, partProgress = 0f,
+                stage = Stage.CONNECTING, message = str(R.string.dl_podklyuchenie), progress = 0f, partProgress = 0f,
             )
         }
         return DownloadRepo.get(task.id)?.takeIf { it.status == Status.RUNNING }
@@ -567,7 +567,7 @@ class DownloadService : Service() {
         val headers = fileHeaders(task)
         try {
             DownloadRepo.update(id) {
-                if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = "Подключение…", part = 1, parts = 1) else it
+                if (it.status == Status.RUNNING) it.copy(stage = Stage.CONNECTING, message = str(R.string.dl_podklyuchenie), part = 1, parts = 1) else it
             }
             val rf = FileProbe.probe(task.url, headers)
             if (stoppedByUser(id)) return
@@ -596,7 +596,7 @@ class DownloadService : Service() {
                     title = if (it.title == it.url || it.title.isBlank()) name else it.title,
                     quality = if (it.quality.isBlank()) FileProbe.qualityLabel(name, rf.mime) else it.quality,
                     expectedSize = if (rf.size > 0) rf.size else it.expectedSize, total = rf.size.coerceAtLeast(0),
-                    stage = Stage.VIDEO, message = "Загрузка файла",
+                    stage = Stage.VIDEO, message = str(R.string.xb_downloading_file),
                 )
             }
             var lastUi = 0L
@@ -621,7 +621,7 @@ class DownloadService : Service() {
                         stage = Stage.VIDEO, part = 1, parts = 1, progress = pct, partProgress = pct,
                         downloaded = done, total = if (total > 0) total else 0, speedBps = speed, speed = speedText(speed),
                         eta = if (speed > 0 && total > done) (total - done) / speed else 0, connections = used,
-                        message = "Загрузка файла",
+                        message = str(R.string.xb_downloading_file),
                     )
                 }
             }
@@ -635,7 +635,7 @@ class DownloadService : Service() {
             }
             if (stoppedByUser(id)) return
             DownloadRepo.update(id) {
-                it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f, speed = "", speedBps = 0, eta = 0, connections = 0)
+                it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f, speed = "", speedBps = 0, eta = 0, connections = 0)
             }
             if (rf.isImage) ThumbCache.fromImageFile(id, out)
             val saved = Saver.save(this, out, task.folder, saveProgress(id))
@@ -644,7 +644,7 @@ class DownloadService : Service() {
             AppLog.i(TAG, "Готово за ${durationText(sec)}: ${saved.path} (${Formats.sizeText(size)})")
             DownloadRepo.update(id) {
                 it.copy(
-                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f, message = "Готово",
+                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f, message = str(R.string.adapter_gotovo),
                     fileSize = size, downloaded = size, total = size, finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                     speed = "", speedBps = 0, eta = 0, connections = 0,
@@ -703,7 +703,7 @@ class DownloadService : Service() {
         try {
             DownloadRepo.update(id) {
                 if (it.status != Status.RUNNING) it
-                else it.copy(stage = Stage.VIDEO, part = 1, parts = 1, progress = 0f, partProgress = 0f, message = "Загрузка субтитров…")
+                else it.copy(stage = Stage.VIDEO, part = 1, parts = 1, progress = 0f, partProgress = 0f, message = str(R.string.xb_downloading_subs))
             }
             dir.listFiles()?.forEach { it.deleteRecursively() }
             val infoFile = task.infoJson?.let { File(it) }?.takeIf {
@@ -734,7 +734,7 @@ class DownloadService : Service() {
                 fail(task, str(if (busy) R.string.subs_err_429 else R.string.subs_err_none), resp.err.ifEmpty { "no subtitle file" })
                 return
             }
-            DownloadRepo.update(id) { if (it.status == Status.RUNNING) it.copy(stage = Stage.POSTPROCESS, progress = 60f, message = "Обработка…") else it }
+            DownloadRepo.update(id) { if (it.status == Status.RUNNING) it.copy(stage = Stage.POSTPROCESS, progress = 60f, message = str(R.string.adapter_obrabotka)) else it }
             val ext = got.extension.lowercase()
             val text = if (ext == "vtt" || ext == "srt") got.readText()
             else {
@@ -750,12 +750,12 @@ class DownloadService : Service() {
             val code = sel.lang.removeSuffix("-orig")
             val outFile = if (task.job == "text") File(dir, "$base.$code.txt").apply { writeText(Subtitles.toText(cues)) }
             else File(dir, "$base.$code.srt").apply { writeText(Subtitles.toSrt(cues)) }
-            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f) }
+            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f) }
             val saved = Saver.save(this, outFile, task.folder, null)
             AppLog.i(TAG, "Субтитры готовы: ${saved.path} (${cues.size} реплик)")
             DownloadRepo.update(id) {
                 it.copy(
-                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f, message = "Готово",
+                    status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f, message = str(R.string.adapter_gotovo),
                     fileSize = outFile.length(), finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                 )
@@ -786,7 +786,7 @@ class DownloadService : Service() {
     private fun runJob(task: DownloadTask, dir: File) {
         val id = task.id
         try {
-            DownloadRepo.update(id) { it.copy(stage = Stage.CONNECTING, message = "Готовлю файл…", progress = 0f) }
+            DownloadRepo.update(id) { it.copy(stage = Stage.CONNECTING, message = str(R.string.xb_preparing_file), progress = 0f) }
             val src = Uri.parse(task.url)
             val name = (task.title.ifBlank { "file" }).replace(Regex("[\\\\/:*?\"<>|%]"), "_").take(100)
             val srcExt = sourceName(src).substringAfterLast('.', "").lowercase().takeIf { it.length in 2..4 } ?: "mp4"
@@ -806,7 +806,7 @@ class DownloadService : Service() {
                 val pending = File(dir, "input.$srcExt.copying")
                 try {
                     inp.use { i -> pending.outputStream().use { i.copyTo(it, 1 shl 20) } }
-                    if (!pending.renameTo(input)) error("Не удалось подготовить исходный файл")
+                    if (!pending.renameTo(input)) error(str(R.string.xb_source_prepare_failed))
                 } finally {
                     pending.delete()
                 }
@@ -820,12 +820,12 @@ class DownloadService : Service() {
                 else -> ""
             }
             val out = File(dir, "$name$suffix.${FFmpegTool.outExt(job, input.name)}")
-            if (out.absolutePath == input.absolutePath) error("Имя результата совпало с исходным")
+            if (out.absolutePath == input.absolutePath) error(str(R.string.xb_same_result_name))
             DownloadRepo.update(id) {
                 it.copy(stage = Stage.POSTPROCESS, message = when (job) {
-                    "trim" -> "Вырезаю фрагмент…"
-                    "compress" -> "Сжимаю видео до ${height}p…"
-                    else -> "Конвертирую в ${job.uppercase()}…"
+                    "trim" -> str(R.string.xb_trimming)
+                    "compress" -> str(R.string.xb_compressing, height)
+                    else -> str(R.string.xb_converting, job.uppercase())
                 })
             }
             val hint = trim?.let { it.second - it.first } ?: 0L
@@ -847,8 +847,8 @@ class DownloadService : Service() {
                 FFmpegTool.run(this, id, FFmpegTool.args(job, input, out, trim, cover, height, encoder = "mpeg4"), hint, onPct)
             }
             if (stoppedByUser(id)) return
-            if (!out.exists() || out.length() == 0L) error("ffmpeg не создал файл")
-            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = "Сохраняю в «Загрузки»…", progress = 100f) }
+            if (!out.exists() || out.length() == 0L) error(str(R.string.xb_ffmpeg_no_output))
+            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f) }
             val saved = Saver.save(this, out, task.folder, saveProgress(id))
             AppLog.i(TAG, "Готово: ${saved.path} (${Formats.sizeText(out.length())})")
             // сжатие, которое не уменьшило файл (видео и так маленькое), — честно об этом
@@ -857,7 +857,7 @@ class DownloadService : Service() {
             DownloadRepo.update(id) {
                 it.copy(
                     status = Status.DONE, stage = Stage.FINISHED, progress = 100f, partProgress = 100f,
-                    message = if (notSmaller) "Готово · файл не стал меньше" else "Готово",
+                    message = if (notSmaller) str(R.string.xb_done_not_smaller) else str(R.string.adapter_gotovo),
                     fileSize = out.length(), finishedAt = System.currentTimeMillis(),
                     resultUri = saved.uri.toString(), mime = saved.mime, savedPath = saved.path,
                 )
@@ -869,7 +869,7 @@ class DownloadService : Service() {
         } catch (e: Throwable) {
             if (stoppedByUser(id)) return
             AppLog.e(TAG, "Обработка «${task.title}» не удалась", e)
-            fail(task, "Не удалось обработать файл: " + (e.message?.lineSequence()?.firstOrNull() ?: e.toString()), e.message ?: e.toString())
+            fail(task, str(R.string.xb_process_failed, e.message?.lineSequence()?.firstOrNull() ?: e.toString()), e.message ?: e.toString())
         }
     }
 
@@ -1089,7 +1089,7 @@ class DownloadService : Service() {
         POST_STAGES.entries.firstOrNull { l.startsWith(it.key) }?.let { (_, text) ->
             val stage = if (l.startsWith("[Merger]")) Stage.MERGING else Stage.POSTPROCESS
             DownloadRepo.update(id) {
-                it.copy(stage = stage, message = text, progress = 100f, partProgress = 100f, speed = "", speedBps = 0, eta = 0)
+                it.copy(stage = stage, message = str(text), progress = 100f, partProgress = 100f, speed = "", speedBps = 0, eta = 0)
             }
             return
         }
@@ -1104,7 +1104,7 @@ class DownloadService : Service() {
             if (tr.part == 0) tr.part = 1
             DownloadRepo.update(id) {
                 it.copy(stage = stageFor(task, tr), progress = pct, partProgress = pct, downloaded = bps,
-                    message = "Фрагмент: ${DownloadService.durationText(t)} из ${DownloadService.durationText(len)}")
+                    message = str(R.string.xb_fragment_progress, DownloadService.durationText(t), DownloadService.durationText(len)))
             }
             return
         }
@@ -1159,7 +1159,7 @@ class DownloadService : Service() {
                     stage = stage, part = tr.part, parts = tr.parts, connections = 0,
                     partProgress = pct, progress = overall(tr, pct),
                     total = total, downloaded = (total * pct / 100).toLong(),
-                    speed = speedTxt.replace("iB", "Б").replace("B/s", "Б/с"),
+                    speed = speedTxt.replace("iB", str(R.string.xb_unit_b)).replace("B/s", str(R.string.xb_unit_bs)),
                     speedBps = bps, eta = allEta, fragment = frag,
                     message = stage.title,
                 )
@@ -1205,7 +1205,7 @@ class DownloadService : Service() {
             if (now - last >= UI_INTERVAL) {
                 last = now
                 val pct = (f * 100).toInt().coerceIn(0, 100)
-                DownloadRepo.update(id) { it.copy(message = "Сохраняю в «Загрузки»… $pct%", partProgress = pct.toFloat()) }
+                DownloadRepo.update(id) { it.copy(message = str(R.string.xb_saving_progress, pct), partProgress = pct.toFloat()) }
             }
         }
     }
@@ -1279,7 +1279,7 @@ class DownloadService : Service() {
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
         AppLog.w(TAG, "Система остановила фоновые загрузки (лимит Android на 6 часов) — ставлю на паузу")
-        DownloadRepo.pauseAll(reason = "Лимит Android на фоновую работу — нажмите «Продолжить»", includeScheduled = false)
+        DownloadRepo.pauseAll(reason = str(R.string.xb_background_limit), includeScheduled = false)
         // остановиться нужно за несколько секунд, иначе система завершит приложение с ошибкой
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -1319,8 +1319,7 @@ class DownloadService : Service() {
             if (expected <= 0) MIN_FREE else maxOf(MIN_FREE, (expected * 2.1).toLong() + MIN_FREE - alreadyHave)
 
         fun noSpaceText(need: Long, free: Long): String =
-            "Мало места: нужно ≈ ${Formats.bytes(need)}, свободно ${Formats.bytes(free)}. " +
-                "Освободите место или очистите кэш (Настройки → Очистить кэш)"
+            str(R.string.xb_no_space, Formats.bytes(need), Formats.bytes(free))
 
         /** «1080|avc1.640028|mp4a.40.2» → «1080p · H.264 · AAC» */
         fun actualText(line: String, audioOnly: Boolean): String? {
@@ -1344,9 +1343,10 @@ class DownloadService : Service() {
 
         /** «Готово», «Готово · без субтитров», «Готово · 720p — выбранного качества не было». */
         fun doneMessage(t: DownloadTask, actual: String?): String = buildString {
-            append("Готово")
-            if (t.quality.endsWith("→ доступное") && actual != null) append(" · ").append(actual.substringBefore(" · ")).append(" — выбранного качества не было")
-            if (t.noSubs) append(" · без субтитров")
+            append(str(R.string.adapter_gotovo))
+            if (t.quality.endsWith(str(R.string.xb_quality_fallback)) && actual != null)
+                append(str(R.string.xb_no_quality_suffix, actual.substringBefore(" · ")))
+            if (t.noSubs) append(str(R.string.xb_no_subs_suffix))
         }
 
         /**
@@ -1425,17 +1425,17 @@ class DownloadService : Service() {
         }
 
         private val POST_STAGES = linkedMapOf(
-            "[Merger]" to "Склеиваю видео и звук…",
-            "[ExtractAudio]" to "Конвертирую звук…",
-            "[VideoConvertor]" to "Конвертирую видео…",
-            "[FixupM3u8]" to "Исправляю поток…",
-            "[FixupM4a]" to "Исправляю звук…",
-            "[ThumbnailsConvertor]" to "Готовлю обложку…",
-            "[EmbedThumbnail]" to "Добавляю обложку…",
-            "[EmbedSubtitle]" to "Добавляю субтитры…",
-            "[SponsorBlock]" to "Ищу рекламные вставки…",
-            "[ModifyChapters]" to "Вырезаю рекламу…",
-            "[Metadata]" to "Записываю метаданные…",
+            "[Merger]" to R.string.xb_post_merger,
+            "[ExtractAudio]" to R.string.xb_post_extract_audio,
+            "[VideoConvertor]" to R.string.xb_post_video_convert,
+            "[FixupM3u8]" to R.string.xb_post_fixup_m3u8,
+            "[FixupM4a]" to R.string.xb_post_fixup_m4a,
+            "[ThumbnailsConvertor]" to R.string.xb_post_thumbnails,
+            "[EmbedThumbnail]" to R.string.xb_post_embed_thumbnail,
+            "[EmbedSubtitle]" to R.string.xb_post_embed_subtitle,
+            "[SponsorBlock]" to R.string.xb_post_sponsorblock,
+            "[ModifyChapters]" to R.string.xb_post_modify_chapters,
+            "[Metadata]" to R.string.xb_post_metadata,
         )
 
         fun start(ctx: Context) {
@@ -1462,21 +1462,21 @@ class DownloadService : Service() {
 
         fun etaText(sec: Long): String = when {
             sec <= 0 -> ""
-            sec < 60 -> "${sec} с"
-            sec < 3600 -> "${sec / 60} мин ${sec % 60} с"
-            else -> "${sec / 3600} ч ${(sec % 3600) / 60} мин"
+            sec < 60 -> str(R.string.xb_sec_short, sec)
+            sec < 3600 -> str(R.string.xb_min_sec, sec / 60, sec % 60)
+            else -> str(R.string.xb_hour_min, sec / 3600, (sec % 3600) / 60)
         }
 
         fun durationText(sec: Long): String = when {
-            sec < 60 -> "${sec} с"
+            sec < 60 -> str(R.string.xb_sec_short, sec)
             sec < 3600 -> "%d:%02d".format(sec / 60, sec % 60)
             else -> "%d:%02d:%02d".format(sec / 3600, (sec % 3600) / 60, sec % 60)
         }
 
         fun speedText(bps: Long): String = when {
             bps <= 0 -> ""
-            bps >= 1024 * 1024 -> "%.1f МБ/с".format(bps / 1048576.0)
-            else -> "%.0f КБ/с".format(bps / 1024.0)
+            bps >= 1024 * 1024 -> str(R.string.xb_speed_mb).format(bps / 1048576.0)
+            else -> str(R.string.xb_speed_kb).format(bps / 1024.0)
         }
 
         /** Понятное объяснение частых ошибок yt-dlp (D10: по строкам «ERROR:» и целым фразам). */

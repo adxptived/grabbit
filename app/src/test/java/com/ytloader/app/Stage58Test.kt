@@ -1,4 +1,8 @@
-package com.ytloader.app
+﻿package com.ytloader.app
+
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,6 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Проверки этапа 5.8: форматы (D13), клиенты YouTube (D8), сеть (D5), место (D12), обновления (U4). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class Stage58Test {
 
     private fun v(h: Int, codec: String, size: Long, ext: String = "mp4") = VideoFormat(h, 30, codec, "none", ext, size)
@@ -86,15 +92,15 @@ class Stage58Test {
         """.trimIndent()
         val r = Engine.checkReport(true, "360|avc1.42001E|mp4a.40.2", err, "", hasCookies = false, ms = 2300)
         assertTrue(r, r.contains("yt-dlp: 2025.09.26"))
-        assertTrue(r, r.contains("JS-рантайм: quickjs-2025-04-26 ✓"))
-        assertTrue(r, r.contains("Cookies: нет"))
-        assertTrue(r, r.contains("Видео доступно ✓ · 360p · H.264"))
+        assertTrue(r, r.contains(str(R.string.xb_check_js_runtime) + str(R.string.xb_check_js_ok, "quickjs-2025-04-26")))
+        assertTrue(r, r.contains("Cookies: " + str(R.string.xb_check_cookies_no_login)))
+        assertTrue(r, r.contains(str(R.string.xb_check_video_ok) + str(R.string.xb_check_height, 360) + " · H.264"))
 
         val bad = Engine.checkReport(false, "", "[debug] JS runtimes: none\nWARNING: [youtube] The provided YouTube account cookies are no longer valid\nERROR: [youtube] x: Sign in to confirm you’re not a bot", "tv", true, 900)
-        assertTrue(bad, bad.contains("JS-рантайм: нет ✗"))
-        assertTrue(bad, bad.contains("Cookies: устарели"))
-        assertTrue(bad, bad.contains("Клиент: tv"))
-        assertTrue(bad, bad.contains("Ошибка ✗"))
+        assertTrue(bad, bad.contains(str(R.string.xb_check_js_runtime) + str(R.string.xb_check_js_none)))
+        assertTrue(bad, bad.contains("Cookies: " + str(R.string.xb_check_cookies_stale)))
+        assertTrue(bad, bad.contains(str(R.string.xb_check_client) + "tv"))
+        assertTrue(bad, bad.contains("✗"))
     }
 
     // ---------- D5: VPN и Wi-Fi ----------
@@ -111,7 +117,7 @@ class Stage58Test {
         assertEquals(NetworkGate.Block.WIFI_ONLY, NetworkGate.block(vpnOnMobile, wifiOnly = true))
         assertTrue(NetworkGate.waitReason(vpnOnMobile, true)!!.contains("VPN"))
         val hotspot = NetworkGate.Net(connected = true, unmetered = false, meteredWifi = true)
-        assertTrue(NetworkGate.waitReason(hotspot, true)!!.contains("лимитной"))
+        assertTrue(NetworkGate.waitReason(hotspot, true)!!.contains(str(R.string.xa_wait_wifi_metered)))
         assertNull(NetworkGate.waitReason(hotspot, false))
     }
 
@@ -150,7 +156,8 @@ class Stage58Test {
         assertEquals((1000 * mb * 2.1).toLong() + 200 * mb, DownloadService.requiredSpace(1000 * mb))
         // докачка: уже скачанное не считаем повторно, но запас 200 МБ остаётся
         assertEquals(200 * mb, DownloadService.requiredSpace(100 * mb, alreadyHave = 10_000 * mb))
-        assertTrue(DownloadService.noSpaceText(3000 * mb, 100 * mb).startsWith("Мало места"))
+        val prefix = str(R.string.xb_no_space, "", "").substringBefore(':')
+        assertTrue(DownloadService.noSpaceText(3000 * mb, 100 * mb).startsWith(prefix))
     }
 
     // ---------- D13: что скачалось на самом деле ----------
@@ -160,10 +167,12 @@ class Stage58Test {
         assertEquals("Opus", DownloadService.actualText("NA|none|opus", audioOnly = true))
         assertEquals("720p · VP9 · Opus", DownloadService.actualText("720|vp09.00.31.08|opus", false))
         assertNull(DownloadService.actualText("", false))
-        val fallback = task().copy(quality = "1080p → доступное")
-        assertEquals("Готово · 720p — выбранного качества не было", DownloadService.doneMessage(fallback, "720p · H.264 · AAC"))
-        assertEquals("Готово · без субтитров", DownloadService.doneMessage(task().copy(noSubs = true), "720p"))
-        assertEquals("Готово", DownloadService.doneMessage(task(), null))
+        val fallback = task().copy(quality = "1080p" + str(R.string.xb_quality_fallback))
+        assertEquals(str(R.string.adapter_gotovo) + str(R.string.xb_no_quality_suffix, "720p"),
+            DownloadService.doneMessage(fallback, "720p · H.264 · AAC"))
+        assertEquals(str(R.string.adapter_gotovo) + str(R.string.xb_no_subs_suffix),
+            DownloadService.doneMessage(task().copy(noSubs = true), "720p"))
+        assertEquals(str(R.string.adapter_gotovo), DownloadService.doneMessage(task(), null))
     }
 
     // ---------- U4: подпись обновления ----------

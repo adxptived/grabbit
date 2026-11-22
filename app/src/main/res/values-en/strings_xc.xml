@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI strings extracted from code (CrashReport, home screen, local files, adapters, task sheet) -->
+<resources>
+    <!-- Crash report text (shown on the error screen and in the share sheet) -->
+    <string name="xc_report_time">Time: %1$s</string>
+    <string name="xc_report_version">Version: %1$s (%2$d)</string>
+    <string name="xc_report_thread">Thread: %1$s</string>
+    <string name="xc_report_nonfatal">Non-fatal: %1$s</string>
+    <string name="xc_report_collected">Report collected: %1$s</string>
+    <string name="xc_report_no_crashes">=== No crashes ===</string>
+    <string name="xc_report_last_error">=== Last error ===</string>
+    <string name="xc_report_error_n">=== Error %1$d ===</string>
+    <string name="xc_report_unreadable">(unreadable)</string>
+    <string name="xc_report_log_tail">=== Last log lines ===</string>
+    <string name="xc_share_subject">Grabbit %1$s — error report</string>
+    <string name="xc_share_text">Grabbit %1$s error report</string>
+    <string name="xc_report_build_failed">Failed to build report: %1$s</string>
+
+    <!-- Word forms for counters -->
+    <string name="xc_plural_ssylku">link</string>
+    <string name="xc_plural_ssylki">links</string>
+    <string name="xc_plural_ssylok">links</string>
+    <string name="xc_plural_kartinka">image</string>
+    <string name="xc_plural_kartinki">images</string>
+    <string name="xc_plural_kartinok">images</string>
+    <string name="xc_plural_fayl">file</string>
+    <string name="xc_plural_fayla">files</string>
+    <string name="xc_plural_faylov">files</string>
+
+    <!-- Other -->
+    <string name="xc_cover_save_failed">Failed to save cover</string>
+    <string name="xc_quality_fragment">" · clip"</string>
+    <string name="xc_paste">Paste</string>
+</resources>
