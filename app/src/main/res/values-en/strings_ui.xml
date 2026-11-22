@@ -331,6 +331,8 @@
     <string name="task_ssylka_skopirovana">Link copied</string>
     <string name="task_fayl_udalen">File deleted</string>
     <string name="task_zapis_ubrana_fayl_ne">Entry removed (file not found)</string>
+    <string name="del_failed">Could not delete the file. The entry is still in Downloads.</string>
+    <string name="del_partial">Deleted: %1$d. Could not delete: %2$d.</string>
     <string name="sheet_na_pauze">Paused</string>
     <string name="sheet_skopirovano">Copied</string>
     <string name="sheet_ubrat">Remove</string>
@@ -489,4 +491,17 @@
     <string name="pref_proxy_address_hint">HTTP or SOCKS5 without a username and password</string>
     <string name="pref_proxy_invalid">Enter a proxy address without a username and password, such as http://host:8080 or socks5://host:1080</string>
     <string name="pref_proxy_socks_section">Choose an HTTP proxy to download a clip. FFmpeg does not support SOCKS5.</string>
+
+    <!-- Downloads: kind filter and grid view -->
+    <string name="dl_vid">Videos · %1$s</string>
+    <string name="dl_vid_2">Videos</string>
+    <string name="dl_zvuk_f">Audio · %1$s</string>
+    <string name="dl_zvuk_f_2">Audio</string>
+    <string name="dl_fayly">Files · %1$s</string>
+    <string name="dl_fayly_2">Files</string>
+    <string name="dl_vid_setka">Show as grid</string>
+    <string name="dl_vid_spisok">Show as list</string>
+    <string name="dl_actions_for_file">Actions for %1$s</string>
+    <string name="dl_search_hint">Title, site, format, or quality</string>
+    <string name="dl_reset_filters">Reset filters</string>
 </resources>

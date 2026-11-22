@@ -200,7 +200,7 @@ object FileProbe {
         }
     }
 
-    private fun validator(c: HttpURLConnection): String? =
+    internal fun validator(c: HttpURLConnection): String? =
         c.getHeaderField("ETag")?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("W/") }
             ?: c.getHeaderField("Last-Modified")?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -451,12 +451,20 @@ internal class FileDownloader(
     fun run(rf: RemoteFile) {
         out.parentFile?.mkdirs()
         val saved = readState()
-        val same = saved != null && saved.first == rf.size && saved.second == stateTag(rf) && part.exists()
-        if (rf.size >= SPLIT_MIN && rf.ranges && connections > 1) {
-            val segs = saved?.third?.takeIf { same && it.isNotEmpty() && part.length() == rf.size } ?: split(rf.size)
+        val same = rf.validator != null && saved != null && saved.first == rf.size &&
+            saved.second == stateTag(rf) && part.exists()
+        if (rf.validator != null && rf.size >= SPLIT_MIN && rf.ranges && connections > 1) {
+            val segs = saved?.third?.takeIf { segments ->
+                same && part.length() == rf.size && segments.size in 1..MAX_CONNECTIONS &&
+                    segments.first().start == 0L && segments.last().end == rf.size - 1 &&
+                    segments.all { s -> s.start in 0..s.end && s.end < rf.size &&
+                        s.done.get() in 0..(s.end - s.start + 1) } &&
+                    segments.zipWithNext().all { (a, b) -> a.end + 1 == b.start }
+            } ?: split(rf.size)
             try {
                 segmented(rf, segs)
                 finish(rf.size)
+                onProgress(rf.size, rf.size, 0)
                 return
             } catch (e: RangeIgnored) {
                 // сервер всё же отдаёт только целиком — с начала одним соединением
@@ -464,8 +472,9 @@ internal class FileDownloader(
                 part.delete(); state.delete()
             }
         }
-        single(rf, resume = same && saved?.third.isNullOrEmpty())
-        finish(rf.size)
+        val total = single(rf, resume = same && saved?.third.isNullOrEmpty())
+        finish(total)
+        onProgress(out.length(), out.length(), 0)
     }
 
     private fun split(size: Long): List<Seg> {
@@ -493,7 +502,8 @@ internal class FileDownloader(
         errors.firstOrNull { it is RangeIgnored }?.let { throw it }
         errors.firstOrNull { it is HttpStatusException }?.let { throw it }
         errors.peek()?.let { throw it }
-        onProgress(rf.size, rf.size, 0)
+        val received = segs.sumOf { it.done.get() }
+        if (received != rf.size) throw Incomplete(received, rf.size)
     }
 
     private fun runSegment(rf: RemoteFile, s: Seg, errors: ConcurrentLinkedQueue<Throwable>) {
@@ -506,9 +516,10 @@ internal class FileDownloader(
                 val c = request(rf, from, s.end)
                 try {
                     val code = c.responseCode
-                    if (code == 200) throw RangeIgnored()
+                    if (code == 200 || code == 416) throw RangeIgnored()
                     if (code != 206) throw status(c, code)
-                    if (!validRange(c, from, s.end, rf.size)) throw RangeIgnored()
+                    if (!validRange(c, from, s.end, rf.size) ||
+                        FileProbe.validator(c)?.let { it != rf.validator } == true) throw RangeIgnored()
                     RandomAccessFile(part, "rw").use { raf ->
                         raf.seek(from)
                         c.inputStream.use { inp ->
@@ -539,35 +550,40 @@ internal class FileDownloader(
         }
     }
 
-    private fun single(rf: RemoteFile, resume: Boolean) {
+    private fun single(rf: RemoteFile, resume: Boolean): Long {
         var have = if (resume) part.length() else { part.delete(); 0L }
         var total = rf.size
+        var validator = rf.validator.takeIf { have > 0 }
         var attempt = 0
-        writeState(rf, emptyList())
         val buf = ByteArray(bufferSize)
         var lastReport = 0L
         while (true) {
             if (halted()) throw Stopped()
             val before = have
             try {
-                val c = request(rf, if (have > 0) have else -1, -1)
+                val c = request(rf.copy(validator = validator), if (have > 0) have else -1, -1)
                 try {
                     val code = c.responseCode
                     if (code == 416 && have > 0) {
-                        // всё уже скачано — или файл на сервере сменился: тогда заново
-                        if (total in 1..have) return
                         part.delete(); have = 0; continue
                     }
                     if (code !in 200..299) throw status(c, code)
-                    if (code == 206 && !validRange(c, have, -1, total)) {
+                    val responseValidator = FileProbe.validator(c)
+                    if (code == 206 && (!validRange(c, have, -1, if (have > 0) total else -1L) ||
+                            (have > 0 && responseValidator != null && responseValidator != validator))) {
                         if (have == 0L) throw IOException("Invalid Content-Range")
                         part.delete(); have = 0; continue
                     }
                     val append = code == 206 && have > 0
-                    if (!append) have = 0
-                    if (code == 206) FileProbe.totalFromRange(c.getHeaderField("Content-Range")).takeIf { it > 0 }?.let { total = it }
-                    else c.getHeaderField("Content-Length")?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { total = it }
+                    if (!append) {
+                        have = 0
+                        validator = responseValidator
+                    }
+                    total = if (code == 206) FileProbe.totalFromRange(c.getHeaderField("Content-Range"))
+                    else c.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
                     FileOutputStream(part, append).use { os ->
+                        if (!append) writeState(rf.copy(size = total, validator = validator), emptyList())
+                        onProgress(have, total, 1)
                         c.inputStream.use { inp ->
                             while (!halted()) {
                                 val n = inp.read(buf)
@@ -580,9 +596,8 @@ internal class FileDownloader(
                         }
                     }
                     if (halted()) throw Stopped()
-                    if (total > 0 && have < total) throw IOException("unexpected end of stream")
-                    onProgress(have, if (total > 0) total else have, 0)
-                    return
+                    if (total >= 0 && have != total) throw Incomplete(have, total)
+                    return total
                 } finally {
                     conns.remove(c)
                     c.disconnect()
@@ -591,11 +606,11 @@ internal class FileDownloader(
                 throw e
             } catch (e: IOException) {
                 if (halted()) throw Stopped()
-                if (have > before) attempt = 0
+                if (validator != null && have > before) attempt = 0
                 val fatal = e is HttpStatusException && !FileErrors.retryable(e.code)
                 if (fatal || ++attempt > retries) throw e
                 pause(attempt)
-                have = part.length()
+                have = if (validator != null) part.length() else 0L
             }
         }
     }
@@ -635,7 +650,7 @@ internal class FileDownloader(
     private fun finish(size: Long) {
         if (stopped) throw Stopped()
         val have = part.length()
-        if (size > 0 && have != size) throw Incomplete(have, size)
+        if (size >= 0 && have != size) throw Incomplete(have, size)
         if (out.exists()) out.delete()
         if (!part.renameTo(out)) throw IOException(str(R.string.xb_rename_failed, part.name))
         state.delete()

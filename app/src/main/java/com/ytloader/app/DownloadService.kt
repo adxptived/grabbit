@@ -61,8 +61,10 @@ class DownloadService : Service() {
         var lastUi = 0L
         var lastLine = ""
         var lastPct = 0f
+        var destination = ""
         /** Размеры частей (видео, звук) в байтах: из info.json, затем — по факту загрузки. 0 — неизвестно. */
         val sizes = LongArray(2)
+        val received = LongArray(2)
         /** Общий прогресс не идёт назад, даже когда уточнились размеры частей. */
         var lastOverall = 0f
     }
@@ -342,7 +344,8 @@ class DownloadService : Service() {
             val file = finalFile(dir, resultFile) ?: error(str(R.string.xb_file_not_found))
 
             DownloadRepo.update(id) {
-                it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f, speed = "", speedBps = 0, eta = 0)
+                it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), partProgress = 0f,
+                    speed = "", speedBps = 0, eta = 0, connections = 0)
             }
             val saved = Saver.save(this, file, task.folder, saveProgress(id))
             val size = file.length()
@@ -615,43 +618,75 @@ class DownloadService : Service() {
             var mark = -1L
             var markAt = 0L
             var bps = 0.0
+            val progressLock = Any()
+            var lastBytes = -1L
+            var lastDataAt = android.os.SystemClock.elapsedRealtime()
             val d = FileDownloader(
                 out, FileProbe.headersFor(rf.url, task.url, headers), conns,
                 bufferSize = Prefs.fileBufferBytes, endpoint = proxy,
             ) progress@{ done, total, used ->
-                val now = System.currentTimeMillis()
-                if (mark < 0) { mark = done; markAt = now }
-                if (now - markAt >= 1000) {
-                    val inst = (done - mark) * 1000.0 / (now - markAt)
-                    bps = if (bps <= 0.0) inst else bps * 0.7 + inst * 0.3
-                    mark = done; markAt = now
-                }
-                if (now - lastUi < UI_INTERVAL && (total <= 0 || done < total)) return@progress
-                lastUi = now
-                val pct = if (total > 0) (done * 100f / total).coerceIn(0f, 100f) else 0f
-                val speed = bps.toLong().coerceAtLeast(0)
-                DownloadRepo.update(id) {
-                    if (it.status != Status.RUNNING) it
-                    else it.copy(
-                        stage = Stage.VIDEO, part = 1, parts = 1, progress = pct, partProgress = pct,
-                        downloaded = done, total = if (total > 0) total else 0, speedBps = speed, speed = speedText(speed),
-                        eta = if (speed > 0 && total > done) (total - done) / speed else 0, connections = used,
-                        message = str(R.string.xb_downloading_file),
-                    )
+                synchronized(progressLock) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (done != lastBytes) {
+                        if (done < lastBytes || now - lastDataAt >= FILE_STALL_MS) {
+                            mark = -1
+                            bps = 0.0
+                            lastUi = 0
+                        }
+                        lastBytes = done
+                        lastDataAt = now
+                    }
+                    if (mark < 0) { mark = done; markAt = now }
+                    if (now - markAt >= 1000) {
+                        val inst = (done - mark) * 1000.0 / (now - markAt)
+                        bps = if (bps <= 0.0) inst else bps * 0.7 + inst * 0.3
+                        mark = done; markAt = now
+                    }
+                    if (used > 0 && now - lastUi < UI_INTERVAL && (total <= 0 || done < total)) return@progress
+                    lastUi = now
+                    val pct = if (total > 0) (done * 100f / total).coerceIn(0f, 99f) else 0f
+                    val speed = if (used > 0) bps.toLong().coerceAtLeast(0) else 0L
+                    DownloadRepo.update(id) {
+                        if (it.status != Status.RUNNING) it
+                        else it.copy(
+                            stage = Stage.VIDEO, part = 1, parts = 1, progress = pct, partProgress = pct,
+                            downloaded = done, total = if (total > 0) total else 0, speedBps = speed, speed = speedText(speed),
+                            eta = if (speed > 0 && total > done) (total - done) / speed else 0, connections = used,
+                            message = str(R.string.xb_downloading_file),
+                        )
+                    }
                 }
             }
             FileTransfers.register(id, d)
+            val idleProgress = scope.launch {
+                while (isActive) {
+                    delay(1000)
+                    synchronized(progressLock) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastDataAt >= FILE_STALL_MS && bps > 0) {
+                            mark = -1
+                            bps = 0.0
+                            DownloadRepo.update(id) {
+                                if (it.status == Status.RUNNING && it.stage == Stage.VIDEO)
+                                    it.copy(speed = "", speedBps = 0, eta = 0) else it
+                            }
+                        }
+                    }
+                }
+            }
             try {
                 // пауза или отмена между проверкой и регистрацией — не начинаем
                 if (stoppedByUser(id)) return
                 redirected = rf.url != FileProbe.normalize(task.url)
                 d.run(rf)
             } finally {
+                idleProgress.cancel()
                 FileTransfers.unregister(id, d)
             }
             if (stoppedByUser(id)) return
             DownloadRepo.update(id) {
-                it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f, speed = "", speedBps = 0, eta = 0, connections = 0)
+                it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), partProgress = 0f,
+                    speed = "", speedBps = 0, eta = 0, connections = 0)
             }
             if (rf.isImage) ThumbCache.fromImageFile(id, out)
             val saved = Saver.save(this, out, task.folder, saveProgress(id))
@@ -769,8 +804,8 @@ class DownloadService : Service() {
             val code = sel.lang.removeSuffix("-orig")
             val outFile = if (task.job == "text") File(dir, "$base.$code.txt").apply { writeText(Subtitles.toText(cues)) }
             else File(dir, "$base.$code.srt").apply { writeText(Subtitles.toSrt(cues)) }
-            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f) }
-            val saved = Saver.save(this, outFile, task.folder, null)
+            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), partProgress = 0f) }
+            val saved = Saver.save(this, outFile, task.folder, saveProgress(id))
             AppLog.i(TAG, "Субтитры готовы: ${saved.path} (${cues.size} реплик)")
             DownloadRepo.update(id) {
                 it.copy(
@@ -867,7 +902,7 @@ class DownloadService : Service() {
             }
             if (stoppedByUser(id)) return
             if (!out.exists() || out.length() == 0L) error(str(R.string.xb_ffmpeg_no_output))
-            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), progress = 100f) }
+            DownloadRepo.update(id) { it.copy(stage = Stage.SAVING, message = str(R.string.xb_saving), partProgress = 0f) }
             val saved = Saver.save(this, out, task.folder, saveProgress(id))
             AppLog.i(TAG, "Готово: ${saved.path} (${Formats.sizeText(out.length())})")
             // сжатие, которое не уменьшило файл (видео и так маленькое), — честно об этом
@@ -1098,24 +1133,38 @@ class DownloadService : Service() {
         if (l.startsWith("[download] Destination:") || l.contains("[download] Resuming download")) {
             val name = l.substringAfter("Destination:").trim().lowercase()
             if (TEMP_EXT.any { name.endsWith(".$it") }) return  // субтитры/обложка
-            if (l.startsWith("[download] Destination:")) { tr.part++; tr.lastPct = 0f }
+            if (l.startsWith("[download] Destination:") && name != tr.destination) {
+                tr.part = if (tr.destination.isEmpty()) tr.part.coerceAtLeast(1) else (tr.part + 1).coerceAtMost(tr.parts)
+                tr.destination = name
+                tr.lastPct = 0f
+            }
             val stage = stageFor(task, tr)
             DownloadRepo.update(id) {
-                it.copy(stage = stage, part = tr.part, parts = tr.parts, partProgress = 0f, message = stage.title)
+                it.copy(stage = stage, part = tr.part, parts = tr.parts, partProgress = 0f, message = stage.title,
+                    downloaded = tr.received.sum(), total = transferTotal(tr), speed = "", speedBps = 0, eta = 0)
             }
             return
         }
 
-        if (l.contains("has already been downloaded")) {
-            tr.part++
-            DownloadRepo.update(id) { it.copy(part = tr.part, partProgress = 100f, progress = overall(tr, 100f)) }
+        if (l.startsWith("[download]") && l.endsWith("has already been downloaded")) {
+            val name = l.removePrefix("[download]").removeSuffix("has already been downloaded").trim().lowercase()
+            if (TEMP_EXT.any { name.endsWith(".$it") }) return
+            if (name != tr.destination) {
+                tr.part = if (tr.destination.isEmpty()) tr.part.coerceAtLeast(1) else (tr.part + 1).coerceAtMost(tr.parts)
+                tr.destination = name
+            }
+            tr.received[tr.part - 1] = tr.sizes[tr.part - 1]
+            tr.lastPct = 100f
+            DownloadRepo.update(id) { it.copy(stage = stageFor(task, tr), part = tr.part, partProgress = 100f,
+                progress = overall(tr, 100f), downloaded = tr.received.sum(), total = transferTotal(tr),
+                speed = "", speedBps = 0, eta = 0) }
             return
         }
 
         POST_STAGES.entries.firstOrNull { l.startsWith(it.key) }?.let { (_, text) ->
             val stage = if (l.startsWith("[Merger]")) Stage.MERGING else Stage.POSTPROCESS
             DownloadRepo.update(id) {
-                it.copy(stage = stage, message = str(text), progress = 100f, partProgress = 100f, speed = "", speedBps = 0, eta = 0)
+                it.copy(stage = stage, message = str(text), speed = "", speedBps = 0, eta = 0, connections = 0)
             }
             return
         }
@@ -1147,6 +1196,7 @@ class DownloadService : Service() {
             else if (pct + 50f < tr.lastPct && tr.part < tr.parts) tr.part++
             tr.lastPct = pct
             noteSize(tr, total)
+            tr.received[tr.part - 1] = done
             val now2 = System.currentTimeMillis()
             if (now2 - tr.lastUi < UI_INTERVAL) return
             tr.lastUi = now2
@@ -1155,7 +1205,7 @@ class DownloadService : Service() {
             DownloadRepo.update(id) {
                 it.copy(
                     stage = stage, part = tr.part, parts = tr.parts, partProgress = pct, progress = overall(tr, pct),
-                    total = total, downloaded = done, speedBps = bps, speed = speedText(bps), eta = allEta,
+                    total = transferTotal(tr), downloaded = tr.received.sum(), speedBps = bps, speed = speedText(bps), eta = allEta,
                     connections = conn, fragment = "", message = stage.title,
                 )
             }
@@ -1176,7 +1226,10 @@ class DownloadService : Service() {
             if (tr.part == 0) tr.part = 1
             tr.lastPct = pct
             // у фрагментных потоков (HLS/DASH) «~» — оценка, она плавает; верим только точному размеру
-            if (!l.contains(" of ~")) noteSize(tr, total)
+            if (!l.contains(" of ~")) {
+                noteSize(tr, total)
+                tr.received[tr.part - 1] = (total * pct / 100).toLong()
+            }
             val stage = stageFor(task, tr)
             val bps = parseSpeed(speedTxt)
             val allEta = overallEta(tr, pct, bps, eta)
@@ -1184,7 +1237,7 @@ class DownloadService : Service() {
                 it.copy(
                     stage = stage, part = tr.part, parts = tr.parts, connections = 0,
                     partProgress = pct, progress = overall(tr, pct),
-                    total = total, downloaded = (total * pct / 100).toLong(),
+                    total = transferTotal(tr), downloaded = tr.received.sum(),
                     speed = speedTxt.replace("iB", str(R.string.xb_unit_b)).replace("B/s", str(R.string.xb_unit_bs)),
                     speedBps = bps, eta = allEta, fragment = frag,
                     message = stage.title,
@@ -1193,7 +1246,8 @@ class DownloadService : Service() {
         } else if (libProgress > 0f) {
             if (tr.part == 0) tr.part = 1
             DownloadRepo.update(id) {
-                it.copy(partProgress = libProgress, progress = overall(tr, libProgress), eta = libEta, stage = stageFor(task, tr))
+                it.copy(partProgress = libProgress, progress = overall(tr, libProgress),
+                    eta = overallEta(tr, libProgress, it.speedBps, libEta), stage = stageFor(task, tr))
             }
         }
     }
@@ -1207,20 +1261,24 @@ class DownloadService : Service() {
     /** Общий прогресс по долям частей в байтах; не убывает в пределах попытки. */
     private fun overall(tr: Track, pct: Float): Float {
         val v = overallProgress(tr.parts, tr.part, pct, tr.sizes)
-        tr.lastOverall = maxOf(tr.lastOverall, v)
+        tr.lastOverall = maxOf(tr.lastOverall, v.coerceAtMost(99f))
         return tr.lastOverall
     }
 
     /** Точный размер текущей части — из строки прогресса (он надёжнее оценки из info.json). */
     private fun noteSize(tr: Track, total: Long) {
-        if (total > 0 && tr.parts == 2 && tr.part in 1..2) tr.sizes[tr.part - 1] = total
+        if (total > 0 && tr.part in 1..tr.parts) tr.sizes[tr.part - 1] = total
     }
+
+    private fun transferTotal(tr: Track): Long =
+        if ((0 until tr.parts).all { tr.sizes[it] > 0 }) tr.sizes.sum() else 0
 
     /** Время до конца всей задачи (видео + звук), а не только текущей части. */
     private fun overallEta(tr: Track, pct: Float, bps: Long, partEta: Long): Long {
-        if (tr.parts < 2 || tr.part >= 2 || bps <= 0) return partEta
-        val audio = tr.sizes[1].takeIf { it > 0 } ?: return partEta
-        return partEta + audio / bps
+        if (tr.parts < 2 || tr.part >= 2) return partEta.coerceAtLeast(0)
+        if (bps <= 0 || (pct < 100f && partEta <= 0)) return 0
+        val audio = tr.sizes[1].takeIf { it > 0 } ?: return 0
+        return partEta.coerceAtLeast(0) + audio / bps
     }
 
     /** Прогресс копирования в «Загрузки» — для файлов в несколько ГБ это десятки секунд. */
@@ -1228,9 +1286,9 @@ class DownloadService : Service() {
         var last = 0L
         return { f ->
             val now = System.currentTimeMillis()
-            if (now - last >= UI_INTERVAL) {
+            if (now - last >= UI_INTERVAL || f >= 1f) {
                 last = now
-                val pct = (f * 100).toInt().coerceIn(0, 100)
+                val pct = (f * 100).toInt().coerceIn(0, 99)
                 DownloadRepo.update(id) { it.copy(message = str(R.string.xb_saving_progress, pct), partProgress = pct.toFloat()) }
             }
         }
@@ -1336,6 +1394,7 @@ class DownloadService : Service() {
         const val ACTION_ALLOW_MOBILE = "com.ytloader.ALLOW_MOBILE"
         const val EXTRA_ID = "id"
         private const val UI_INTERVAL = 350L
+        private const val FILE_STALL_MS = 2500L
         private const val MIN_FREE = 200L * 1024 * 1024
         /** Сколько ждать ответа карточки видео, прежде чем анализировать ссылку самой загрузке. */
         private const val CARD_WAIT_MS = 45_000L
@@ -1353,6 +1412,17 @@ class DownloadService : Service() {
 
         fun noSpaceText(need: Long, free: Long): String =
             str(R.string.xb_no_space, Formats.bytes(need), Formats.bytes(free))
+
+        /** Одновременно показываем только совместимые этапы. Для одного сохранения доступен процент копии. */
+        internal fun summaryProgress(running: List<DownloadTask>): Float? {
+            val single = running.singleOrNull()
+            if (single?.stage == Stage.SAVING) return single.partProgress
+            if (single?.isLocalJob == true && single.stage == Stage.POSTPROCESS) return single.progress
+            if (running.isEmpty() || running.any {
+                    it.stage !in listOf(Stage.VIDEO, Stage.AUDIO) || it.progress <= 0f
+                }) return null
+            return running.map { it.progress }.average().toFloat()
+        }
 
         /** «1080|avc1.640028|mp4a.40.2» → «1080p · H.264 · AAC» */
         fun actualText(line: String, audioOnly: Boolean): String? {

@@ -365,6 +365,28 @@ class Stage515Test {
         assertEquals(FileKind.FILE, rf.kind)
     }
 
+    @Test fun fileChangesSizeBetweenProbeAndGet() {
+        val old = server(16_384)
+        val current = server(24_576)
+        val metadata = FileProbe.probe(old.url()).copy(url = current.url())
+        val target = outFile()
+        val seen = mutableListOf<Pair<Long, Long>>()
+        FileDownloader(target, emptyMap(), retries = 0) { have, total, _ -> seen += have to total }.run(metadata)
+        assertEquals(24_576L to 24_576L, seen.last())
+        assertArrayEquals(current.data, target.readBytes())
+    }
+
+    @Test fun unversionedPartialFileRestartsFromBeginning() {
+        val current = server(16_384).apply { data.fill(1) }
+        val metadata = FileProbe.probe(current.url()).copy(validator = null)
+        val target = outFile()
+        val loader = FileDownloader(target, emptyMap(), retries = 0)
+        loader.part.writeBytes(ByteArray(8192))
+        loader.state.writeText("grabbit-parts 1\n16384 -\n")
+        loader.run(metadata)
+        assertArrayEquals(current.data, target.readBytes())
+    }
+
     @Test fun downloadSmallFile() {
         val s = server(150_000)
         val out = outFile()

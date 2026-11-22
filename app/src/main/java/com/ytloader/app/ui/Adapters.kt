@@ -20,6 +20,7 @@ import com.ytloader.app.R
 import com.ytloader.app.Stage
 import com.ytloader.app.Status
 import com.ytloader.app.databinding.ItemEntryBinding
+import com.ytloader.app.databinding.ItemGridBinding
 import com.ytloader.app.databinding.ItemTaskBinding
 
 fun formatDuration(sec: Long): String {
@@ -114,7 +115,7 @@ class TasksAdapter(
                 Stage.VIDEO, Stage.AUDIO -> {
                     val sizes = when {
                         t.total > 0 -> "${Formats.bytes(t.downloaded)} / ${Formats.bytes(t.total)}"
-                        t.isFileJob -> Formats.bytes(t.downloaded)
+                        t.isFileJob || t.downloaded > 0 -> Formats.bytes(t.downloaded)
                         else -> "%.1f%%".format(t.progress)
                     }
                     val right = listOfNotNull(
@@ -187,16 +188,17 @@ class TasksAdapter(
             else -> when (t.status) {
             Status.QUEUED, Status.RUNNING -> R.drawable.ic_pause to str(R.string.adapter_pauza)
             Status.PAUSED -> R.drawable.ic_play to str(R.string.adapter_prodolzhit)
-            Status.DONE -> (if (t.opensAsMedia) R.drawable.ic_play else R.drawable.ic_open) to str(R.string.adapter_otkryt)
+            Status.DONE -> (if (downloadKind(t) != 3) R.drawable.ic_play else R.drawable.ic_open) to str(R.string.adapter_otkryt)
             Status.ERROR, Status.CANCELED -> R.drawable.ic_retry to str(R.string.adapter_povtorit)
             }
         }
         b.actionBtn.setIconResource(icon)
         b.actionBtn.contentDescription = desc
+        b.actionBtn.visibility = if (t.status != Status.DONE || t.hasSavedFile) View.VISIBLE else View.GONE
         b.actionBtn.setOnClickListener { onPrimary(current(h, t)) }
 
         val cancelable = t.isActive || t.status == Status.PAUSED
-        val deletable = t.status == Status.DONE && t.resultUri != null
+        val deletable = t.hasSavedFile
         // активные — «Отменить», готовые — «Удалить видео», остальное — по долгому нажатию
         b.secondBtn.visibility = if (cancelable || deletable) View.VISIBLE else View.GONE
         b.secondBtn.setIconResource(if (deletable) R.drawable.ic_delete else R.drawable.ic_close)
@@ -206,7 +208,11 @@ class TasksAdapter(
         }
 
         b.root.setOnClickListener { onClick(current(h, t)) }
-        b.root.setOnLongClickListener { onSecondary(current(h, t), b.secondBtn); true }
+        b.root.setOnLongClickListener { anchor ->
+            val task = current(h, t)
+            if (task.isActive || task.status == Status.PAUSED) onClick(task) else onSecondary(task, anchor)
+            true
+        }
     }
 
     /** После обновлений «только прогресс» в обработчиках — свежая копия задачи, а не та, что была при привязке. */
@@ -278,4 +284,48 @@ fun shortViews(v: Long): String = when {
     v >= 1_000_000 -> str(R.string.adapter_1f_mln_prosm).format(v / 1e6)
     v >= 1_000 -> str(R.string.adapter_0f_tys_prosm).format(v / 1e3)
     else -> str(R.string.adapter_prosm, v)
+}
+
+/** Готовые загрузки сеткой-галереей: крупная обложка, тип файла, открытие тапом. */
+class GridAdapter(
+    private val onClick: (DownloadTask) -> Unit,
+    private val onSecondary: (DownloadTask, View) -> Unit,
+) : ListAdapter<DownloadTask, GridAdapter.VH>(DIFF) {
+
+    class VH(val b: ItemGridBinding) : RecyclerView.ViewHolder(b.root)
+
+    private var submitted = emptyList<DownloadTask>()
+
+    fun submit(list: List<DownloadTask>) {
+        if (list == submitted) return
+        submitted = list
+        submitList(list.ifEmpty { null })
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(ItemGridBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val t = getItem(position)
+        // та же обложка, что и в списке: из кэша на диске, без повторной загрузки
+        h.b.gridThumb.showThumb(com.ytloader.app.ThumbCache.model(t), t.id)
+        val ext = downloadExtension(t).uppercase().takeIf { it.length in 2..5 }
+            ?: downloadMime(t)?.substringAfter('/')?.uppercase()?.take(5).orEmpty()
+        h.b.gridBadge.text = ext
+        h.b.gridBadge.visibility = if (ext.isEmpty()) View.GONE else View.VISIBLE
+        h.b.gridTitle.text = t.title
+        h.b.gridSize.text = t.fileSize.takeIf { it > 0 }?.let(Formats::bytes)
+        h.b.gridSize.visibility = if (t.fileSize > 0) View.VISIBLE else View.GONE
+        h.b.gridActions.contentDescription = str(R.string.dl_actions_for_file, t.title)
+        h.b.gridActions.setOnClickListener { v -> onSecondary(t, v) }
+        h.b.root.setOnClickListener { onClick(t) }
+        h.b.root.setOnLongClickListener { v -> onSecondary(t, v); true }
+    }
+
+    private companion object {
+        val DIFF = object : androidx.recyclerview.widget.DiffUtil.ItemCallback<DownloadTask>() {
+            override fun areItemsTheSame(old: DownloadTask, new: DownloadTask) = old.id == new.id
+            override fun areContentsTheSame(old: DownloadTask, new: DownloadTask) = old == new
+        }
+    }
 }

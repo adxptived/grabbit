@@ -283,7 +283,8 @@ object TaskSteps {
         }
         // у обработки файла с телефона прогресс ffmpeg — тоже доля этапа
         val downloading = key == Stage.VIDEO || key == Stage.AUDIO || (t.isLocalJob && key == Stage.POSTPROCESS)
-        val fraction = if (downloading && t.partProgress > 0f && !(t.isFileJob && t.total <= 0)) t.partProgress / 100f else -1f
+        val fraction = if (key == Stage.SAVING ||
+            (downloading && t.partProgress > 0f && !(t.isFileJob && t.total <= 0))) t.partProgress / 100f else -1f
         val mode = when (t.status) {
             Status.DONE -> StepProgressView.Mode.DONE
             Status.RUNNING -> StepProgressView.Mode.RUNNING

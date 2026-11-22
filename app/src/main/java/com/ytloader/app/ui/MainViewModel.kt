@@ -24,6 +24,10 @@ import kotlinx.coroutines.withContext
  */
 class MainViewModel(private val saved: androidx.lifecycle.SavedStateHandle) : ViewModel() {
 
+    internal var pendingDeleteConsent: android.os.Bundle?
+        get() = saved["pending_delete_consent"]
+        set(value) { saved["pending_delete_consent"] = value }
+
 
     sealed interface Screen {
         data object Idle : Screen

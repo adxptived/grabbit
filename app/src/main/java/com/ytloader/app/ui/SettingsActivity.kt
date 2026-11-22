@@ -118,6 +118,9 @@ class SettingsFragment : PreferenceFragmentCompat() {
         listView.overScrollMode = android.view.View.OVER_SCROLL_NEVER
         // без полоски прокрутки справа в карточке настроек
         listView.isVerticalScrollBarEnabled = false
+        // разделители между секциями убраны: и так есть фиолетовые заголовки групп
+        setDivider(null)
+        setDividerHeight(0)
     }
 
     private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {

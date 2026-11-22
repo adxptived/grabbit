@@ -151,6 +151,14 @@ class Stage59Test {
         assertEquals(42f, DownloadService.overallProgress(1, 1, 42f, LongArray(2)), 0.01f)
     }
 
+    @Test fun savingShowsCopyProgressAndMixedStagesHaveNoCombinedPercentage() {
+        val download = task("download", Status.RUNNING).copy(stage = Stage.VIDEO, progress = 63f)
+        val saving = task("saving", Status.RUNNING).copy(stage = Stage.SAVING, progress = 99f, partProgress = 24f)
+        assertEquals(24f, DownloadService.summaryProgress(listOf(saving)))
+        assertEquals(63f, DownloadService.summaryProgress(listOf(download)))
+        assertNull(DownloadService.summaryProgress(listOf(download, saving)))
+    }
+
     @Test fun formatSizesFromInfoJson() {
         val f = Files.createTempFile("info", ".json").toFile()
         try {

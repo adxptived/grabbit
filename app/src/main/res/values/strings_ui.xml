@@ -382,6 +382,8 @@
     <string name="update_perm_title">Разрешить установку обновлений?</string>
     <string name="update_perm_text">Android попросит включить «Установка неизвестных приложений» для Grabbit — без этого обновление не установится. Файл уже скачивается.</string>
     <string name="del_ne_podtverzhdeno">Файл не удалён: удаление не подтверждено</string>
+    <string name="del_failed">Не удалось удалить файл. Запись осталась в загрузках.</string>
+    <string name="del_partial">Удалено: %1$d. Не удалось удалить: %2$d.</string>
     <string name="del_nuzhno_podtverzhdenie">Файл не удалён: Android требует подтверждения — удалите его из приложения «Файлы» или галереи</string>
     <string name="sheet_ubrano">Убрано из списка</string>
     <string name="sheet_vernut">Вернуть</string>
@@ -489,4 +491,17 @@
     <string name="pref_proxy_address_hint">HTTP или SOCKS5 без логина и пароля</string>
     <string name="pref_proxy_invalid">Введите адрес прокси без логина и пароля, например http://host:8080 или socks5://host:1080</string>
     <string name="pref_proxy_socks_section">Для скачивания фрагмента через прокси выберите HTTP. FFmpeg не поддерживает SOCKS5.</string>
+
+    <!-- Загрузки: фильтр по типу и сетка -->
+    <string name="dl_vid">Видео · %1$s</string>
+    <string name="dl_vid_2">Видео</string>
+    <string name="dl_zvuk_f">Звук · %1$s</string>
+    <string name="dl_zvuk_f_2">Звук</string>
+    <string name="dl_fayly">Файлы · %1$s</string>
+    <string name="dl_fayly_2">Файлы</string>
+    <string name="dl_vid_setka">Показать сеткой</string>
+    <string name="dl_vid_spisok">Показать списком</string>
+    <string name="dl_actions_for_file">Действия с файлом %1$s</string>
+    <string name="dl_search_hint">Название, сайт, формат или качество</string>
+    <string name="dl_reset_filters">Сбросить фильтры</string>
 </resources>

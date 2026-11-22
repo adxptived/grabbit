@@ -70,6 +70,11 @@ object Prefs {
     val nativeBuffer get() = if (turbo) "4M" else if (eco) "512K" else "1M"
     val fileBufferBytes get() = if (turbo) 262144 else if (eco) 32768 else 65536
 
+    /** Сетка-галерея готовых загрузок вместо списка */
+    var downloadsGrid: Boolean
+        get() = sp.getBoolean("downloads_grid", false)
+        set(v) = sp.edit().putBoolean("downloads_grid", v).apply()
+
     // Файл
     val embedThumbnail get() = bool("embed_thumbnail", true)
     val embedMetadata get() = bool("embed_metadata", true)

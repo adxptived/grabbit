@@ -4,12 +4,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.ClipData
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ytloader.app.ui.MainActivity
+import com.ytloader.app.ui.TaskActions
+import com.ytloader.app.ui.savedContentUri
 
 object Notifications {
     const val CH_PROGRESS = "progress"
@@ -51,7 +53,10 @@ object Notifications {
     /** Отпечаток содержимого сводного уведомления: если не изменился — уведомление не перестраиваем. */
     fun summaryKey(): String = DownloadRepo.tasks.value
         .filter { it.status == Status.RUNNING || it.status == Status.QUEUED }
-        .joinToString("|") { "${it.id}:${it.status}:${it.stage}:${it.progress.toInt()}:${it.speedBps / 102_400}:${it.eta}:${it.message}:${it.wait}" } +
+        .joinToString("|") {
+            val bytes = if (it.isFileJob && it.total <= 0) it.downloaded else 0L
+            "${it.id}:${it.status}:${it.stage}:${it.progress.toInt()}:$bytes:${it.speedBps / 102_400}:${it.eta}:${it.message}:${it.wait}"
+        } +
         ":" + (NetworkGate.block() == NetworkGate.Block.WIFI_ONLY)
 
     /** Сводное уведомление о всех активных загрузках. */
@@ -63,9 +68,7 @@ object Notifications {
         val waiting = all.filter { it.status == Status.QUEUED && it.wait != Wait.QUEUE && !it.isScheduled }
         val wifiWaiters = all.filter { DownloadRepo.waitsForWifi(it) }
         val speed = running.sumOf { it.speedBps }
-        val avg = if (running.isEmpty()) 0 else running.map { it.progress }.average().toInt()
-        val busy = running.isEmpty() || running.all { it.progress <= 0f } ||
-            running.all { it.stage == Stage.MERGING || it.stage == Stage.POSTPROCESS || it.stage == Stage.SAVING }
+        val avg = DownloadService.summaryProgress(running)?.toInt()
 
         val title = when {
             running.size == 1 -> running[0].title
@@ -76,7 +79,8 @@ object Notifications {
         }
         val text = when {
             running.size == 1 -> taskLine(running[0])
-            running.size > 1 -> listOfNotNull("$avg%", DownloadService.speedText(speed).ifEmpty { null }).joinToString(" · ")
+            running.size > 1 -> listOfNotNull(avg?.let { "$it%" }, DownloadService.speedText(speed).ifEmpty { null })
+                .joinToString(" · ").ifEmpty { running.first().message }
             waiting.isNotEmpty() && waiting.size == queued -> str(R.string.notif_zhdut, waiting.joinToString(", ") { it.title.take(30) })
             else -> str(R.string.notif_zapusk_dvizhka)
         }
@@ -90,7 +94,7 @@ object Notifications {
             .setContentText(text)
             .setSubText(if (queued > 0) str(R.string.notif_v_ocheredi, queued) else null)
             .setStyle(if (running.size > 1) style else null)
-            .setProgress(100, avg.coerceIn(0, 100), busy)
+            .setProgress(100, avg ?: 0, avg == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -173,11 +177,12 @@ object Notifications {
         if (App.isForeground) return
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
-        val mime = task.mime ?: "video/*"
-        val intent = if (ok && task.resultUri != null) {
+        val mime = TaskActions.resultMime(task)
+        val uri = task.savedContentUri
+        val intent = if (ok && uri != null) {
             PendingIntent.getActivity(
                 ctx, task.id.hashCode(),
-                Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(task.resultUri), mime)
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE
             )
@@ -189,10 +194,11 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(intent)
         // «Поделиться» прямо из уведомления — без открытия приложения
-        if (ok && task.resultUri != null) {
+        if (ok && uri != null) {
             val send = Intent(Intent.ACTION_SEND).setType(mime)
-                .putExtra(Intent.EXTRA_STREAM, Uri.parse(task.resultUri))
+                .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri(task.title, uri)
             val chooser = Intent.createChooser(send, str(R.string.dl_podelitsya)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             b.addAction(R.drawable.ic_share, str(R.string.dl_podelitsya),
                 PendingIntent.getActivity(ctx, task.id.hashCode() + 1, chooser, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

@@ -13,7 +13,7 @@
         app:elevation="0dp"
         app:liftOnScroll="false">
 
-        <!-- Шапка-«пилюля», как нижнее меню: стеклянная капсула с названием и действиями -->
+        <!-- Шапка без фона: название и кнопки висят на градиенте, как нижняя панель -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/headerCard"
             android:layout_width="match_parent"
@@ -22,11 +22,10 @@
             android:layout_marginTop="8dp"
             android:layout_marginEnd="16dp"
             android:layout_marginBottom="4dp"
-            app:cardBackgroundColor="?attr/glassFill"
+            app:cardBackgroundColor="@android:color/transparent"
             app:cardCornerRadius="30dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/glass_stroke"
-            app:strokeWidth="1dp">
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -72,14 +71,14 @@
 
             <FrameLayout
                 android:id="@+id/browserBtn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_marginEnd="10dp"
                 android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="@string/browser_nazvanie"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless">
+                android:foreground="?attr/selectableItemBackground">
 
                 <ImageView
                     android:layout_width="19dp"
@@ -92,14 +91,14 @@
 
             <FrameLayout
                 android:id="@+id/logsBtn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_marginEnd="10dp"
                 android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="@string/ui_logs_logi"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless">
+                android:foreground="?attr/selectableItemBackground">
 
                 <ImageView
                     android:layout_width="19dp"
@@ -112,13 +111,13 @@
 
             <FrameLayout
                 android:id="@+id/settingsBtn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="@string/ui_main_nastroyki"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless">
+                android:foreground="?attr/selectableItemBackground">
 
                 <ImageView
                     android:layout_width="19dp"
@@ -407,6 +406,7 @@
                 style="@style/Widget.MaterialComponents.Button.TextButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:textAllCaps="false"
                 android:text="@string/home_quick_queue" />
 
             <!-- Недавние запросы и ссылки — только на стартовом экране -->
@@ -1213,6 +1213,15 @@
                     android:contentDescription="@string/ui_main_sortirovka"
                     app:icon="@drawable/ic_sort" />
 
+                <!-- Сетка-галерея готовых файлов или обычный список -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/viewBtn"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/dl_vid_setka"
+                    app:icon="@drawable/ic_view_grid" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/clearBtn"
                     style="@style/Widget.Material3.Button.IconButton"
@@ -1229,7 +1238,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="6dp"
-                android:hint="@string/ui_main_nazvanie_sayt_ili_kachestvo"
+                android:hint="@string/dl_search_hint"
                 android:visibility="gone"
                 app:endIconMode="clear_text"
                 app:startIconDrawable="@drawable/ic_search">
@@ -1294,6 +1303,47 @@
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 
+            <!-- Тип готовых файлов: видео / звук / файлы — виден для «Все» и «Готовые» -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/kindGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:visibility="gone"
+                app:selectionRequired="true"
+                app:singleLine="false"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kAny"
+                    style="@style/App.PillChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="@string/ui_logs_vse" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kVideo"
+                    style="@style/App.PillChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dl_vid_2" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kAudio"
+                    style="@style/App.PillChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dl_zvuk_f_2" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/kFile"
+                    style="@style/App.PillChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dl_fayly_2" />
+            </com.google.android.material.chip.ChipGroup>
+
             <LinearLayout
                 android:id="@+id/emptyBox"
                 android:layout_width="match_parent"
@@ -1318,9 +1368,15 @@
                 </com.google.android.material.card.MaterialCardView>
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/emptyTitle"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:maxLines="3"
+                    android:ellipsize="end"
                     android:text="@string/ui_main_poka_pusto"
                     android:textAppearance="?attr/textAppearanceTitleLarge"
                     android:textStyle="bold" />

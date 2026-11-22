@@ -114,8 +114,6 @@ data class DownloadTask(
     val isSubsJob get() = job == "subs" || job == "text"
     /** Обработка файла, который уже на телефоне (MP3, обрезка, сжатие): сеть не нужна */
     val isLocalJob get() = job != null && !isFileJob && !isSubsJob
-    /** Готовый файл — видео или звук (кнопка «▶»), а не архив, документ или субтитры (кнопка «Открыть») */
-    val opensAsMedia get() = mime?.let { it.startsWith("video/") || it.startsWith("audio/") } ?: (!isFileJob && !isSubsJob)
     /** Название этапа с учётом вида задачи: у файла не «Загрузка видео», а «Загрузка файла» */
     val stageTitle: String get() = when {
         stage == Stage.VIDEO && isFileJob -> str(R.string.xa_stage_file)

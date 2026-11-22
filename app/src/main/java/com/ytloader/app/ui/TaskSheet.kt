@@ -96,6 +96,7 @@ class TaskSheet : BottomSheetDialogFragment() {
         }
         b.percent.text = when {
             t.status == Status.DONE -> "100%"
+            t.stage == Stage.SAVING -> "%.0f%%".format(t.partProgress)
             // 5.15: размер файла неизвестен — вместо «0%» сколько уже скачано
             t.isFileJob && t.total <= 0 && t.downloaded > 0 -> Formats.bytes(t.downloaded)
             else -> "%.0f%%".format(t.progress)
@@ -104,14 +105,21 @@ class TaskSheet : BottomSheetDialogFragment() {
         val finishedBad = t.status == Status.ERROR || t.status == Status.CANCELED
         val started = t.status == Status.RUNNING || t.status == Status.DONE ||
             (t.status == Status.PAUSED && (t.progress > 0f || t.stage != Stage.WAITING))
-        b.percent.visibility = if (started) View.VISIBLE else View.GONE
+        b.percent.visibility = if (started && t.stage != Stage.MERGING &&
+            (t.stage != Stage.POSTPROCESS || t.isLocalJob)) View.VISIBLE else View.GONE
         b.progress.visibility = if (finishedBad) View.GONE else View.VISIBLE
         b.stepBar.visibility = if (started) View.VISIBLE else View.GONE
 
         val busy = (t.status == Status.QUEUED && !t.isScheduled) || (t.status == Status.RUNNING &&
-            (t.stage == Stage.CONNECTING || t.stage == Stage.MERGING || t.stage == Stage.POSTPROCESS || t.stage == Stage.SAVING || t.progress <= 0f))
+            (t.stage == Stage.CONNECTING || t.stage == Stage.MERGING ||
+                (t.stage == Stage.POSTPROCESS && !t.isLocalJob) ||
+                (t.stage != Stage.SAVING && t.progress <= 0f)))
         b.progress.setMode(busy)
-        if (!busy) b.progress.setProgressCompat(if (t.status == Status.DONE) 100 else t.progress.toInt(), true)
+        if (!busy) b.progress.setProgressCompat(when {
+            t.status == Status.DONE -> 100
+            t.stage == Stage.SAVING -> t.partProgress.toInt()
+            else -> t.progress.toInt()
+        }, true)
 
         if (started) TaskSteps.apply(b.stepBar, t)
         renderStats(ctx, t)
@@ -138,12 +146,15 @@ class TaskSheet : BottomSheetDialogFragment() {
         }
 
         // «Удалить видео» — только у готовых, с подтверждением
-        b.deleteBtn.visibility = if (t.status == Status.DONE && t.resultUri != null) View.VISIBLE else View.GONE
+        b.deleteBtn.visibility = if (t.hasSavedFile) View.VISIBLE else View.GONE
         b.deleteBtn.setOnClickListener { TaskActions.confirmDelete(ctx, t) }
         b.path.text = t.savedPath ?: t.url
         b.path.visibility = View.VISIBLE
 
         // Кнопки
+        val showActions = t.status != Status.DONE || t.hasSavedFile
+        b.primaryBtn.visibility = if (showActions) View.VISIBLE else View.GONE
+        b.secondaryBtn.visibility = b.primaryBtn.visibility
         when (t.status) {
             Status.QUEUED -> {
                 if (t.isScheduled) b.primaryBtn.set(str(R.string.sched_nachat_seychas), R.drawable.ic_play) { TaskActions.primary(ctx, t) }
@@ -159,7 +170,7 @@ class TaskSheet : BottomSheetDialogFragment() {
                 b.secondaryBtn.set(str(R.string.adapter_otmenit), R.drawable.ic_close) { cancelWithUndo(t) }
             }
             Status.DONE -> {
-                b.primaryBtn.set(str(R.string.adapter_otkryt), if (t.opensAsMedia) R.drawable.ic_play else R.drawable.ic_open) { TaskActions.open(ctx, t) }
+                b.primaryBtn.set(str(R.string.adapter_otkryt), if (downloadKind(t) != 3) R.drawable.ic_play else R.drawable.ic_open) { TaskActions.open(ctx, t) }
                 b.secondaryBtn.set(str(R.string.dl_podelitsya), R.drawable.ic_share) { TaskActions.share(ctx, t) }
             }
             Status.ERROR, Status.CANCELED -> {

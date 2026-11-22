@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity() {
         /** Встроенный браузер: открыть эту страницу */
         const val EXTRA_URL = "url"
         private const val KEY_TAB = "tab"
+        private const val KEY_HISTORY_SEARCH_OPEN = "history_search_open"
         /** Время последнего проверенного содержимого буфера обмена (U1) */
         @Volatile internal var lastClipStamp = 0L
 
@@ -69,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     internal var options: List<QualityOption> = emptyList()
     internal var entriesAdapter: EntriesAdapter? = null
     internal lateinit var tasksAdapter: TasksAdapter
+    internal lateinit var gridAdapter: GridAdapter
     internal val vm: MainViewModel by viewModels()
     internal lateinit var hero: HeroController
     internal val heroReady get() = ::hero.isInitialized
@@ -79,6 +81,11 @@ class MainActivity : AppCompatActivity() {
     /** 5.15: «Файл с телефона…» — видео и звук для MP3, сжатия и фрагмента */
     internal val localPicker =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> onLocalPicked(uris) }
+
+    internal val deleteConsentLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            TaskActions.finishDeleteConsent(this, result.resultCode == RESULT_OK)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -106,9 +113,20 @@ class MainActivity : AppCompatActivity() {
         b.clearBtn.setOnClickListener { showListMenu(it) }
         setupHistoryTools()
         b.filterGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
+        b.kindGroup.setOnCheckedStateChangeListener { _, _ -> renderTasks(DownloadRepo.tasks.value) }
         b.statusPanel.setOnClickListener { }
         b.miniBar.setOnClickListener { openTab(R.id.nav_downloads) }
-        b.emptyFindBtn.setOnClickListener { openTab(R.id.nav_home); b.urlInput.requestFocus() }
+        b.emptyFindBtn.setOnClickListener {
+            if (DownloadRepo.tasks.value.isEmpty()) {
+                openTab(R.id.nav_home)
+                b.urlInput.requestFocus()
+            } else {
+                b.historySearch.setText("")
+                b.filterGroup.check(R.id.fAll)
+                b.kindGroup.check(R.id.kAny)
+                hideKeyboard()
+            }
+        }
         b.panelCancelBtn.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle(str(R.string.main_otmenit_vse_zagruzki))
@@ -169,6 +187,11 @@ class MainActivity : AppCompatActivity() {
             onSecondary = ::onTaskSecondary,
             onClick = { TaskSheet.newInstance(it.id).show(supportFragmentManager, "task") },
         )
+        // сетка готовых файлов: тап — открыть, долгое нажатие — то же меню, что у строки
+        gridAdapter = GridAdapter(
+            onClick = { TaskActions.open(this, it) },
+            onSecondary = ::onTaskSecondary,
+        )
         b.tasksList.layoutManager = LinearLayoutManager(this)
         b.tasksList.itemAnimator = androidx.recyclerview.widget.DefaultItemAnimator().apply {
             supportsChangeAnimations = false   // без мигания при обновлении процентов
@@ -209,8 +232,14 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_TAB, currentTab)
+        outState.putBoolean(KEY_HISTORY_SEARCH_OPEN, b.historySearchLayout.visibility == View.VISIBLE)
     }
 
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        b.historySearchLayout.visibility =
+            if (savedInstanceState.getBoolean(KEY_HISTORY_SEARCH_OPEN)) View.VISIBLE else View.GONE
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -330,6 +359,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal var historyQuery = ""
+    /** Ключ последней отрисованной сетки: не пересобираем галерею на каждом тике прогресса. */
 
     internal var lastOfferedClip: String? = null
 

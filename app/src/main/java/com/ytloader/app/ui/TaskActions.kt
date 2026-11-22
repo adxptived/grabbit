@@ -9,9 +9,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
+import androidx.lifecycle.lifecycleScope
 import com.ytloader.app.AppLog
 import com.ytloader.app.DownloadRepo
 import com.ytloader.app.DownloadService
@@ -20,6 +24,8 @@ import com.ytloader.app.Status
 import com.ytloader.app.Formats
 import coil.load
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -64,27 +70,54 @@ object TaskActions {
     }
 
     /** Открыть готовый файл в приложении, которое выберет система. */
-    fun open(ctx: Context, t: DownloadTask) {
-        val uri = t.resultUri ?: return
-        try {
-            ctx.startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), t.mime ?: "video/*")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            )
-        } catch (e: ActivityNotFoundException) {
-            toast(ctx, str(R.string.task_net_prilozheniya_dlya_otkrytiya, t.savedPath))
-        } catch (e: Exception) {
-            AppLog.e("UI", "Не удалось открыть файл", e)
-            toast(ctx, str(R.string.task_fayl_ne_nayden_vozmozhno))
-        }
+    fun open(ctx: Context, t: DownloadTask) = withReadableFile(ctx, t) { uri ->
+        Intent(Intent.ACTION_VIEW).setDataAndType(uri, resultMime(t))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    fun share(ctx: Context, t: DownloadTask) {
-        val uri = t.resultUri ?: return
-        val send = Intent(Intent.ACTION_SEND).setType(t.mime ?: "video/*")
-            .putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+    fun share(ctx: Context, t: DownloadTask) = withReadableFile(ctx, t) { uri ->
+        val send = Intent(Intent.ACTION_SEND).setType(resultMime(t))
+            .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(send, str(R.string.dl_podelitsya)))
+        send.clipData = ClipData.newRawUri(t.title, uri)
+        Intent.createChooser(send, str(R.string.dl_podelitsya))
+    }
+
+    internal fun resultMime(t: DownloadTask): String =
+        downloadMime(t) ?: com.ytloader.app.Saver.mimeOf(File(t.savedPath.orEmpty()))
+            .takeUnless { it == "application/octet-stream" } ?: when (downloadKind(t)) {
+                1 -> "video/*"
+                2 -> "audio/*"
+                else -> "application/octet-stream"
+            }
+
+    private fun withReadableFile(ctx: Context, task: DownloadTask, intent: (Uri) -> Intent) {
+        val uri = task.savedContentUri
+        if (uri == null) {
+            toast(ctx, str(R.string.task_fayl_ne_nayden_vozmozhno))
+            return
+        }
+        val activity = ctx.findActivity()
+        val scope = activity?.lifecycleScope ?: com.ytloader.app.App.scope
+        scope.launch(Dispatchers.Main) {
+            val readable = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } == true }
+                    .getOrDefault(false)
+            }
+            if (activity?.isFinishing == true) return@launch
+            if (!readable) {
+                toast(ctx, str(R.string.task_fayl_ne_nayden_vozmozhno))
+                return@launch
+            }
+            try {
+                ctx.startActivity(intent(uri).apply { if (activity == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            } catch (e: ActivityNotFoundException) {
+                toast(ctx, str(R.string.task_net_prilozheniya_dlya_otkrytiya, task.savedPath ?: task.title))
+            } catch (e: Exception) {
+                AppLog.e("UI", "Не удалось открыть файл", e)
+                toast(ctx, str(R.string.task_fayl_ne_nayden_vozmozhno))
+            }
+        }
     }
 
     fun copyLink(ctx: Context, t: DownloadTask) {
@@ -95,9 +128,9 @@ object TaskActions {
 
     /**
      * «Удалить видео?» — подтверждение с названием и размером. Файл с телефона удалить
-     * нельзя отменить, поэтому без вопроса не удаляем. onDone — после выбора (в т. ч. «Отмена»).
+     * нельзя отменить, поэтому без вопроса не удаляем.
      */
-    fun confirmDelete(ctx: Context, t: DownloadTask, onCancel: () -> Unit = {}) {
+    fun confirmDelete(ctx: Context, t: DownloadTask) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(ctx)
         val b = com.ytloader.app.databinding.SheetDeleteBinding.inflate(android.view.LayoutInflater.from(ctx))
         b.delThumb.load(com.ytloader.app.ThumbCache.model(t)) { crossfade(true) }
@@ -105,22 +138,20 @@ object TaskActions {
         b.delMeta.text = listOfNotNull(t.fileSize.takeIf { it > 0 }?.let { Formats.bytes(it) }, t.savedPath).joinToString(" · ")
         b.delPhone.text = t.fileSize.takeIf { it > 0 }?.let { str(R.string.del_s_telefona_razmer, Formats.bytes(it)) }
             ?: str(R.string.del_s_telefona)
-        var chosen = false
-        b.delPhone.setOnClickListener { chosen = true; sheet.dismiss(); deleteFile(ctx, t) }
+        b.delPhone.setOnClickListener { sheet.dismiss(); deleteFile(ctx, t) }
         b.delList.setOnClickListener {
-            chosen = true; sheet.dismiss()
+            sheet.dismiss()
             DownloadRepo.remove(t.id)
             toast(ctx, str(R.string.del_ubrano_fayl_ostalsya))
         }
         b.delCancel.setOnClickListener { sheet.dismiss() }
-        sheet.setOnDismissListener { if (!chosen) onCancel() }
         sheet.setContentView(b.root)
         sheet.show()
     }
 
     /** Удалить с телефона все скачанные файлы из списка (одним подтверждением). */
     fun confirmDeleteAll(ctx: Context, list: List<DownloadTask>) {
-        val done = list.filter { it.status == Status.DONE && it.resultUri != null }
+        val done = list.filter { it.hasSavedFile }
         if (done.isEmpty()) return
         val size = done.sumOf { it.fileSize }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
@@ -129,16 +160,18 @@ object TaskActions {
             .setMessage(str(R.string.del_udalit_vse_text, com.ytloader.app.Formats.bytes(size)))
             .setPositiveButton(str(R.string.dl_udalit)) { _, _ ->
                 val app = ctx.applicationContext
-                val activity = ctx.findActivity()
-                done.forEach { DownloadRepo.remove(it.id) }
+                val activity = ctx.findActivity() as? MainActivity
                 com.ytloader.app.App.scope.launch {
                     val results = done.map { it to deleteNow(app, it) }
+                    results.filter { it.second.ok }.forEach { DownloadRepo.remove(it.first.id) }
                     val n = results.count { it.second.ok }
                     val needConsent = results.filter { it.second.consentUri != null }
+                    val failed = done.size - n - needConsent.size
                     AppLog.i("UI", "Удалено файлов: $n из ${done.size}" +
                         if (needConsent.isNotEmpty()) ", ждут подтверждения: ${needConsent.size}" else "")
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        if (n > 0 || needConsent.isEmpty()) toast(app, str(R.string.del_udaleno_n, n))
+                        if (failed > 0) toast(app, str(R.string.del_partial, n, failed))
+                        else if (n > 0) toast(app, str(R.string.del_udaleno_n, n))
                         if (needConsent.isNotEmpty()) askConsent(activity, app, needConsent)
                     }
                 }
@@ -150,11 +183,11 @@ object TaskActions {
     /** Удаляет файл с телефона и запись из списка. */
     fun deleteFile(ctx: Context, t: DownloadTask) {
         val app = ctx.applicationContext
-        val activity = ctx.findActivity()
-        DownloadRepo.remove(t.id)
+        val activity = ctx.findActivity() as? MainActivity
         // удаление файла (обращение к медиатеке) — в фоне, интерфейс не ждёт
         com.ytloader.app.App.scope.launch {
             val r = deleteNow(app, t)
+            if (r.ok) DownloadRepo.remove(t.id)
             AppLog.i("UI", "Удалён файл «${t.title}»: " + when {
                 r.ok -> "да"
                 r.consentUri != null -> "нужно подтверждение"
@@ -164,7 +197,7 @@ object TaskActions {
                 when {
                     r.ok -> toast(app, str(R.string.task_fayl_udalen))
                     r.consentUri != null -> askConsent(activity, app, listOf(t to r))
-                    else -> toast(app, str(R.string.task_zapis_ubrana_fayl_ne))
+                    else -> toast(app, str(R.string.del_failed))
                 }
             }
         }
@@ -178,7 +211,7 @@ object TaskActions {
     private class Deletion(
         val ok: Boolean,
         val consentUri: Uri? = null,
-        val sender: android.content.IntentSender? = null,
+        val sender: IntentSender? = null,
     )
 
     private fun deleteNow(ctx: Context, t: DownloadTask): Deletion {
@@ -205,7 +238,7 @@ object TaskActions {
                 File(p).takeIf { it.isAbsolute }?.let { f ->
                     ok = f.delete()
                     // Android 9 и ниже: после File.delete() запись медиатеки остаётся «призраком» в галерее
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) forgetMediaRow(ctx, f)
+                    if (ok && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) forgetMediaRow(ctx, f)
                 }
             }
         } catch (e: Exception) {
@@ -229,56 +262,73 @@ object TaskActions {
 
     /**
      * B1: системное подтверждение удаления «чужих» файлов. Android 11+ — один запрос на все
-     * файлы (MediaStore.createDeleteRequest), Android 10 — по одному. Отказ — записи возвращаются.
+     * файлы (MediaStore.createDeleteRequest), Android 10 — по одному. Записи убираются после удаления.
      */
-    private fun askConsent(activity: androidx.activity.ComponentActivity?, app: Context, items: List<Pair<DownloadTask, Deletion>>) {
+    private fun askConsent(activity: MainActivity?, app: Context, items: List<Pair<DownloadTask, Deletion>>) {
         if (items.isEmpty()) return
-        fun giveUp(list: List<Pair<DownloadTask, Deletion>>, msg: String) {
-            list.forEach { DownloadRepo.restore(it.first) }
-            toast(app, msg)
-        }
         if (activity == null || activity.isFinishing || activity.isDestroyed) {
-            giveUp(items, str(R.string.del_nuzhno_podtverzhdenie)); return
+            toast(app, str(R.string.del_nuzhno_podtverzhdenie))
+            return
         }
-        val batch = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-        val now = if (batch) items else items.take(1)
-        val rest = if (batch) emptyList() else items.drop(1)
-        val sender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching {
-            android.provider.MediaStore.createDeleteRequest(app.contentResolver, now.mapNotNull { it.second.consentUri }).intentSender
-        }.onFailure { AppLog.e("UI", "Запрос на удаление не создан", it) }.getOrNull()
-        else now.first().second.sender
-        if (sender == null) { giveUp(items, str(R.string.task_zapis_ubrana_fayl_ne)); return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val sender = runCatching {
+                android.provider.MediaStore.createDeleteRequest(
+                    app.contentResolver, items.mapNotNull { it.second.consentUri }.distinct(),
+                ).intentSender
+            }.onFailure { AppLog.e("UI", "Запрос на удаление не создан", it) }.getOrNull()
+            if (sender == null) toast(app, str(R.string.del_failed))
+            else launchDeleteConsent(activity, sender, items.map { it.first.id })
+        } else {
+            val requests = items.mapNotNull { (task, deletion) -> deletion.sender?.let { task.id to it } }
+            if (requests.isEmpty()) toast(app, str(R.string.del_failed))
+            else launchDeleteConsent(activity, requests.first().second, requests.map { it.first }, requests.drop(1).map { it.second })
+        }
+    }
 
-        val key = "grabbit-delete-" + System.nanoTime()
-        var launcher: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest>? = null
-        launcher = activity.activityResultRegistry.register(
-            key, androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
-        ) { res ->
-            launcher?.unregister()
-            if (res.resultCode == android.app.Activity.RESULT_OK) {
-                if (batch) {
-                    AppLog.i("UI", "Удалено с подтверждением: ${now.size}")
-                    toast(app, if (now.size == 1) str(R.string.task_fayl_udalen) else str(R.string.del_udaleno_n, now.size))
-                } else {
-                    // Android 10: разрешение выдано — удаляем ещё раз сами
-                    com.ytloader.app.App.scope.launch {
-                        val ok = deleteNow(app, now.first().first).ok
-                        withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            if (ok) toast(app, str(R.string.task_fayl_udalen)) else giveUp(now, str(R.string.task_zapis_ubrana_fayl_ne))
-                            askConsent(activity, app, rest)
-                        }
-                    }
-                    return@register
-                }
-            } else giveUp(now, str(R.string.del_ne_podtverzhdeno))
-            askConsent(activity, app, rest)
+    private fun launchDeleteConsent(
+        activity: MainActivity, sender: IntentSender, ids: List<String>, remaining: List<IntentSender> = emptyList(),
+    ) {
+        if (activity.vm.pendingDeleteConsent != null) {
+            toast(activity, str(R.string.del_nuzhno_podtverzhdenie))
+            return
         }
-        runCatching { launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build()) }
+        activity.vm.pendingDeleteConsent = Bundle().apply {
+            putStringArrayList("ids", ArrayList(ids))
+            putParcelableArrayList("remaining", ArrayList(remaining))
+        }
+        runCatching { activity.deleteConsentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
             .onFailure {
-                launcher.unregister()
+                activity.vm.pendingDeleteConsent = null
                 AppLog.e("UI", "Не удалось запросить подтверждение удаления", it)
-                giveUp(items, str(R.string.del_nuzhno_podtverzhdenie))
+                toast(activity, str(R.string.del_nuzhno_podtverzhdenie))
             }
+    }
+
+    internal fun finishDeleteConsent(activity: MainActivity, approved: Boolean) {
+        val request = activity.vm.pendingDeleteConsent ?: return
+        activity.vm.pendingDeleteConsent = null
+        val ids = request.getStringArrayList("ids").orEmpty()
+        if (ids.isEmpty()) return
+        val app = activity.applicationContext
+        if (!approved) toast(app, str(R.string.del_ne_podtverzhdeno))
+        else com.ytloader.app.App.scope.launch {
+            DownloadRepo.loaded.first { it }
+            val deleted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ids else {
+                val task = DownloadRepo.get(ids.first())
+                if (task != null && deleteNow(app, task).ok) ids.take(1) else emptyList()
+            }
+            deleted.forEach(DownloadRepo::remove)
+            withContext(Dispatchers.Main) {
+                toast(app, when (deleted.size) {
+                    0 -> str(R.string.del_failed)
+                    1 -> str(R.string.task_fayl_udalen)
+                    else -> str(R.string.del_udaleno_n, deleted.size)
+                })
+            }
+        }
+        @Suppress("DEPRECATION")
+        val remaining = request.getParcelableArrayList<IntentSender>("remaining").orEmpty()
+        if (remaining.isNotEmpty()) launchDeleteConsent(activity, remaining.first(), ids.drop(1), remaining.drop(1))
     }
 
     /** Activity под контекстом (контекст диалога — обёртка над ней). */

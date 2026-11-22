@@ -2,6 +2,15 @@
 
 User-visible changes, newest first. Versions match the app's `versionName`; releases are published from `main` and take their notes from this file. Older sections are kept as released.
 
+## 5.19 — Downloads gallery and more reliable progress
+
+- Browse completed downloads in a gallery with larger covers, file formats, sizes, and a visible menu on each card. Choose a grid or list, and filter completed downloads by video, audio, or other files.
+- Search download history by filename, site, quality, or format. Clear search and filters from the empty results screen in one tap. Active and failed downloads keep their detailed list.
+- Opening and sharing saved files uses their actual file type. Grabbit keeps the history entry when file deletion fails or is declined and restores the pending confirmation across screen rotation.
+- Separate video and audio streams contribute to the same byte counter. Saving shows its own copy progress, and stale speed and time estimates disappear when a direct download stalls.
+- Direct downloads validate against the current response. If the server cannot identify the file version, Grabbit starts from the beginning to avoid mixing bytes from different versions.
+- Refined the top bar, browser controls, and settings icons. Updated several buttons to provide larger touch targets and clearer feedback.
+
 ## 5.18 — Speed profiles, proxy, more sources
 - **Speed profile** in Settings → Engine: **Eco**, **Normal** and **Turbo**. Turbo enables multi-connection YouTube downloads, 8 MB aria2c pieces, 4 MB buffers, 16 MB chunks, drops the subtitle throttle and lowers the storage reserve; Eco trims buffers and raises retries for unstable networks.
 - **Proxy support** (HTTP, HTTPS, SOCKS5) in Settings → Network: downloads, file probing, covers and quick YouTube requests go through the proxy; a broken proxy address stops the request instead of silently connecting directly, and one route is used for the whole attempt.
