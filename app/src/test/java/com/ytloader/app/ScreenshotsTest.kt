@@ -48,6 +48,7 @@ class ScreenshotsTest {
     @Before fun prep() {
         Assume.assumeTrue("GRABBIT_SHOTS не задан", out != null)
         out!!.mkdirs()
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
         val app = RuntimeEnvironment.getApplication()
         // ~11 ГБ свободно — без ложного «Мало места»
         listOf(app.cacheDir, app.filesDir).forEach { ShadowStatFs.registerStats(it, 8_000_000, 3_000_000, 3_000_000) }
@@ -104,6 +105,7 @@ class ScreenshotsTest {
         stopViewAnimations(v)
         roundCards(v)
         applyThumbs(v)
+        releaseVersion(v)
         val bmp = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         v.draw(Canvas(bmp))
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -118,6 +120,12 @@ class ScreenshotsTest {
             v.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
         }
         if (v is android.view.ViewGroup) for (i in 0 until v.childCount) applyThumbs(v.getChildAt(i))
+    }
+
+    /** В снимках показываем версию релиза, без суффикса debug-сборки. */
+    private fun releaseVersion(v: View) {
+        if (v is android.widget.TextView && v.id == R.id.headerSubtitle) v.text = "v5.17"
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) releaseVersion(v.getChildAt(i))
     }
 
     private fun inside(v: View, id: Int): Boolean {
@@ -188,8 +196,8 @@ class ScreenshotsTest {
     )
 
     private fun playlist() = video().copy(
-        title = "Сериал «Пример», сезон 1", isPlaylist = true, formats = emptyList(),
-        entries = (1..12).map { Entry("https://youtu.be/x$it", "Серия $it: очень длинное название эпизода номер $it", thumb, 1500L + it * 60, checked = it <= 9) },
+        title = "Example Series, Season 1", isPlaylist = true, formats = emptyList(),
+        entries = (1..12).map { Entry("https://youtu.be/x$it", "Episode $it: a very long episode title number $it", thumb, 1500L + it * 60, checked = it <= 9) },
     )
 
     // ---------- 5.15: файлы, картинки, субтитры ----------
@@ -197,52 +205,52 @@ class ScreenshotsTest {
     private fun fileCard(): MediaInfo {
         val url = "https://files.example.com/reports/annual-2025.zip"
         return MediaInfo(
-            url = url, title = "Годовой отчёт 2025.zip", uploader = "files.example.com", thumbnail = null, duration = 0, views = 0,
+            url = url, title = "Annual Report 2025.zip", uploader = "files.example.com", thumbnail = null, duration = 0, views = 0,
             uploadDate = null, platform = Links.platform(url), isLive = false, isPlaylist = false, entries = emptyList(),
             formats = emptyList(), audioSize = 0,
-            file = RemoteFile(url, "Годовой отчёт 2025.zip", "application/zip", 245L shl 20, true, FileKind.FILE),
+            file = RemoteFile(url, "Annual Report 2025.zip", "application/zip", 245L shl 20, true, FileKind.FILE),
         )
     }
 
     private fun imageCard() = fileCard().copy(
-        url = "https://www.pinterest.com/pin/123/", title = "Уютная кухня в скандинавском стиле", uploader = "pinterest.com",
+        url = "https://www.pinterest.com/pin/123/", title = "Cozy Scandinavian Kitchen", uploader = "pinterest.com",
         thumbnail = thumb, images = true, platform = "Pinterest",
         file = RemoteFile("https://i.pinimg.com/originals/a/b/c.jpg", "c.jpg", "image/jpeg", 2_400_000, true, FileKind.FILE),
     )
 
     private fun imagesCard() = fileCard().copy(
-        url = "https://example.com/post/42", title = "Фотоотчёт с конференции", uploader = "example.com", thumbnail = thumb,
+        url = "https://example.com/post/42", title = "Conference Photo Report", uploader = "example.com", thumbnail = thumb,
         images = true, isPlaylist = true, file = null,
         entries = (1..6).map { Entry("https://example.com/img/$it.jpg", str(R.string.img_entry), thumb, 0, checked = it <= 4, episodeNo = it) },
     )
 
     private fun videoWithSubs() = video().copy(
-        subtitles = listOf(SubTrack("en", "Английский", false), SubTrack("en-orig", "Английский — автоматические", true),
-            SubTrack("ru", "Русский — автоперевод", true)),
+        subtitles = listOf(SubTrack("en", "English", false), SubTrack("en-orig", "English – automatic", true),
+            SubTrack("ru", "Russian – auto-translated", true)),
     )
 
     private fun fileTasks(): List<DownloadTask> {
         val now = System.currentTimeMillis()
         fun t(id: String, title: String, st: Status, job: String, quality: String, stage: Stage = Stage.WAITING) = DownloadTask(
-            id = "shot-f-$id", url = "https://example.com/$id", title = title, thumbnail = null, platform = "Сайт",
+            id = "shot-f-$id", url = "https://example.com/$id", title = title, thumbnail = null, platform = "Site",
             quality = quality, selector = "", audioOnly = false, status = st, stage = stage, job = job,
             createdAt = now - id.length * 60_000L, startedAt = now - 60_000,
         )
         return listOf(
-            t("zip", "Годовой отчёт 2025.zip", Status.RUNNING, "file", "Архив · ZIP", Stage.VIDEO).copy(
+            t("zip", "Annual Report 2025.zip", Status.RUNNING, "file", "Archive · ZIP", Stage.VIDEO).copy(
                 progress = 37f, partProgress = 37f, total = 245L shl 20, downloaded = 91L shl 20, speedBps = 6_200_000, eta = 25,
-                connections = 4, message = "Загрузка файла"),
-            t("apk", "app-release.apk", Status.RUNNING, "file", "Приложение · APK", Stage.VIDEO).copy(
-                downloaded = 12L shl 20, speedBps = 1_800_000, message = "Загрузка файла"),
-            t("cmp", "Отпуск 2025 (720p)", Status.RUNNING, "compress", "Сжатие · 720p", Stage.POSTPROCESS).copy(
-                url = "file:///x/a.mp4", platform = "Телефон", progress = 54f, partProgress = 54f, message = "Сжимаю видео до 720p…"),
-            t("srt", "Rick Astley — Never Gonna Give You Up", Status.DONE, "subs", "Субтитры · Английский", Stage.FINISHED).copy(
+                connections = 4, message = "Downloading file"),
+            t("apk", "app-release.apk", Status.RUNNING, "file", "App · APK", Stage.VIDEO).copy(
+                downloaded = 12L shl 20, speedBps = 1_800_000, message = "Downloading file"),
+            t("cmp", "Vacation 2025 (720p)", Status.RUNNING, "compress", "Compressing · 720p", Stage.POSTPROCESS).copy(
+                url = "file:///x/a.mp4", platform = "Phone", progress = 54f, partProgress = 54f, message = "Compressing video to 720p…"),
+            t("srt", "Rick Astley — Never Gonna Give You Up", Status.DONE, "subs", "Subtitles · English", Stage.FINISHED).copy(
                 progress = 100f, fileSize = 4_200, finishedAt = now - 600_000, savedPath = "Download/Grabbit/Rick.en.srt", resultUri = "content://x/3"),
-            t("mp3", "Запись встречи", Status.DONE, "mp3", "MP3", Stage.FINISHED).copy(
-                url = "file:///x/b.m4a", platform = "Телефон", audioOnly = true, progress = 100f, fileSize = 8L shl 20,
-                finishedAt = now - 900_000, savedPath = "Download/Grabbit/Запись встречи.mp3", resultUri = "content://x/4", mime = "audio/mpeg"),
-            t("pdf", "Инструкция.pdf", Status.ERROR, "file", "Документ · PDF").copy(
-                message = "Файл не найден: его удалили или ссылка устарела", error = "HTTP Error 404: Not Found"),
+            t("mp3", "Meeting recording", Status.DONE, "mp3", "MP3", Stage.FINISHED).copy(
+                url = "file:///x/b.m4a", platform = "Phone", audioOnly = true, progress = 100f, fileSize = 8L shl 20,
+                finishedAt = now - 900_000, savedPath = "Download/Grabbit/Meeting recording.mp3", resultUri = "content://x/4", mime = "audio/mpeg"),
+            t("pdf", "Manual.pdf", Status.ERROR, "file", "Document · PDF").copy(
+                message = "File not found: it was deleted or the link expired", error = "HTTP Error 404: Not Found"),
         )
     }
 
@@ -254,17 +262,17 @@ class ScreenshotsTest {
             createdAt = now - id.length * 60_000L, startedAt = now - 60_000,
         )
         return listOf(
-            t("run", "Как устроены нейросети — лекция", Status.RUNNING, Stage.VIDEO, 42f).copy(
-                parts = 2, part = 1, total = 180L shl 20, downloaded = 75L shl 20, speedBps = 4_500_000, eta = 25, message = "Загрузка видео"),
-            t("q", "Подкаст: выпуск 120", Status.QUEUED).copy(message = "В очереди"),
-            t("wifi", "Длинный фильм в 4K", Status.QUEUED).copy(message = "Жду Wi-Fi", wait = Wait.WAIT_WIFI),
-            t("pause", "Музыкальный клип", Status.PAUSED, Stage.VIDEO, 63f).copy(message = "Пауза"),
-            t("err", "Закрытое видео", Status.ERROR).copy(message = "Войдите в YouTube: нужно подтвердить, что вы не бот",
+            t("run", "How Neural Networks Work – Lecture", Status.RUNNING, Stage.VIDEO, 42f).copy(
+                parts = 2, part = 1, total = 180L shl 20, downloaded = 75L shl 20, speedBps = 4_500_000, eta = 25, message = "Downloading video"),
+            t("q", "Podcast: Episode 120", Status.QUEUED).copy(message = "Queued"),
+            t("wifi", "Long 4K Movie", Status.QUEUED).copy(message = "Waiting for Wi-Fi", wait = Wait.WAIT_WIFI),
+            t("pause", "Music Video", Status.PAUSED, Stage.VIDEO, 63f).copy(message = "Paused"),
+            t("err", "Private video", Status.ERROR).copy(message = "Sign in to YouTube: confirm you are not a bot",
                 error = "ERROR: [youtube] x: Sign in to confirm you’re not a bot"),
             t("done", "Rick Astley — Never Gonna Give You Up", Status.DONE, Stage.FINISHED, 100f).copy(
                 fileSize = 125L shl 20, finishedAt = now - 3_600_000, startedAt = now - 3_700_000,
                 savedPath = "Download/Grabbit/Rick.mp4", resultUri = "content://x/1"),
-            t("done2", "Вчерашнее видео", Status.DONE, Stage.FINISHED, 100f).copy(
+            t("done2", "Yesterday’s video", Status.DONE, Stage.FINISHED, 100f).copy(
                 fileSize = 40L shl 20, finishedAt = now - 26 * 3_600_000L, createdAt = now - 27 * 3_600_000L, startedAt = now - 27 * 3_600_000L,
                 savedPath = "Download/Grabbit/Old.mp4", resultUri = "content://x/2"),
         )
@@ -327,7 +335,7 @@ class ScreenshotsTest {
     /** Стартовый экран с «Недавними» и мини-панелью идущей загрузки. */
     @Test fun homeActive() = withTasks {
         Recents.addSearch("lofi hip hop")
-        Recents.addLink("https://youtu.be/abc", "Как устроены нейросети — лекция")
+        Recents.addLink("https://youtu.be/abc", "How Neural Networks Work – Lecture")
         try { main { shot(it, "13-home-active") } } finally { Recents.clear() }
     }
 
@@ -363,7 +371,7 @@ class ScreenshotsTest {
                 sheet(a, "shot-f-apk", "25-sheet-file-nosize")
                 a.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.tasksList).scrollToPosition(5)
                 shot(a, "26-downloads-files-done")
-                a.askLocalAction(listOf(LocalFiles.Item(android.net.Uri.parse("content://x/v1"), "Отпуск 2025.mp4", false, 300L shl 20)))
+                a.askLocalAction(listOf(LocalFiles.Item(android.net.Uri.parse("content://x/v1"), "Vacation 2025.mp4", false, 300L shl 20)))
                 idle()
                 org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window?.decorView?.let { save(it, "22-local-dialog") }
             }
