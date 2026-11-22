@@ -55,9 +55,16 @@ class SettingsActivity : AppCompatActivity() {
         outState.putString("category", categoryKey)
     }
 
+    private fun setCardFill(fill: Boolean) {
+        val h = if (fill) android.view.ViewGroup.LayoutParams.MATCH_PARENT else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        b.settingsCard.layoutParams.height = h
+        b.container.layoutParams.height = h
+    }
+
     /** Главный экран с категориями. */
     fun showHome(animate: Boolean = true) {
         categoryKey = null
+        setCardFill(false)
         b.toolbar.title = str(R.string.ui_main_nastroyki)
         if (supportFragmentManager.backStackEntryCount > 0) {
             supportFragmentManager.popBackStack()
@@ -73,6 +80,7 @@ class SettingsActivity : AppCompatActivity() {
     /** Раздел настроек по ключу категории из preferences.xml. */
     fun showCategory(key: String, animate: Boolean = true) {
         categoryKey = key
+        setCardFill(true)
         b.toolbar.title = str(SettingsCategories.titleOf(key))
         val f = SettingsFragment().apply {
             arguments = androidx.core.os.bundleOf(

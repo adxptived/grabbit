@@ -14,6 +14,7 @@
         app:title="@string/ui_main_nastroyki" />
 
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/settingsCard"
         style="@style/App.Card"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
