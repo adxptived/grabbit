@@ -26,119 +26,71 @@ import kotlinx.coroutines.withContext
 
 class SettingsActivity : AppCompatActivity() {
 
+    private lateinit var b: ActivitySettingsBinding
+    private var categoryKey: String? = null
+
     override fun finish() {
         super.finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(R.anim.hold, R.anim.slide_out_right)
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(b.root)
-        b.toolbar.setNavigationOnClickListener { finish() }
-
-        // вкладки = разделы настроек (PreferenceScreen в preferences.xml)
-        TABS.forEachIndexed { i, (_, title) ->
-            val tab = android.widget.TextView(this).apply {
-                text = title
-                gravity = android.view.Gravity.CENTER
-                textSize = 14f
-                maxLines = 1
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(androidx.core.content.ContextCompat.getColorStateList(this@SettingsActivity, R.color.seg_fg))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                    selectTab(i, true)
-                }
+        b.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (categoryKey != null) showHome() else finish()
             }
-            b.tabRow.addView(tab, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        }
-        val start = (savedInstanceState?.getInt("tab") ?: 0).coerceIn(0, TABS.lastIndex)
-        // подсветка встаёт под выбранную вкладку, как только известна ширина панели
-        b.tabRow.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or_, _ ->
-            if (r - l != or_ - ol) placeIndicator(current, animate = false)
-        }
-        selectTab(start, animate = false, replace = savedInstanceState == null)
+        })
+        categoryKey = savedInstanceState?.getString("category")
+        if (categoryKey == null) showHome(animate = false)
+        else b.toolbar.title = str(SettingsCategories.titleOf(categoryKey!!))
     }
-
-    private var current = 0
-
-    private fun placeIndicator(pos: Int, animate: Boolean) {
-        val w = b.tabRow.width / TABS.size
-        if (w <= 0) return
-        val ind = b.tabIndicator
-        if (ind.layoutParams.width != w) ind.layoutParams = ind.layoutParams.apply { width = w }
-        val x = (w * pos).toFloat()
-        ind.animate().cancel()
-        if (animate) ind.animate().translationX(x).setDuration(320).setInterpolator(EASE).start()
-        else ind.translationX = x
-    }
-
-    private fun selectTab(pos: Int, animate: Boolean, replace: Boolean = true) {
-        if (animate && pos == current) return
-        val forward = pos > current
-        current = pos
-        for (i in 0 until b.tabRow.childCount) b.tabRow.getChildAt(i).isSelected = i == pos
-        placeIndicator(pos, animate)
-        if (replace) show(pos, animate, forward)
-    }
-
-    private lateinit var b: ActivitySettingsBinding
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt("tab", current)
+        outState.putString("category", categoryKey)
     }
 
-    private fun show(pos: Int, animate: Boolean, forward: Boolean) {
+    /** Главный экран с категориями. */
+    fun showHome(animate: Boolean = true) {
+        categoryKey = null
+        b.toolbar.title = str(R.string.ui_main_nastroyki)
+        if (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStack()
+            return
+        }
+        supportFragmentManager.beginTransaction().apply {
+            if (animate) setCustomAnimations(R.anim.settings_in_left, R.anim.settings_out_right)
+            setReorderingAllowed(true)
+            replace(R.id.container, SettingsHomeFragment())
+        }.commit()
+    }
+
+    /** Раздел настроек по ключу категории из preferences.xml. */
+    fun showCategory(key: String, animate: Boolean = true) {
+        categoryKey = key
+        b.toolbar.title = str(SettingsCategories.titleOf(key))
         val f = SettingsFragment().apply {
             arguments = androidx.core.os.bundleOf(
-                PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to TABS[pos].first,
+                PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to key,
                 SettingsFragment.ARG_ANIMATE to animate,
             )
         }
         supportFragmentManager.beginTransaction().apply {
-            // содержимое въезжает с той стороны, куда переключили
             if (animate) setCustomAnimations(
-                if (forward) R.anim.settings_in_right else R.anim.settings_in_left,
-                if (forward) R.anim.settings_out_left else R.anim.settings_out_right,
+                R.anim.settings_in_right,
+                R.anim.settings_out_left,
+                R.anim.settings_in_left,
+                R.anim.settings_out_right,
             )
             setReorderingAllowed(true)
             replace(R.id.container, f)
+            addToBackStack(key)
         }.commit()
-    }
-
-    // свайп влево/вправо по настройкам — соседняя вкладка
-    private val swipe by lazy {
-        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
-                val s = e1 ?: return false
-                val dx = e2.x - s.x
-                val dy = e2.y - s.y
-                val d = resources.displayMetrics.density
-                if (kotlin.math.abs(dx) < 80 * d || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.8f || kotlin.math.abs(vx) < 500) return false
-                val next = (current + if (dx < 0) 1 else -1).coerceIn(0, TABS.lastIndex)
-                if (next == current) return false
-                selectTab(next, true)
-                return true
-            }
-        })
-    }
-
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        swipe.onTouchEvent(ev)
-        return super.dispatchTouchEvent(ev)
-    }
-
-    companion object {
-        private val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
-        val TABS = listOf(
-            "tab_main" to str(R.string.settings_zagruzka),
-            "tab_app" to str(R.string.settings_tab_app),
-            "tab_pro" to str(R.string.settings_tab_pro),
-        )
     }
 }
 
