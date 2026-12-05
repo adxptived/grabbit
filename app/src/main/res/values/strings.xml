@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Grabbit</string>
+    <string name="clip_default_start" translatable="false">0:00</string>
+    <string name="quality_rules_default_height" translatable="false">720</string>
+    <string name="quality_rules_default_size" translatable="false">0</string>
+</resources>

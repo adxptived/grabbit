@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/errorCard"
+    style="@style/App.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:visibility="gone"
+    app:cardBackgroundColor="?attr/colorErrorContainer"
+    app:cardCornerRadius="24dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/errorTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/ui_main_ne_poluchilos"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textColor="?attr/colorOnErrorContainer"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/errorText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnErrorContainer" />
+
+        <!-- Единая модель ошибки (X-07): главное исправление + запасные действия -->
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/errorFixActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            app:chipSpacingHorizontal="8dp"
+            app:chipSpacingVertical="6dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/errPrimaryFix"
+                style="@style/App.Button.Pill.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/errRetry"
+                style="@style/App.Button.Pill.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/adapter_povtorit"
+                app:icon="@drawable/ic_retry" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/errBrowser"
+                style="@style/App.Button.Pill.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/browser_otkryt_v_grabbit"
+                android:visibility="gone"
+                app:icon="@drawable/ic_globe" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/errLogs"
+                style="@style/App.Button.Pill.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/ui_logs_logi"
+                app:icon="@drawable/ic_logs" />
+        </com.google.android.material.chip.ChipGroup>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

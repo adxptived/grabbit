@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Половинка переключателя-капсулы: выбранная с полупрозрачной заливкой, как в нижней навигации -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:enterFadeDuration="180" android:exitFadeDuration="180">
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/nav_pill" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</selector>

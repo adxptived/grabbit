@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тексты из Kotlin-кода (общие для экранов/сервиса), вынесенные для перевода -->
+<resources>
+    <!-- YtErrors.human() -->
+    <string name="xa_err_age">Ограничение по возрасту — войдите в YouTube: Настройки → Аккаунт</string>
+    <string name="xa_err_bot">YouTube просит подтвердить, что вы не бот: Настройки → Аккаунт → «Войти в YouTube»</string>
+    <string name="xa_err_private">Видео приватное</string>
+    <string name="xa_err_members">Только для спонсоров канала</string>
+    <string name="xa_err_subscribers">Только для подписчиков — войдите в аккаунт: Настройки → Аккаунт</string>
+    <string name="xa_err_drm">Видео защищено DRM, скачать нельзя</string>
+    <string name="xa_err_geo">Недоступно в вашей стране. Можно попробовать через VPN</string>
+    <string name="xa_err_rate_limited_network">YouTube временно ограничил доступ с вашей сети (до часа). Подождите или смените сеть</string>
+    <string name="xa_err_upcoming">Трансляция ещё не началась — поставьте загрузку по расписанию</string>
+    <string name="xa_err_offline">Стрим сейчас не идёт</string>
+    <string name="xa_err_unsupported_site">Сайт не поддерживается</string>
+    <string name="xa_err_multithread_rejected">Сайт отклонил многопоточную загрузку. В настройках выберите загрузчик «Стандартный»</string>
+    <string name="xa_err_subs_429">Субтитры не скачались: слишком много запросов. Повторите позже или выключите субтитры в настройках</string>
+    <string name="xa_err_subs_fail">Не удалось скачать субтитры. Повторите позже или выключите субтитры в настройках</string>
+    <string name="xa_err_js_challenge">YouTube не отдал видео: не решена JS-проверка. Обновите движок: Настройки → Движок</string>
+    <string name="xa_err_yt_dlp_outdated">YouTube отклонил запрос: yt-dlp устарел. Обновите движок (нужен интернет без обрывов)</string>
+    <string name="xa_err_403">Доступ запрещён (403). Обновите движок yt-dlp или загрузите cookies</string>
+    <string name="xa_err_update_failed">Не удалось обновить yt-dlp: обрыв соединения. Попробуйте без VPN или позже</string>
+    <string name="xa_err_429">Слишком много запросов. Подождите и повторите</string>
+    <string name="xa_err_404">Видео не найдено (404)</string>
+    <string name="xa_err_unavailable">Видео недоступно или удалено</string>
+    <string name="xa_err_no_space">Недостаточно места на телефоне</string>
+    <string name="xa_err_bad_quality">Выбранное качество недоступно — выберите другое</string>
+    <string name="xa_err_ffmpeg">Не найден ffmpeg — перезапустите приложение</string>
+    <string name="xa_err_cookies">Файл cookies не читается — загрузите его заново: Настройки → Аккаунт</string>
+    <string name="xa_err_network">Проблема с интернетом. С VPN попробуйте настройку «Только IPv4» или другую сеть</string>
+
+    <!-- Formats.kt: размеры (формат без позиционных аргументов, чтобы оставить .format(...)) -->
+    <string name="xa_size_gb" formatted="false">~%.1f ГБ</string>
+    <string name="xa_size_mb" formatted="false">~%.0f МБ</string>
+    <string name="xa_bytes_gb" formatted="false">%.2f ГБ</string>
+    <string name="xa_bytes_mb" formatted="false">%.1f МБ</string>
+    <string name="xa_bytes_kb" formatted="false">%.0f КБ</string>
+
+    <!-- DownloadRepo.kt: этапы и сообщения -->
+    <string name="xa_stage_connecting">Подключение</string>
+    <string name="xa_stage_video">Загрузка видео</string>
+    <string name="xa_stage_audio">Загрузка звука</string>
+    <string name="xa_stage_merging">Склейка видео и звука</string>
+    <string name="xa_stage_file">Загрузка файла</string>
+    <string name="xa_stage_subs">Загрузка субтитров</string>
+    <string name="xa_interrupted">Прервано — нажмите «Продолжить»</string>
+
+    <!-- NetworkGate.kt: причины ожидания -->
+    <string name="xa_wait_no_network">Нет сети — продолжу, когда появится</string>
+    <string name="xa_wait_captive">Wi-Fi просит войти на странице сети — продолжу после входа</string>
+    <string name="xa_wait_wifi_metered">Жду Wi-Fi: эта сеть Wi-Fi помечена лимитной (раздача с телефона?)</string>
+    <string name="xa_wait_wifi_vpn">Жду Wi-Fi: сейчас мобильная сеть через VPN</string>
+    <string name="xa_wait_wifi_off">Жду Wi-Fi — загрузка по мобильной сети выключена</string>
+
+    <!-- Названия площадок -->
+    <string name="xa_platform_dzen">Дзен</string>
+    <string name="xa_platform_vk_video">VK Видео</string>
+
+    <!-- MediaInfo.kt -->
+    <string name="xa_episode_fallback">Эпизод %1$d</string>
+    <string name="xa_untitled">Без названия</string>
+
+    <!-- MediaSniffer.kt: виды потоков -->
+    <string name="xa_player_prefix">Плеер %1$s</string>
+    <string name="xa_kind_audio_ext">Звук %1$s</string>
+
+    <!-- Subtitles.kt -->
+    <string name="xa_sub_auto">%1$s — автоматические</string>
+
+    <!-- Saver.kt -->
+    <string name="xa_save_err_create_downloads">Не удалось создать файл в «Загрузках»</string>
+    <string name="xa_save_err_publish_downloads">Не удалось опубликовать файл в «Загрузках»</string>
+    <string name="xa_storage_phone">Память телефона</string>
+    <string name="xa_storage_sd">SD-карта</string>
+    <string name="xa_copy_incomplete">Скопировано не полностью: %1$d из %2$d</string>
+    <string name="xa_save_err_create">Не удалось создать файл</string>
+    <string name="xa_cover_too_large">Обложка слишком большая</string>
+    <string name="xa_cover_download_failed">Не удалось скачать обложку</string>
+</resources>

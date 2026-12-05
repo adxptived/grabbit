@@ -1,0 +1,59 @@
+# Android / Gradle build output
+.gradle/
+build/
+**/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+lint-results*.xml
+
+# Local configuration (SDK path, machine-specific values)
+local.properties
+secrets.properties
+.env
+.env.*
+!.env.example
+
+# Signing material — never commit keys
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+
+# IDE / editor
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+out/
+
+# Logs, crash dumps, temporary files
+*.log
+*.hprof
+*.bak
+*.tmp
+*.swp
+*~
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test and tooling artifacts
+.artifacts/
+.test-results/
+reports/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

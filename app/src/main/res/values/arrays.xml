@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="quality_names">
+        <item>Лучшее доступное</item>
+        <item>4K (2160p)</item>
+        <item>2K (1440p)</item>
+        <item>Full HD (1080p)</item>
+        <item>HD (720p)</item>
+        <item>480p</item>
+        <item>360p</item>
+        <item>Только звук</item>
+    </string-array>
+    <string-array name="quality_values">
+        <item>best</item><item>2160</item><item>1440</item><item>1080</item>
+        <item>720</item><item>480</item><item>360</item><item>audio</item>
+    </string-array>
+
+    <string-array name="container_names"><item>MP4 (совместимость)</item><item>MKV</item></string-array>
+    <string-array name="container_values"><item>mp4</item><item>mkv</item></string-array>
+
+    <string-array name="audio_names"><item>M4A (AAC)</item><item>MP3</item><item>OPUS</item></string-array>
+    <string-array name="audio_values"><item>m4a</item><item>mp3</item><item>opus</item></string-array>
+
+    <string-array name="rate_names">
+        <item>Без ограничений</item><item>1 МБ/с</item><item>2 МБ/с</item><item>5 МБ/с</item><item>10 МБ/с</item>
+    </string-array>
+    <string-array name="rate_values"><item>0</item><item>1M</item><item>2M</item><item>5M</item><item>10M</item></string-array>
+
+    <string-array name="theme_names"><item>Как в системе</item><item>Светлая</item><item>Тёмная</item></string-array>
+    <string-array name="theme_values"><item>system</item><item>light</item><item>dark</item></string-array>
+    <string-array name="parallel_names"><item>1 (по очереди)</item><item>2 одновременно</item><item>3 одновременно</item></string-array>
+    <string-array name="parallel_values"><item>1</item><item>2</item><item>3</item></string-array>
+    <string-array name="downloader_names"><item>Авто (рекомендуется)</item><item>Всегда aria2c (многопоточный)</item><item>Всегда стандартный (yt-dlp)</item></string-array>
+    <string-array name="downloader_values"><item>auto</item><item>aria2c</item><item>native</item></string-array>
+    <string-array name="conn_names"><item>4</item><item>8</item><item>16 (максимум)</item></string-array>
+    <string-array name="conn_values"><item>4</item><item>8</item><item>16</item></string-array>
+    <!-- шаблоны имени файла yt-dlp -->
+    <string-array name="name_template_names">
+        <item>Название</item>
+        <item>Название [id]</item>
+        <item>Автор — Название</item>
+        <item>Дата — Название</item>
+        <item>Автор — Дата — Название</item>
+    </string-array>
+    <string-array name="name_template_values" translatable="false">
+        <item>%(title).200B.%(ext)s</item>
+        <item>%(title).120B [%(id)s].%(ext)s</item>
+        <item>%(uploader,channel|Неизвестный автор).60B — %(title).120B.%(ext)s</item>
+        <item>%(upload_date>%Y-%m-%d|без даты)s — %(title).120B.%(ext)s</item>
+        <item>%(uploader,channel|Неизвестный автор).60B — %(upload_date>%Y-%m-%d|без даты)s — %(title).100B.%(ext)s</item>
+    </string-array>
+
+    <string-array name="speed_profile_names">
+        <item>Экономно</item><item>Обычный</item><item>Турбо</item>
+    </string-array>
+    <string-array name="speed_profile_values">
+        <item>eco</item><item>normal</item><item>turbo</item>
+    </string-array>
+
+    <string-array name="sponsorblock_mode_names">
+        <item>Вырезать фрагменты</item><item>Отметить как главы</item>
+    </string-array>
+    <string-array name="sponsorblock_mode_values" translatable="false">
+        <item>remove</item><item>mark</item>
+    </string-array>
+    <string-array name="sponsorblock_cat_names">
+        <item>Реклама спонсоров</item>
+        <item>Самореклама автора</item>
+        <item>Заставка / интро</item>
+        <item>Титры / аутро</item>
+        <item>Просьба о лайке / подписке</item>
+        <item>Анонс / тизер</item>
+    </string-array>
+    <string-array name="sponsorblock_cat_values" translatable="false">
+        <item>sponsor</item>
+        <item>selfpromo</item>
+        <item>intro</item>
+        <item>outro</item>
+        <item>interaction</item>
+        <item>preview</item>
+    </string-array>
+    <string-array name="sponsorblock_cat_default" translatable="false">
+        <item>sponsor</item>
+        <item>selfpromo</item>
+    </string-array>
+    <string-array name="ytdlp_channel_names">
+        <item>Stable (рекомендуется)</item>
+        <item>Nightly (самые свежие фиксы)</item>
+    </string-array>
+    <string-array name="ytdlp_channel_values" translatable="false">
+        <item>stable</item>
+        <item>nightly</item>
+    </string-array>
+</resources>

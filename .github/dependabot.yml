@@ -1,0 +1,8 @@
+# GitHub Actions обновляются Dependabot'ом (зависимости Gradle — Renovate, см. renovate.json)
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [dependencies]

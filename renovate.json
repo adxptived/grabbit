@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/Moscow",
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Движок загрузок: yt-dlp/youtubedl-android — отдельно и без задержки, от него зависит работа с YouTube",
+      "matchPackageNames": ["/^io\\.github\\.junkfood02\\.youtubedl-android/"],
+      "groupName": "youtubedl-android",
+      "schedule": ["at any time"],
+      "prPriority": 10
+    },
+    {
+      "description": "AGP и Kotlin обновляются вместе — иначе плагины несовместимы",
+      "matchPackageNames": ["com.android.application", "/^org\\.jetbrains\\.kotlin/", "/^com\\.android\\.tools\\.build/"],
+      "groupName": "android-gradle-kotlin"
+    },
+    {
+      "description": "AndroidX — одной пачкой, патчи сливаются автоматически после зелёного CI",
+      "matchPackageNames": ["/^androidx\\./"],
+      "groupName": "androidx",
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "Тестовые зависимости",
+      "matchDepTypes": ["testImplementation", "androidTestImplementation"],
+      "groupName": "test-deps",
+      "automerge": true,
+      "matchUpdateTypes": ["minor", "patch"]
+    }
+  ]
+}
