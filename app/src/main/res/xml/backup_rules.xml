@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  S-06: резервная копия — только настройки. Явный whitelist вместо чёрного списка:
+  cookies, логи, crash-отчёты, история загрузок, закладки и история браузера, недавние
+  и данные WebView не могут попасть в копию даже случайно после добавления новых файлов.
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>

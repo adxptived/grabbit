@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest an improvement for Grabbit
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first, then the solution you have in mind. Keep in mind the project's scope:
+        no DRM circumvention, no paywall bypassing and no tracking.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      placeholder: "When I download a series, I have to ..."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: This is not a DRM or paywall bypass request
+          required: true
+        - label: I searched existing issues
+          required: true

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- YtErrors.human() -->
+    <string name="xa_err_age">Age-restricted — sign in to YouTube: Settings → Account</string>
+    <string name="xa_err_bot">YouTube needs you to confirm you\'re not a bot: Settings → Account → «Sign in to YouTube»</string>
+    <string name="xa_err_private">Video is private</string>
+    <string name="xa_err_members">Channel members only</string>
+    <string name="xa_err_subscribers">Subscribers only — sign in: Settings → Account</string>
+    <string name="xa_err_drm">Video is DRM-protected and can\'t be downloaded</string>
+    <string name="xa_err_geo">Not available in your country. You can try using a VPN</string>
+    <string name="xa_err_rate_limited_network">YouTube has temporarily restricted access from your network (up to an hour). Wait a while or switch networks</string>
+    <string name="xa_err_upcoming">The livestream hasn\'t started yet — schedule the download</string>
+    <string name="xa_err_offline">The stream isn\'t live right now</string>
+    <string name="xa_err_unsupported_site">Site not supported</string>
+    <string name="xa_err_multithread_rejected">The site rejected multi-threaded downloading. Select the «Standard» downloader in settings</string>
+    <string name="xa_err_subs_429">Subtitles failed to download: too many requests. Try again later or turn off subtitles in settings</string>
+    <string name="xa_err_subs_fail">Couldn\'t download subtitles. Try again later or turn off subtitles in settings</string>
+    <string name="xa_err_js_challenge">YouTube didn\'t provide the video: JS challenge failed. Update the engine: Settings → Engine</string>
+    <string name="xa_err_yt_dlp_outdated">YouTube rejected the request: yt-dlp is outdated. Update the engine (needs a stable internet connection)</string>
+    <string name="xa_err_403">Access denied (403). Update yt-dlp or load cookies</string>
+    <string name="xa_err_update_failed">Couldn\'t update yt-dlp: connection dropped. Try without a VPN or later</string>
+    <string name="xa_err_429">Too many requests. Wait and try again</string>
+    <string name="xa_err_404">Video not found (404)</string>
+    <string name="xa_err_unavailable">Video is unavailable or has been removed</string>
+    <string name="xa_err_no_space">Not enough storage on your phone</string>
+    <string name="xa_err_bad_quality">Selected quality isn\'t available — choose another</string>
+    <string name="xa_err_ffmpeg">ffmpeg not found — restart the app</string>
+    <string name="xa_err_cookies">Cookies file couldn\'t be read — load it again: Settings → Account</string>
+    <string name="xa_err_network">Internet connection problem. With a VPN, try the «IPv4 only» setting or another network</string>
+
+    <!-- Formats.kt -->
+    <string name="xa_size_gb" formatted="false">~%.1f GB</string>
+    <string name="xa_size_mb" formatted="false">~%.0f MB</string>
+    <string name="xa_bytes_gb" formatted="false">%.2f GB</string>
+    <string name="xa_bytes_mb" formatted="false">%.1f MB</string>
+    <string name="xa_bytes_kb" formatted="false">%.0f KB</string>
+
+    <!-- DownloadRepo.kt -->
+    <string name="xa_stage_connecting">Connecting</string>
+    <string name="xa_stage_video">Downloading video</string>
+    <string name="xa_stage_audio">Downloading audio</string>
+    <string name="xa_stage_merging">Merging video and audio</string>
+    <string name="xa_stage_file">Downloading file</string>
+    <string name="xa_stage_subs">Downloading subtitles</string>
+    <string name="xa_interrupted">Interrupted — tap «Continue»</string>
+
+    <!-- NetworkGate.kt -->
+    <string name="xa_wait_no_network">No network — will resume when it\'s back</string>
+    <string name="xa_wait_captive">Wi-Fi requires signing in on its portal page — will resume after you sign in</string>
+    <string name="xa_wait_wifi_metered">Waiting for Wi-Fi: this Wi-Fi network is marked as metered (mobile hotspot?)</string>
+    <string name="xa_wait_wifi_vpn">Waiting for Wi-Fi: currently on mobile data through a VPN</string>
+    <string name="xa_wait_wifi_off">Waiting for Wi-Fi — mobile data downloads are turned off</string>
+
+    <!-- Platform names -->
+    <string name="xa_platform_dzen">Dzen</string>
+    <string name="xa_platform_vk_video">VK Video</string>
+
+    <!-- MediaInfo.kt -->
+    <string name="xa_episode_fallback">Episode %1$d</string>
+    <string name="xa_untitled">Untitled</string>
+
+    <!-- MediaSniffer.kt -->
+    <string name="xa_player_prefix">Player %1$s</string>
+    <string name="xa_kind_audio_ext">Audio %1$s</string>
+
+    <!-- Subtitles.kt -->
+    <string name="xa_sub_auto">%1$s — automatic</string>
+
+    <!-- Saver.kt -->
+    <string name="xa_save_err_create_downloads">Couldn\'t create a file in «Downloads»</string>
+    <string name="xa_save_err_publish_downloads">Couldn\'t publish the file in «Downloads»</string>
+    <string name="xa_storage_phone">Phone storage</string>
+    <string name="xa_storage_sd">SD card</string>
+    <string name="xa_copy_incomplete">Copy incomplete: %1$d of %2$d</string>
+    <string name="xa_save_err_create">Couldn\'t create a file</string>
+    <string name="xa_cover_too_large">Cover image is too large</string>
+    <string name="xa_cover_download_failed">Couldn\'t download the cover image</string>
+</resources>

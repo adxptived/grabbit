@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Светлая тема Purple Glass 2.0: высокий контраст, семантические роли (§8.2) -->
+<resources>
+    <color name="c_bg">#F7F4FC</color>
+    <color name="c_surface">#F7F4FC</color>
+    <color name="c_card">#FFFBFF</color>
+    <color name="c_card_high">#EFE8F7</color>
+    <color name="c_surface_variant">#E8E1F4</color>
+    <color name="c_primary">#6741C6</color>
+    <color name="c_on_primary">#FFFFFF</color>
+    <color name="c_primary_container">#E6DEFF</color>
+    <color name="c_on_primary_container">#22005D</color>
+    <color name="c_secondary_container">#EFE8F7</color>
+    <color name="c_on_secondary_container">#2B1B5A</color>
+    <color name="c_on_surface">#21192D</color>
+    <color name="c_on_surface_variant">#64596F</color>
+    <color name="c_outline">#C2B5CE</color>
+    <color name="c_outline_variant">#DFD7EA</color>
+
+    <!-- Семантические роли для обеих тем (контраст обычного текста >= 4.5:1) -->
+    <color name="c_success">#146C38</color>
+    <color name="c_warning">#8A5000</color>
+    <color name="c_error">#B3261E</color>
+    <color name="c_on_error">#FFFFFF</color>
+
+    <color name="glass_fill">#C2FFFBFF</color>
+    <color name="glass_fill_strong">#E3FFFBFF</color>
+    <color name="glass_stroke">#CCFFFFFF</color>
+    <color name="glass_sheet">#FFFFFBFF</color>
+    <color name="aur1">#B9A3FF</color>
+    <color name="aur2">#9EC5FF</color>
+    <color name="aur3">#FFB8E0</color>
+    <color name="hero_start">#55B9A3FF</color>
+    <color name="hero_end">#00FFFFFF</color>
+
+    <color name="bg_top">#E8DFF7</color>
+    <color name="bg_mid">#F2ECFA</color>
+    <color name="card_white">#FFFFFF</color>
+    <color name="btn_dark">#16151B</color>
+
+    <color name="nav_idle">#EDEAF5</color>
+
+    <!-- плитки, чипы и дорожка переключателя внутри карточки -->
+    <color name="pill_off_card">#EFE8F7</color>
+    <color name="seg_track">#ECE5F7</color>
+    <!-- затухание списка под нижним меню: к цвету низа фона -->
+    <color name="nav_fade_mid">#B3F7F4FC</color>
+    <color name="nav_fade_end">#00F7F4FC</color>
+
+    <color name="nav_pill">#1F6741C6</color>
+    <color name="nav_idle_text">#3A3648</color>
+    <color name="nav_bar">#EBFFFBFF</color>
+    <color name="nav_bar_solid">#FFFFFF</color>
+
+    <color name="dialog_bg">#FFFBFF</color>
+
+    <!-- плашки-уведомления -->
+    <color name="toast_bg">#EB463F56</color>
+    <color name="toast_stroke">#40FFFFFF</color>
+    <color name="toast_text">#FFFFFF</color>
+    <color name="toast_action">#D6C8FF</color>
+    <!-- кнопки-«таблетки» -->
+    <color name="pill_bg">#E64D4560</color>
+    <color name="pill_text">#FFFFFF</color>
+    <color name="pill_ripple">#33FFFFFF</color>
+    <!-- виджет на рабочем столе -->
+    <color name="widget_bg">#F5FFFBFF</color>
+    <color name="widget_fg">#21192D</color>
+    <color name="widget_fg_dim">#64596F</color>
+    <color name="widget_btn">#FFEFE8F7</color>
+    <color name="widget_track">#336741C6</color>
+</resources>

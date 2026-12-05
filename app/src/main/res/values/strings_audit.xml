@@ -1,0 +1,34 @@
+<resources>
+    <string name="audit_open_to_continue">Откройте приложение, чтобы продолжить загрузки</string>
+    <string name="audit_attempt_failed">Не удалось завершить загрузку. Повторите попытку.</string>
+    <string name="audit_previous_attempt_busy">Предыдущая попытка ещё останавливается. Повторите загрузку.</string>
+    <string name="audit_cleanup_failed">Не удалось удалить незавершённый файл. Проверьте доступ к папке.</string>
+    <string name="audit_history_failed">Не удалось сохранить историю загрузок.</string>
+    <plurals name="audit_schedule_missed">
+        <item quantity="one">Не запустилась %1$d запланированная загрузка. Система запретила фоновый запуск, а уведомления отключены. Откройте очередь для продолжения.</item>
+        <item quantity="few">Не запустились %1$d запланированные загрузки. Система запретила фоновый запуск, а уведомления отключены. Откройте очередь для продолжения.</item>
+        <item quantity="many">Не запустились %1$d запланированных загрузок. Система запретила фоновый запуск, а уведомления отключены. Откройте очередь для продолжения.</item>
+        <item quantity="other">Не запустились %1$d запланированных загрузок. Система запретила фоновый запуск, а уведомления отключены. Откройте очередь для продолжения.</item>
+    </plurals>
+    <string name="audit_schedule_warning">Уведомления отключены. Если система запретит запуск по расписанию, вы узнаете об этом только при открытии приложения.</string>
+    <string name="audit_already_queued">Уже в очереди: %1$d</string>
+    <string name="audit_cookie_failed">Не удалось сохранить cookies. Загрузка может потребовать повторного входа.</string>
+    <string name="audit_result_empty">Результат отсутствует или пуст (0 байт).</string>
+    <string name="audit_space_destination">Недостаточно места для сохранения. Освободите место и повторите — готовый файл сохранён в кэше.</string>
+    <string name="audit_space_required">Недостаточно свободного места в кэше или папке назначения. Освободите место и повторите.</string>
+    <string name="audit_folder_no_access">Нет доступа к папке</string>
+    <string name="audit_folder_recovery">Проверьте подключение накопителя и доступ к папке. Повторите, выберите другую папку или сохраните во внутреннюю память. Готовый файл сохранён в кэше.</string>
+    <string name="audit_storage_title">Куда сохранять файлы?</string>
+    <string name="audit_storage_explanation">На Android 7–9 для сохранения в общую папку нужно разрешение на запись. Разрешите доступ или выберите папку через системный диалог в настройках. Без доступа загрузка не начнётся.</string>
+    <string name="audit_choose_folder">Выбрать другую папку</string>
+    <string name="audit_save_internal">Сохранить во внутреннюю память</string>
+    <string name="audit_storage_allow">Разрешить запись</string>
+    <string name="audit_update_package">Файл обновления принадлежит другому приложению (%1$s). Установка отменена.</string>
+    <string name="audit_update_version">Скачанный файл не новее установленной версии. Установка отменена.</string>
+    <string name="audit_update_signature_unknown">Не удалось достоверно проверить подпись обновления. Установка отменена.</string>
+    <string name="audit_update_https">Ссылка на обновление не защищена HTTPS. Установка отменена.</string>
+    <string name="audit_update_in_progress">Обновление уже скачивается</string>
+    <string name="audit_share_limit">Лимит: %1$d. Добавлено: %2$d.</string>
+    <string name="audit_share_rate">Слишком часто. Подождите немного и повторите.</string>
+    <string name="audit_already_queued_share">Уже в очереди: %1$d</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  S-06: Android 12+. В облако и при переносе на новый телефон попадают только настройки
+  (sharedpref). Секреты, cookies, логи, crash-отчёты и история — остаются на устройстве.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

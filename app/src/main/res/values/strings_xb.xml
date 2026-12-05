@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тексты из фоновых служб и утилит (перенесены из кода) -->
+<resources>
+    <!-- Загрузка: статусы и повторы -->
+    <string name="xb_engine_not_started">Движок не запустился</string>
+    <string name="xb_getting_video_info">Получаю данные о видео…</string>
+    <string name="xb_quality_check_failed">Не удалось проверить доступные качества</string>
+    <string name="xb_choose_available_quality">Выберите доступное качество</string>
+    <string name="xb_quality_fallback">" → доступное"</string>
+    <string name="xb_no_quality_suffix">" · %1$s — выбранного качества не было"</string>
+    <string name="xb_no_subs_suffix">" · без субтитров"</string>
+    <string name="xb_saving">Сохраняю в «Загрузки»…</string>
+    <string name="xb_saving_progress">Сохраняю в «Загрузки»… %1$d%%</string>
+    <string name="xb_downloading_file">Загрузка файла</string>
+    <string name="xb_downloading_subs">Загрузка субтитров…</string>
+    <string name="xb_preparing_file">Готовлю файл…</string>
+    <string name="xb_done_not_smaller">Готово · файл не стал меньше</string>
+    <string name="xb_process_failed">Не удалось обработать файл: %1$s</string>
+    <string name="xb_retry">Повтор…</string>
+    <string name="xb_retry_native">Повтор стандартным загрузчиком…</string>
+    <string name="xb_no_subs_retry">Субтитры недоступны — качаю без них…</string>
+    <string name="xb_updating_ytdlp">Обновляю yt-dlp…</string>
+    <string name="xb_youtube_refused">YouTube отказал, пробую другой способ (%1$d/%2$d)…</string>
+    <string name="xb_link_expired">Ссылка устарела — ищу видео на странице заново…</string>
+    <string name="xb_retry_in">Повтор через %1$d с: %2$s…</string>
+    <string name="xb_net_no_internet">сеть без доступа в интернет</string>
+    <string name="xb_net_disconnected">обрыв связи</string>
+    <string name="xb_no_space">Мало места: нужно ≈ %1$s, свободно %2$s. Освободите место или очистите кэш (Настройки → Очистить кэш)</string>
+    <string name="xb_fragment_progress">Фрагмент: %1$s из %2$s</string>
+
+    <!-- Обработка ffmpeg -->
+    <string name="xb_trimming">Вырезаю фрагмент…</string>
+    <string name="xb_compressing">Сжимаю видео до %1$dp…</string>
+    <string name="xb_converting">Конвертирую в %1$s…</string>
+
+    <!-- Этапы постобработки yt-dlp -->
+    <string name="xb_post_merger">Склеиваю видео и звук…</string>
+    <string name="xb_post_extract_audio">Конвертирую звук…</string>
+    <string name="xb_post_video_convert">Конвертирую видео…</string>
+    <string name="xb_post_fixup_m3u8">Исправляю поток…</string>
+    <string name="xb_post_fixup_m4a">Исправляю звук…</string>
+    <string name="xb_post_thumbnails">Готовлю обложку…</string>
+    <string name="xb_post_embed_thumbnail">Добавляю обложку…</string>
+    <string name="xb_post_embed_subtitle">Добавляю субтитры…</string>
+    <string name="xb_post_sponsorblock">Ищу рекламные вставки…</string>
+    <string name="xb_post_modify_chapters">Вырезаю рекламу…</string>
+    <string name="xb_post_metadata">Записываю метаданные…</string>
+
+    <!-- Единицы скорости и времени -->
+    <string name="xb_sec_short">%1$d с</string>
+    <string name="xb_min_sec">%1$d мин %2$d с</string>
+    <string name="xb_hour_min">%1$d ч %2$d мин</string>
+    <string name="xb_speed_mb" formatted="false">%.1f МБ/с</string>
+    <string name="xb_speed_kb" formatted="false">%.0f КБ/с</string>
+    <string name="xb_unit_b">Б</string>
+    <string name="xb_unit_bs">Б/с</string>
+
+    <!-- Движок yt-dlp -->
+    <string name="xb_engine_start_failed">Движок не запустился: %1$s</string>
+    <string name="xb_busy">Идёт загрузка — обновите yt-dlp, когда она закончится</string>
+    <string name="xb_already_latest">Уже последняя версия (%1$s)</string>
+    <string name="xb_github_no_answer">GitHub не ответил — проверю обновления позже</string>
+    <string name="xb_update_failed">Не удалось обновить yt-dlp</string>
+    <string name="xb_updated_to">yt-dlp обновлён до %1$s</string>
+    <string name="xb_done_version">Готово (%1$s)</string>
+
+    <!-- Отчёт «Проверить YouTube» -->
+    <string name="xb_check_js_runtime">"JS-рантайм: "</string>
+    <string name="xb_check_js_undefined">не определён</string>
+    <string name="xb_check_js_none">нет ✗ — часть форматов YouTube недоступна</string>
+    <string name="xb_check_js_failed">%1$s — JS-проверка не решена ✗</string>
+    <string name="xb_check_js_ok">%1$s ✓</string>
+    <string name="xb_check_cookies_no_login">нет (вход не выполнен)</string>
+    <string name="xb_check_cookies_stale">устарели ✗ — войдите в YouTube заново</string>
+    <string name="xb_check_cookies_yes">есть</string>
+    <string name="xb_check_client">"Клиент: "</string>
+    <string name="xb_default">по умолчанию</string>
+    <string name="xb_check_video_ok">Видео доступно ✓</string>
+    <string name="xb_check_height">" · %1$dp"</string>
+    <string name="xb_check_sec">" · %1$s с"</string>
+    <string name="xb_check_error">Ошибка ✗: %1$s</string>
+
+    <!-- Обновление приложения -->
+    <string name="xb_token_bad">Токен GitHub не подходит — проверьте его в настройках («О программе»)</string>
+    <string name="xb_releases_404_empty">Релизы не найдены (404) — проверьте сеть или страницу релизов</string>
+    <string name="xb_releases_404_token">Релизы недоступны (404): проверьте доступ токена или наличие релизов</string>
+    <string name="xb_github_limited">GitHub временно ограничил запросы (%1$d) — попробуйте позже</string>
+    <string name="xb_github_response">GitHub ответил %1$d</string>
+    <string name="xb_downloading_update">Скачиваю обновление…</string>
+    <string name="xb_downloading_update_pct">Скачиваю обновление… %1$d%%</string>
+    <string name="xb_no_download_link">GitHub не дал ссылку на файл</string>
+    <string name="xb_bad_checksum">контрольная сумма не совпала — файл повреждён</string>
+    <string name="xb_bad_signature">файл подписан другим ключом — установить его поверх этой версии нельзя</string>
+    <string name="xb_update_download_failed">Не удалось скачать обновление: %1$s</string>
+
+    <!-- ffmpeg и файлы -->
+    <string name="xb_ffmpeg_missing">ffmpeg не найден — дождитесь запуска движка</string>
+    <string name="xb_ffmpeg_failed">ffmpeg завершился с ошибкой %1$d\n%2$s</string>
+    <string name="xb_file_not_found">Файл не найден после загрузки</string>
+    <string name="xb_source_prepare_failed">Не удалось подготовить исходный файл</string>
+    <string name="xb_same_result_name">Имя результата совпало с исходным</string>
+    <string name="xb_redirect_no_location">переадресация без адреса</string>
+    <string name="xb_incomplete">Файл скачался не полностью: %1$d из %2$d байт</string>
+    <string name="xb_rename_failed">Не удалось переименовать %1$s</string>
+    <string name="xb_no_file_access">Нет доступа к файлу</string>
+    <string name="xb_stopped">Остановлено</string>
+    <string name="xb_range_ignored">Сервер не отдаёт файл частями</string>
+</resources>

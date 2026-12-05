@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings extracted from background services and utilities -->
+<resources>
+    <!-- Downloads: statuses and retries -->
+    <string name="xb_engine_not_started">Engine failed to start</string>
+    <string name="xb_getting_video_info">Getting video info…</string>
+    <string name="xb_quality_check_failed">Couldn\'t check available qualities</string>
+    <string name="xb_choose_available_quality">Choose an available quality</string>
+    <string name="xb_quality_fallback">" → available"</string>
+    <string name="xb_no_quality_suffix">" · %1$s — requested quality was unavailable"</string>
+    <string name="xb_no_subs_suffix">" · without subtitles"</string>
+    <string name="xb_saving">Saving to Downloads…</string>
+    <string name="xb_saving_progress">Saving to Downloads… %1$d%%</string>
+    <string name="xb_downloading_file">Downloading file</string>
+    <string name="xb_downloading_subs">Downloading subtitles…</string>
+    <string name="xb_preparing_file">Preparing file…</string>
+    <string name="xb_done_not_smaller">Done · file didn\'t get smaller</string>
+    <string name="xb_process_failed">Couldn\'t process the file: %1$s</string>
+    <string name="xb_retry">Retrying…</string>
+    <string name="xb_retry_native">Retrying with the standard downloader…</string>
+    <string name="xb_no_subs_retry">Subtitles unavailable — downloading without them…</string>
+    <string name="xb_updating_ytdlp">Updating yt-dlp…</string>
+    <string name="xb_youtube_refused">YouTube refused the request, trying another method (%1$d/%2$d)…</string>
+    <string name="xb_link_expired">Link expired — looking for the video on the page again…</string>
+    <string name="xb_retry_in">Retrying in %1$d s: %2$s…</string>
+    <string name="xb_net_no_internet">network without internet access</string>
+    <string name="xb_net_disconnected">connection lost</string>
+    <string name="xb_no_space">Not enough space: need ≈ %1$s, free %2$s. Free up space or clear the cache (Settings → Clear cache)</string>
+    <string name="xb_fragment_progress">Fragment: %1$s of %2$s</string>
+
+    <!-- ffmpeg processing -->
+    <string name="xb_trimming">Trimming fragment…</string>
+    <string name="xb_compressing">Compressing video to %1$dp…</string>
+    <string name="xb_converting">Converting to %1$s…</string>
+
+    <!-- yt-dlp post-processing stages -->
+    <string name="xb_post_merger">Merging video and audio…</string>
+    <string name="xb_post_extract_audio">Converting audio…</string>
+    <string name="xb_post_video_convert">Converting video…</string>
+    <string name="xb_post_fixup_m3u8">Fixing stream…</string>
+    <string name="xb_post_fixup_m4a">Fixing audio…</string>
+    <string name="xb_post_thumbnails">Preparing thumbnail…</string>
+    <string name="xb_post_embed_thumbnail">Adding thumbnail…</string>
+    <string name="xb_post_embed_subtitle">Adding subtitles…</string>
+    <string name="xb_post_sponsorblock">Looking for sponsor segments…</string>
+    <string name="xb_post_modify_chapters">Removing ads…</string>
+    <string name="xb_post_metadata">Writing metadata…</string>
+
+    <!-- Speed and time units -->
+    <string name="xb_sec_short">%1$d s</string>
+    <string name="xb_min_sec">%1$d min %2$d s</string>
+    <string name="xb_hour_min">%1$d h %2$d min</string>
+    <string name="xb_speed_mb" formatted="false">%.1f MB/s</string>
+    <string name="xb_speed_kb" formatted="false">%.0f KB/s</string>
+    <string name="xb_unit_b">B</string>
+    <string name="xb_unit_bs">B/s</string>
+
+    <!-- yt-dlp engine -->
+    <string name="xb_engine_start_failed">Engine failed to start: %1$s</string>
+    <string name="xb_busy">A download is in progress — update yt-dlp when it finishes</string>
+    <string name="xb_already_latest">Already the latest version (%1$s)</string>
+    <string name="xb_github_no_answer">GitHub didn\'t respond — I\'ll check for updates later</string>
+    <string name="xb_update_failed">Couldn\'t update yt-dlp</string>
+    <string name="xb_updated_to">yt-dlp updated to %1$s</string>
+    <string name="xb_done_version">Done (%1$s)</string>
+
+    <!-- "Check YouTube" report -->
+    <string name="xb_check_js_runtime">"JS runtime: "</string>
+    <string name="xb_check_js_undefined">not detected</string>
+    <string name="xb_check_js_none">none ✗ — some YouTube formats unavailable</string>
+    <string name="xb_check_js_failed">%1$s — JS challenge unsolved ✗</string>
+    <string name="xb_check_js_ok">%1$s ✓</string>
+    <string name="xb_check_cookies_no_login">none (not signed in)</string>
+    <string name="xb_check_cookies_stale">expired ✗ — sign in to YouTube again</string>
+    <string name="xb_check_cookies_yes">present</string>
+    <string name="xb_check_client">"Client: "</string>
+    <string name="xb_default">default</string>
+    <string name="xb_check_video_ok">Video available ✓</string>
+    <string name="xb_check_height">" · %1$dp"</string>
+    <string name="xb_check_sec">" · %1$s s"</string>
+    <string name="xb_check_error">Error ✗: %1$s</string>
+
+    <!-- App update -->
+    <string name="xb_token_bad">GitHub token is invalid — check it in Settings (About)</string>
+    <string name="xb_releases_404_empty">No releases found (404) — check your connection or the releases page</string>
+    <string name="xb_releases_404_token">Releases unavailable (404): check token access or whether releases exist</string>
+    <string name="xb_github_limited">GitHub has temporarily limited requests (%1$d) — try again later</string>
+    <string name="xb_github_response">GitHub responded with %1$d</string>
+    <string name="xb_downloading_update">Downloading update…</string>
+    <string name="xb_downloading_update_pct">Downloading update… %1$d%%</string>
+    <string name="xb_no_download_link">GitHub didn\'t provide a download link</string>
+    <string name="xb_bad_checksum">checksum mismatch — the file is corrupted</string>
+    <string name="xb_bad_signature">file is signed with a different key — it can\'t be installed over this version</string>
+    <string name="xb_update_download_failed">Couldn\'t download the update: %1$s</string>
+
+    <!-- ffmpeg and files -->
+    <string name="xb_ffmpeg_missing">ffmpeg not found — wait for the engine to start</string>
+    <string name="xb_ffmpeg_failed">ffmpeg exited with error %1$d\n%2$s</string>
+    <string name="xb_file_not_found">File not found after download</string>
+    <string name="xb_source_prepare_failed">Couldn\'t prepare the source file</string>
+    <string name="xb_same_result_name">Result name matches the source</string>
+    <string name="xb_redirect_no_location">redirect without a location</string>
+    <string name="xb_incomplete">File download incomplete: %1$d of %2$d bytes</string>
+    <string name="xb_rename_failed">Couldn\'t rename %1$s</string>
+    <string name="xb_no_file_access">Cannot access file</string>
+    <string name="xb_stopped">Stopped</string>
+    <string name="xb_range_ignored">Server does not support byte ranges</string>
+</resources>

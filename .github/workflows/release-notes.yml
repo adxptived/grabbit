@@ -1,0 +1,57 @@
+name: Sync release notes
+
+# Обновляет описания всех релизов из CHANGELOG.md.
+# Запускается при изменении CHANGELOG.md или вручную.
+on:
+  push:
+    branches: [main]
+    paths:
+      - CHANGELOG.md
+      - .github/workflows/release-notes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync notes
+        shell: bash {0}
+        run: |
+          note() { echo "::notice::$*"; }
+          run() { out=$("$@" 2>&1); rc=$?; if [ $rc -ne 0 ]; then echo "::warning::FAIL($rc): $* :: $(echo "$out" | tr '\n' ' ' | cut -c1-300)"; fi; return $rc; }
+          notes() {
+            awk -v v="$1" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md
+            echo ""
+            echo "### Which file to download"
+            echo "- **Grabbit-$1-arm64-v8a.apk** — for almost all modern phones"
+            echo "- Grabbit-$1-armeabi-v7a.apk — older 32-bit phones"
+            echo "- Grabbit-$1-universal.apk — works on everything, but larger"
+            echo ""
+            echo "Full changelog: [CHANGELOG.md](https://github.com/$REPO/blob/main/CHANGELOG.md)"
+          }
+
+          # Все релизы вида vX.Y — обновить описание из CHANGELOG
+          for tag in $(gh release list -R "$REPO" --limit 100 --json tagName -q '.[].tagName'); do
+            ver="${tag#v}"
+            [ "$ver" = "$tag" ] && continue
+            if grep -q "^## $ver" CHANGELOG.md; then
+              notes "$ver" > notes.md
+              run gh release edit "$tag" -R "$REPO" --title "Grabbit $ver" --notes-file notes.md \
+                && note "updated $tag"
+            fi
+          done
+
+          # Последней должна быть самая новая версия
+          newest=$(grep -oP '^## \K[0-9.]+' CHANGELOG.md | head -1)
+          run gh release edit "v$newest" -R "$REPO" --latest && note "latest v$newest"
+          exit 0

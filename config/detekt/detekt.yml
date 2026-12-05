@@ -1,0 +1,22 @@
+# Поверх стандартной конфигурации detekt (buildUponDefaultConfig = true).
+# Существующие замечания — в app/detekt-baseline.xml; новые валят CI (A-10).
+style:
+  MaxLineLength:
+    maxLineLength: 160
+  MagicNumber:
+    active: false
+  WildcardImport:
+    active: false
+  ReturnCount:
+    max: 4
+complexity:
+  TooManyFunctions:
+    thresholdInFiles: 40
+    thresholdInClasses: 40
+    thresholdInObjects: 40
+  LongParameterList:
+    constructorThreshold: 40
+    functionThreshold: 8
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Test']

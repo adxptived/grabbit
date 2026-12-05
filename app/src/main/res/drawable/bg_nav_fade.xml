@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Под нижним меню список плавно гаснет в цвет фона, а не просвечивает под кнопками -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="90" android:type="linear"
+        android:startColor="@color/c_bg" android:centerColor="@color/nav_fade_mid" android:endColor="@color/nav_fade_end"
+        android:centerY="0.45" />
+</shape>

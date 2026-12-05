@@ -1,0 +1,32 @@
+<resources>
+    <string name="audit_open_to_continue">Open the app to continue downloads</string>
+    <string name="audit_attempt_failed">Could not complete the download. Please retry.</string>
+    <string name="audit_previous_attempt_busy">The previous attempt is still stopping. Please retry the download.</string>
+    <string name="audit_cleanup_failed">Could not remove the incomplete file. Check folder access.</string>
+    <string name="audit_history_failed">Could not save download history.</string>
+    <plurals name="audit_schedule_missed">
+        <item quantity="one">%1$d scheduled download could not start: background launch was blocked and notifications are disabled. Open the queue to continue.</item>
+        <item quantity="other">%1$d scheduled downloads could not start: background launch was blocked and notifications are disabled. Open the queue to continue.</item>
+    </plurals>
+    <string name="audit_schedule_warning">Notifications are disabled. If Android blocks a scheduled start, you will only learn about it when you open the app.</string>
+    <string name="audit_already_queued">Already in queue: %1$d</string>
+    <string name="audit_cookie_failed">Could not save cookies. The download may require signing in again.</string>
+    <string name="audit_result_empty">Result is missing or empty (0 bytes).</string>
+    <string name="audit_space_destination">Not enough space to save. Free up space and retry — the completed file is retained in cache.</string>
+    <string name="audit_space_required">Not enough free space in cache or the destination folder. Free up space and retry.</string>
+    <string name="audit_folder_no_access">No access to folder</string>
+    <string name="audit_folder_recovery">Check the drive connection and folder access. Retry, choose another folder, or save to internal storage. The completed file is retained in cache.</string>
+    <string name="audit_storage_title">Where should files be saved?</string>
+    <string name="audit_storage_explanation">On Android 7–9, saving to shared storage requires write permission. Allow access or choose a folder using the system picker in Settings. Downloads will not start without access.</string>
+    <string name="audit_choose_folder">Choose another folder</string>
+    <string name="audit_save_internal">Save to internal storage</string>
+    <string name="audit_storage_allow">Allow storage access</string>
+    <string name="audit_update_package">The update file belongs to another app (%1$s). Installation cancelled.</string>
+    <string name="audit_update_version">The downloaded file is not newer than the installed version. Installation cancelled.</string>
+    <string name="audit_update_signature_unknown">The update signature could not be verified reliably. Installation cancelled.</string>
+    <string name="audit_update_https">The update link is not HTTPS. Installation cancelled.</string>
+    <string name="audit_update_in_progress">The update is already downloading</string>
+    <string name="audit_share_limit">Limit: %1$d. Added: %2$d.</string>
+    <string name="audit_share_rate">Too many requests. Wait a moment and try again.</string>
+    <string name="audit_already_queued_share">Already in queue: %1$d</string>
+</resources>

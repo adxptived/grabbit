@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in Grabbit does not work as expected
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not paste cookies, GitHub tokens, private links or personal files.
+        For security issues use SECURITY.md instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Grabbit version
+      description: Settings → About, or the APK file name
+      placeholder: "5.17"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version and device
+      placeholder: "Android 14, Pixel 7, arm64-v8a"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Paste a link ...
+        2. Choose quality ...
+        3. Tap Download ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the error text and, if possible, the download-stage status
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "Settings → Logs → Share. Remove tokens, cookies and private links first."
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I reproduced this on the latest release
+          required: true
+        - label: I removed secrets and personal data from the logs
+          required: true
+        - label: This is not a security issue
+          required: true

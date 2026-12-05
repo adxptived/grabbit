@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тексты интерфейса, извлечённые из кода (CrashReport, главный экран, локальные файлы, адаптеры, шторка) -->
+<resources>
+    <!-- Текст отчёта о падении (показывается на экране ошибки и в «Поделиться») -->
+    <string name="xc_report_time">Время: %1$s</string>
+    <string name="xc_report_version">Версия: %1$s (%2$d)</string>
+    <string name="xc_report_thread">Поток: %1$s</string>
+    <string name="xc_report_nonfatal">Не фатально: %1$s</string>
+    <string name="xc_report_collected">Отчёт собран: %1$s</string>
+    <string name="xc_report_no_crashes">=== Падений не было ===</string>
+    <string name="xc_report_last_error">=== Последняя ошибка ===</string>
+    <string name="xc_report_error_n">=== Ошибка %1$d ===</string>
+    <string name="xc_report_unreadable">(не прочитать)</string>
+    <string name="xc_report_log_tail">=== Последние строки лога ===</string>
+    <string name="xc_share_subject">Grabbit %1$s — отчёт об ошибке</string>
+    <string name="xc_share_text">Отчёт об ошибке Grabbit %1$s</string>
+    <string name="xc_report_build_failed">Не удалось собрать отчёт: %1$s</string>
+
+    <!-- Формы слов для счётчиков -->
+    <string name="xc_plural_ssylku">ссылку</string>
+    <string name="xc_plural_ssylki">ссылки</string>
+    <string name="xc_plural_ssylok">ссылок</string>
+    <string name="xc_plural_kartinka">картинка</string>
+    <string name="xc_plural_kartinki">картинки</string>
+    <string name="xc_plural_kartinok">картинок</string>
+    <string name="xc_plural_fayl">файл</string>
+    <string name="xc_plural_fayla">файла</string>
+    <string name="xc_plural_faylov">файлов</string>
+
+    <!-- Прочее -->
+    <string name="xc_cover_save_failed">Не удалось сохранить обложку</string>
+    <string name="xc_quality_fragment">" · фрагмент"</string>
+    <string name="xc_paste">Вставить</string>
+</resources>

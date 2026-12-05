@@ -1,0 +1,605 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Девять категорий настроек; ключи всех существующих параметров сохранены -->
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- 1. Загрузка: качество, формат, субтитры и SponsorBlock (F-08) -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_download"
+        app:iconSpaceReserved="false"
+        app:key="cat_download"
+        app:title="@string/settings_zagruzka">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_kachestvo_i_format">
+            <Preference
+                app:icon="@drawable/ic_view_list"
+                app:iconSpaceReserved="false"
+                app:key="download_profiles"
+                app:title="@string/profiles_title" />
+            <Preference
+                app:icon="@drawable/ic_settings"
+                app:iconSpaceReserved="false"
+                app:key="quality_rules"
+                app:title="@string/rules_title" />
+            <ListPreference
+                app:defaultValue="1080"
+                app:entries="@array/quality_names"
+                app:entryValues="@array/quality_values"
+                app:icon="@drawable/ic_quality"
+                app:iconSpaceReserved="false"
+                app:key="default_quality"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_kachestvo_po_umolchaniyu"
+                app:useSimpleSummaryProvider="true" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_codec"
+                app:iconSpaceReserved="false"
+                app:key="prefer_h264"
+                app:summary="@string/pref_luchshe_igraet_na_staryh"
+                app:title="@string/pref_sovmestimyy_kodek_h_264" />
+            <ListPreference
+                app:defaultValue="mp4"
+                app:entries="@array/container_names"
+                app:entryValues="@array/container_values"
+                app:icon="@drawable/ic_container"
+                app:iconSpaceReserved="false"
+                app:key="container"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_format_video"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                app:defaultValue="m4a"
+                app:entries="@array/audio_names"
+                app:entryValues="@array/audio_values"
+                app:icon="@drawable/ic_music"
+                app:iconSpaceReserved="false"
+                app:key="audio_format"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_format_zvuka"
+                app:useSimpleSummaryProvider="true" />
+        </PreferenceCategory>
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_chto_dobavit_v_fayl">
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_image"
+                app:iconSpaceReserved="false"
+                app:key="embed_thumbnail"
+                app:title="@string/pref_vstraivat_oblozhku" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_metadata"
+                app:iconSpaceReserved="false"
+                app:key="embed_metadata"
+                app:summary="@string/pref_nazvanie_avtor_opisanie_glavy"
+                app:title="@string/pref_vstraivat_metadannye" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_subtitles"
+                app:iconSpaceReserved="false"
+                app:key="subtitles"
+                app:summary="@string/pref_vstraivat_subtitry_v_video"
+                app:title="@string/pref_subtitry" />
+            <EditTextPreference
+                app:defaultValue="ru,en"
+                app:dependency="subtitles"
+                app:icon="@drawable/ic_subtitles"
+                app:iconSpaceReserved="false"
+                app:key="sub_langs"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_yazyki_subtitrov"
+                app:useSimpleSummaryProvider="true" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_sponsorblock"
+                app:iconSpaceReserved="false"
+                app:key="sponsorblock"
+                app:summary="@string/pref_vyrezat_reklamnye_vstavki_avtorov"
+                app:title="@string/pref_sponsorblock" />
+            <ListPreference
+                app:defaultValue="remove"
+                app:dependency="sponsorblock"
+                app:entries="@array/sponsorblock_mode_names"
+                app:entryValues="@array/sponsorblock_mode_values"
+                app:icon="@drawable/ic_cut"
+                app:iconSpaceReserved="false"
+                app:key="sponsorblock_mode"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_sponsorblock_mode"
+                app:useSimpleSummaryProvider="true" />
+            <MultiSelectListPreference
+                app:defaultValue="@array/sponsorblock_cat_default"
+                app:dependency="sponsorblock"
+                app:entries="@array/sponsorblock_cat_names"
+                app:entryValues="@array/sponsorblock_cat_values"
+                app:icon="@drawable/ic_sponsorblock"
+                app:iconSpaceReserved="false"
+                app:key="sponsorblock_categories"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_sponsorblock_categories" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 2. Сохранение -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_folder"
+        app:iconSpaceReserved="false"
+        app:key="cat_storage"
+        app:title="@string/adapter_sohranenie">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/adapter_sohranenie">
+            <Preference
+                app:icon="@drawable/ic_folder"
+                app:iconSpaceReserved="false"
+                app:key="save_location"
+                app:title="@string/settings_kuda_sohranyat" />
+            <EditTextPreference
+                app:defaultValue="Grabbit"
+                app:icon="@drawable/ic_folder"
+                app:iconSpaceReserved="false"
+                app:key="folder"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_papka_v_zagruzkah"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                app:defaultValue="%(title).200B.%(ext)s"
+                app:entries="@array/name_template_names"
+                app:entryValues="@array/name_template_values"
+                app:icon="@drawable/ic_rename"
+                app:iconSpaceReserved="false"
+                app:key="name_template"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_imya_fayla"
+                app:useSimpleSummaryProvider="true" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 3. Внешний вид -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_palette"
+        app:iconSpaceReserved="false"
+        app:key="cat_appearance"
+        app:title="@string/pref_oformlenie">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_oformlenie">
+            <ListPreference
+                app:defaultValue="system"
+                app:entries="@array/theme_names"
+                app:entryValues="@array/theme_values"
+                app:icon="@drawable/ic_palette"
+                app:iconSpaceReserved="false"
+                app:key="theme"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_tema"
+                app:useSimpleSummaryProvider="true" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_palette"
+                app:iconSpaceReserved="false"
+                app:key="dynamic_colors"
+                app:summary="@string/pref_primenitsya_posle_perezapuska"
+                app:title="@string/pref_tsveta_oboev_android_12" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_speed"
+                app:iconSpaceReserved="false"
+                app:key="reduce_motion"
+                app:summary="@string/pref_reduce_motion_sum"
+                app:title="@string/pref_reduce_motion" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_lock"
+                app:iconSpaceReserved="false"
+                app:key="hide_lockscreen_titles"
+                app:summary="@string/pref_hide_lockscreen_titles_sum"
+                app:title="@string/pref_hide_lockscreen_titles" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 4. Поведение (X-11, §8.4) -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_video_library"
+        app:iconSpaceReserved="false"
+        app:key="cat_behavior"
+        app:title="@string/pref_cat_behavior">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_udobstvo">
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_copy"
+                app:iconSpaceReserved="false"
+                app:key="clipboard_suggest"
+                app:summary="@string/pref_pri_otkrytii_prilozheniya"
+                app:title="@string/pref_predlagat_ssylku_iz_bufera" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_share"
+                app:iconSpaceReserved="false"
+                app:key="quick_share"
+                app:summary="@string/pref_srazu_kachat_v_kachestve"
+                app:title="@string/pref_bystraya_zagruzka_iz_podelitsya" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_quality"
+                app:iconSpaceReserved="false"
+                app:key="presets_while_loading"
+                app:summary="@string/pref_pokaz_kachestv_srazu"
+                app:title="@string/pref_vse_kachestva_do_otveta" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_video_library"
+                app:iconSpaceReserved="false"
+                app:key="no_playlist"
+                app:summary="@string/pref_vyklyuchite_chtoby_poluchat_ves"
+                app:title="@string/pref_ssylka_na_video_iz" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_folder"
+                app:iconSpaceReserved="false"
+                app:key="series_folder"
+                app:summary="@string/pref_serii_seriala_ili_pleylista"
+                app:title="@string/pref_serialy_v_otdelnuyu_papku" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 5. Сеть, очередь и разрешения (§8.4) -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_network"
+        app:iconSpaceReserved="false"
+        app:key="cat_network"
+        app:title="@string/pref_ochered_i_set">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_ochered_i_set">
+            <ListPreference
+                app:defaultValue="2"
+                app:entries="@array/parallel_names"
+                app:entryValues="@array/parallel_values"
+                app:icon="@drawable/ic_parallel"
+                app:iconSpaceReserved="false"
+                app:key="parallel"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_odnovremennyh_zagruzok"
+                app:useSimpleSummaryProvider="true" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_wifi"
+                app:iconSpaceReserved="false"
+                app:key="wifi_only"
+                app:summary="@string/pref_po_mobilnoy_seti_zagruzki"
+                app:title="@string/pref_tolko_po_wi_fi" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_update"
+                app:iconSpaceReserved="false"
+                app:key="auto_resume"
+                app:summary="@string/pref_esli_prilozhenie_zakrylos_vo"
+                app:title="@string/pref_prodolzhat_prervannye" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_notify"
+                app:iconSpaceReserved="false"
+                app:key="notify_done"
+                app:title="@string/pref_uvedomlyat_o_zavershenii" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_network"
+                app:iconSpaceReserved="false"
+                app:key="proxy_enabled"
+                app:summary="@string/pref_proxy_summary"
+                app:title="@string/pref_proxy_enabled" />
+            <EditTextPreference
+                app:defaultValue=""
+                app:icon="@drawable/ic_globe"
+                app:iconSpaceReserved="false"
+                app:key="proxy_url"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:summary="@string/pref_proxy_address_hint"
+                app:title="@string/pref_proxy_url" />
+        </PreferenceCategory>
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_permissions_title">
+            <Preference
+                app:icon="@drawable/ic_notify"
+                app:iconSpaceReserved="false"
+                app:key="perm_notifications"
+                app:title="@string/pref_perm_notifications" />
+            <Preference
+                app:icon="@drawable/ic_battery"
+                app:iconSpaceReserved="false"
+                app:key="background_help"
+                app:title="@string/settings_fon_title" />
+            <Preference
+                app:icon="@drawable/ic_schedule"
+                app:iconSpaceReserved="false"
+                app:key="perm_exact_alarm"
+                app:title="@string/pref_perm_exact_alarm" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 6. Аккаунт и cookies (U-24, S-15) -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_lock"
+        app:iconSpaceReserved="false"
+        app:key="cat_account"
+        app:title="@string/settings_akkaunt">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/settings_akkaunt">
+            <Preference
+                app:icon="@drawable/ic_lock"
+                app:iconSpaceReserved="false"
+                app:key="yt_login"
+                app:summary="@string/pref_video_18_tolko_dlya"
+                app:title="@string/fix_login" />
+            <Preference
+                app:icon="@drawable/ic_cookies"
+                app:iconSpaceReserved="false"
+                app:key="cookies_import"
+                app:summary="@string/pref_dlya_video_18_zapisey"
+                app:title="@string/pref_zagruzit_cookies_txt" />
+            <Preference
+                app:icon="@drawable/ic_globe"
+                app:iconSpaceReserved="false"
+                app:key="cookies_sessions"
+                app:title="@string/pref_cookies_sessions" />
+            <Preference
+                app:icon="@drawable/ic_network"
+                app:iconSpaceReserved="false"
+                app:key="account_profiles"
+                app:title="@string/acc_profiles_title" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_cookies"
+                app:iconSpaceReserved="false"
+                app:key="browser_third_party_cookies"
+                app:summary="@string/pref_third_party_cookies_sum"
+                app:title="@string/pref_third_party_cookies" />
+            <Preference
+                app:icon="@drawable/ic_delete"
+                app:iconSpaceReserved="false"
+                app:key="cookies_clear"
+                app:title="@string/pref_udalit_cookies" />
+            <Preference
+                app:icon="@drawable/ic_delete"
+                app:iconSpaceReserved="false"
+                app:key="browser_data_clear"
+                app:summary="@string/pref_browser_data_clear_sum"
+                app:title="@string/pref_browser_data_clear" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 7. Движок и скорость: основные пункты сверху + сворачиваемый «Дополнительно» -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_settings"
+        app:iconSpaceReserved="false"
+        app:initialExpandedChildrenCount="5"
+        app:key="cat_engine"
+        app:title="@string/pref_dvizhok_yt_dlp">
+        <ListPreference
+            app:defaultValue="normal"
+            app:entries="@array/speed_profile_names"
+            app:entryValues="@array/speed_profile_values"
+            app:icon="@drawable/ic_speed"
+            app:iconSpaceReserved="false"
+            app:key="speed_profile"
+            app:negativeButtonText="@string/dl_otmena"
+            app:positiveButtonText="@string/adapter_gotovo"
+            app:title="@string/pref_speed_profile"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="auto"
+            app:entries="@array/downloader_names"
+            app:entryValues="@array/downloader_values"
+            app:icon="@drawable/ic_download"
+            app:iconSpaceReserved="false"
+            app:key="downloader"
+            app:negativeButtonText="@string/dl_otmena"
+            app:positiveButtonText="@string/adapter_gotovo"
+            app:title="@string/pref_zagruzchik"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:icon="@drawable/ic_update"
+            app:iconSpaceReserved="false"
+            app:key="update_now"
+            app:title="@string/pref_obnovit_seychas" />
+        <ListPreference
+            app:defaultValue="stable"
+            app:entries="@array/ytdlp_channel_names"
+            app:entryValues="@array/ytdlp_channel_values"
+            app:icon="@drawable/ic_update"
+            app:iconSpaceReserved="false"
+            app:key="ytdlp_channel"
+            app:negativeButtonText="@string/dl_otmena"
+            app:positiveButtonText="@string/adapter_gotovo"
+            app:title="@string/pref_ytdlp_channel"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:icon="@drawable/ic_retry"
+            app:iconSpaceReserved="false"
+            app:key="ytdlp_rollback"
+            app:title="@string/pref_ytdlp_rollback" />
+        <Preference
+            app:icon="@drawable/ic_search"
+            app:iconSpaceReserved="false"
+            app:key="check_youtube"
+            app:summary="@string/pref_probnyy_zapros_k_youtube"
+            app:title="@string/pref_proverit_youtube" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:icon="@drawable/ic_update"
+            app:iconSpaceReserved="false"
+            app:key="auto_update"
+            app:title="@string/pref_avtoobnovlenie_raz_v_sutki" />
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:key="engine_advanced_cat"
+            app:title="@string/pref_engine_advanced">
+            <ListPreference
+                app:defaultValue="16"
+                app:entries="@array/conn_names"
+                app:entryValues="@array/conn_values"
+                app:icon="@drawable/ic_connections"
+                app:iconSpaceReserved="false"
+                app:key="connections"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_soedineniy_na_fayl_aria2c"
+                app:useSimpleSummaryProvider="true" />
+            <EditTextPreference
+                app:defaultValue="8"
+                app:icon="@drawable/ic_parallel"
+                app:iconSpaceReserved="false"
+                app:key="fragments"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_fragmentov_parallelno_twitch_1"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                app:defaultValue="0"
+                app:entries="@array/rate_names"
+                app:entryValues="@array/rate_values"
+                app:icon="@drawable/ic_speed"
+                app:iconSpaceReserved="false"
+                app:key="rate_limit"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_ogranichenie_skorosti"
+                app:useSimpleSummaryProvider="true" />
+            <EditTextPreference
+                app:defaultValue="10"
+                app:icon="@drawable/ic_retry"
+                app:iconSpaceReserved="false"
+                app:key="retries"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:title="@string/pref_povtorov_pri_oshibke_seti"
+                app:useSimpleSummaryProvider="true" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_network"
+                app:iconSpaceReserved="false"
+                app:key="force_ipv4"
+                app:summary="@string/pref_vklyuchite_esli_zagruzka_dolgo"
+                app:title="@string/fix_ipv4" />
+            <EditTextPreference
+                app:defaultValue=""
+                app:icon="@drawable/ic_terminal"
+                app:iconSpaceReserved="false"
+                app:key="extra_args"
+                app:negativeButtonText="@string/dl_otmena"
+                app:positiveButtonText="@string/adapter_gotovo"
+                app:summary="@string/pref_dlya_opytnyh_naprimer_geo"
+                app:title="@string/pref_dop_argumenty_yt_dlp" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 8. Обслуживание -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_cache"
+        app:iconSpaceReserved="false"
+        app:key="cat_maintenance"
+        app:title="@string/pref_obsluzhivanie">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_obsluzhivanie">
+            <Preference
+                app:icon="@drawable/ic_cache"
+                app:iconSpaceReserved="false"
+                app:key="clear_cache"
+                app:summary="@string/pref_kartinki_dannye_o_video"
+                app:title="@string/fix_clear_cache" />
+            <SwitchPreferenceCompat
+                app:defaultValue="false"
+                app:icon="@drawable/ic_logs"
+                app:iconSpaceReserved="false"
+                app:key="verbose_logs"
+                app:summary="@string/pref_zapisyvat_ves_vyvod_yt"
+                app:title="@string/pref_podrobnye_logi" />
+            <Preference
+                app:icon="@drawable/ic_logs"
+                app:iconSpaceReserved="false"
+                app:key="open_logs"
+                app:title="@string/ui_sheet_task_otkryt_logi" />
+        </PreferenceCategory>
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_cat_backup">
+            <Preference
+                app:icon="@drawable/ic_folder"
+                app:iconSpaceReserved="false"
+                app:key="settings_export"
+                app:summary="@string/pref_settings_export_sum"
+                app:title="@string/pref_settings_export" />
+            <Preference
+                app:icon="@drawable/ic_retry"
+                app:iconSpaceReserved="false"
+                app:key="settings_import"
+                app:summary="@string/pref_settings_import_sum"
+                app:title="@string/pref_settings_import" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <!-- 9. О программе -->
+    <PreferenceScreen
+        app:icon="@drawable/ic_info"
+        app:iconSpaceReserved="false"
+        app:key="cat_about"
+        app:title="@string/settings_o_programme">
+        <PreferenceCategory
+            app:iconSpaceReserved="false"
+            app:title="@string/settings_o_programme">
+            <Preference
+                app:icon="@drawable/ic_info"
+                app:iconSpaceReserved="false"
+                app:key="about"
+                app:title="@string/app_name" />
+            <Preference
+                app:icon="@drawable/ic_update"
+                app:iconSpaceReserved="false"
+                app:key="check_app_now"
+                app:title="@string/pref_proverit_obnovleniya_prilozheniya" />
+            <SwitchPreferenceCompat
+                app:defaultValue="true"
+                app:icon="@drawable/ic_notify"
+                app:iconSpaceReserved="false"
+                app:key="check_app_updates"
+                app:title="@string/pref_soobschat_o_novyh_versiyah" />
+            <Preference
+                app:icon="@drawable/ic_lock"
+                app:iconSpaceReserved="false"
+                app:key="github_token"
+                app:summary="@string/pref_nuzhen_chtoby_obnovlyatsya_iz"
+                app:title="@string/settings_token_github" />
+            <Preference
+                app:icon="@drawable/ic_github"
+                app:iconSpaceReserved="false"
+                app:key="open_github"
+                app:summary="@string/pref_spisok_izmeneniy_i_vse"
+                app:title="@string/pref_stranitsa_proekta_na_github" />
+            <Preference
+                app:icon="@drawable/ic_report"
+                app:iconSpaceReserved="false"
+                app:key="send_report"
+                app:summary="@string/report_opisanie"
+                app:title="@string/report_otpravit" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+</PreferenceScreen>

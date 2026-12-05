@@ -1,0 +1,157 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:Adapters.kt$TasksAdapter$!selectionMode &amp;&amp; (cancelable || deletable || stopped)</ID>
+    <ID>ComplexCondition:DownloadRepo.kt$DownloadRepo$t.availableHeights.isNotEmpty() || (t.status != Status.PAUSED &amp;&amp; t.status != Status.ERROR &amp;&amp; t.status != Status.CANCELED)</ID>
+    <ID>ComplexCondition:NetProxy.kt$NetProxy$uri.port !in 1..65535 || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null || (uri.rawPath != "" &amp;&amp; uri.rawPath != "/")</ID>
+    <ID>ComplexCondition:RemoteFiles.kt$FileDownloader$code == 206 &amp;&amp; (!validRange(c, have, -1, if (have &gt; 0) total else -1L) || (have &gt; 0 &amp;&amp; responseValidator != null &amp;&amp; responseValidator != validator))</ID>
+    <ID>ComplexCondition:RemoteFiles.kt$FileDownloader$rf.validator != null &amp;&amp; rf.size &gt;= SPLIT_MIN &amp;&amp; rf.ranges &amp;&amp; connections &gt; 1</ID>
+    <ID>ComplexCondition:RemoteFiles.kt$FileProbe$byMime != null &amp;&amp; (ext.isEmpty() || ext in SCRIPT_EXT &amp;&amp; mime != "text/html")</ID>
+    <ID>ComplexCondition:StepProgressView.kt$TaskSteps$key == Stage.SAVING || (downloading &amp;&amp; t.partProgress &gt; 0f &amp;&amp; !(t.isFileJob &amp;&amp; t.total &lt;= 0))</ID>
+    <ID>ComplexCondition:SubscriptionsRepo.kt$SubscriptionsRepo$current.enabled &amp;&amp; current.autoDownload &amp;&amp; next != null &amp;&amp; storage.advanceCursor(current.id, current.feedCursor, next) == 1</ID>
+    <ID>ComplexCondition:Subtitles.kt$Subtitles$cur.isNotEmpty() &amp;&amp; (gap || long || cur.length &gt;= 1200)</ID>
+    <ID>CyclomaticComplexMethod:Adapters.kt$TasksAdapter$private fun bindRowButtons(h: VH, b: ItemTaskBinding, t: DownloadTask)</ID>
+    <ID>CyclomaticComplexMethod:CookieScopeTest.kt$CookieScopeTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:DirectDownloadTest.kt$DirectDownloadTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:DownloadRepo.kt$DownloadRepo$private fun cleanupTemp()</ID>
+    <ID>CyclomaticComplexMethod:DownloadsScreen.kt$internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View)</ID>
+    <ID>CyclomaticComplexMethod:DownloadsScreen.kt$internal fun MainActivity.renderPanel(list: List&lt;DownloadTask&gt;)</ID>
+    <ID>CyclomaticComplexMethod:Engine.kt$Engine$fun update(ctx: Context, waitMs: Long = 20_000, background: Boolean = false): String</ID>
+    <ID>CyclomaticComplexMethod:ErrorMessagesTest.kt$ErrorMessagesTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:FFmpegTool.kt$FFmpegTool$fun run(ctx: Context, id: String, args: List&lt;String&gt;, durationHint: Long, onProgress: (Float) -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:FfmpegArgsTest.kt$FfmpegArgsTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:HomeScreen.kt$internal fun MainActivity.render(s: MainViewModel.Screen)</ID>
+    <ID>CyclomaticComplexMethod:HomeScreen.kt$internal fun MainActivity.showInfo(i: MediaInfo)</ID>
+    <ID>CyclomaticComplexMethod:HomeScreen.kt$internal fun MainActivity.updateQualityHint()</ID>
+    <ID>CyclomaticComplexMethod:LinkParserTest.kt$LinkParserTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:Links.kt$Links$fun platform(url: String): String</ID>
+    <ID>CyclomaticComplexMethod:MainActivity.kt$MainActivity$internal fun updateNavVisibility()</ID>
+    <ID>CyclomaticComplexMethod:MediaInfo.kt$InfoFetcher$fun platformName(extractor: String): String</ID>
+    <ID>CyclomaticComplexMethod:MediaInfo.kt$InfoFetcher$internal fun parse(j: JSONObject, srcUrl: String): MediaInfo</ID>
+    <ID>CyclomaticComplexMethod:NetworkPolicyTest.kt$NetworkPolicyTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:PageImages.kt$PageImages$fun parse(html: String, base: String): Page</ID>
+    <ID>CyclomaticComplexMethod:PageImagesTest.kt$PageImagesTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:QueueStateMachineTest.kt$QueueStateMachineTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:RemoteFiles.kt$FileDownloader$fun run(rf: RemoteFile)</ID>
+    <ID>CyclomaticComplexMethod:RemoteFiles.kt$FileDownloader$private fun runSegment(rf: RemoteFile, s: Seg, errors: ConcurrentLinkedQueue&lt;Throwable&gt;)</ID>
+    <ID>CyclomaticComplexMethod:RemoteFiles.kt$FileDownloader$private fun single(rf: RemoteFile, resume: Boolean): Long</ID>
+    <ID>CyclomaticComplexMethod:RemoteFiles.kt$FileProbe$fun classify(mime: String?, disposition: String?, url: String): FileKind</ID>
+    <ID>CyclomaticComplexMethod:RemoteFiles.kt$FileProbe$fun typeLabel(name: String, mime: String?): Int</ID>
+    <ID>CyclomaticComplexMethod:RemoteFiles.kt$FileProbe$private fun probe(origin: String, headers: Map&lt;String, String&gt;, timeoutMs: Int, endpoint: NetProxy.Endpoint?): RemoteFile</ID>
+    <ID>CyclomaticComplexMethod:StepProgressView.kt$StepProgressView$override fun onDraw(canvas: Canvas)</ID>
+    <ID>CyclomaticComplexMethod:StepProgressView.kt$TaskSteps$private fun applyKeyed(v: StepProgressView, t: DownloadTask)</ID>
+    <ID>CyclomaticComplexMethod:SubscriptionsRepo.kt$SubscriptionsRepo$suspend fun checkNow( ctx: Context, sub: SubscriptionEntity, nowMs: Long = System.currentTimeMillis(), dao: SubscriptionDao? = DownloadRepo.database()?.subscriptions(), startService: Boolean = true, previewOnly: Boolean = true, ): CheckResult</ID>
+    <ID>CyclomaticComplexMethod:Subtitles.kt$Subtitles$fun toText(cues: List&lt;Cue&gt;): String</ID>
+    <ID>CyclomaticComplexMethod:Subtitles.kt$Subtitles$fun tracks(j: JSONObject): List&lt;SubTrack&gt;</ID>
+    <ID>CyclomaticComplexMethod:SubtitlesTest.kt$SubtitlesTest.Server$private fun serve(c: Socket)</ID>
+    <ID>CyclomaticComplexMethod:Thumbs.kt$ThumbPlan$fun decide(sameItem: Boolean, requested: Any?, shown: Any?, loading: Boolean, model: Any?, retry: Boolean = false): Act</ID>
+    <ID>CyclomaticComplexMethod:Thumbs.kt$fun ImageView.showThumb(model: Any?, item: String)</ID>
+    <ID>CyclomaticComplexMethod:TrimDialogFragment.kt$TrimDialogFragment$private fun buildTrimContent( ctx: android.content.Context, durationSec: Long, savedInstanceState: Bundle?, ): LinearLayout</ID>
+    <ID>CyclomaticComplexMethod:YtErrors.kt$YtErrors$fun fixes(raw: String, message: String = "", ipv4On: Boolean = false, hasCookies: Boolean = false): List&lt;Fix&gt;</ID>
+    <ID>CyclomaticComplexMethod:YtErrors.kt$YtErrors$fun human(raw: String): String</ID>
+    <ID>CyclomaticComplexMethod:YtQuick.kt$YtQuick$fun parse(j: JSONObject, videoId: String): MediaInfo?</ID>
+    <ID>CyclomaticComplexMethod:YtSearch.kt$YtSearch$fun parsePlaylists(root: JSONObject, limit: Int = 30): List&lt;Entry&gt;</ID>
+    <ID>EmptyElseBlock:Subtitles.kt$Subtitles$if (c in "\\.^$*+?{}[]|()") append('\\')</ID>
+    <ID>EmptyFunctionBlock:App.kt$App.&lt;no name provided&gt;${}</ID>
+    <ID>InstanceOfCheckForException:App.kt$App$e is OutOfMemoryError</ID>
+    <ID>InstanceOfCheckForException:App.kt$App$e is VirtualMachineError</ID>
+    <ID>InstanceOfCheckForException:MediaInfo.kt$InfoFetcher$e is com.yausername.youtubedl_android.YoutubeDL.CanceledException</ID>
+    <ID>InstanceOfCheckForException:RemoteFiles.kt$FileDownloader$e is HttpStatusException</ID>
+    <ID>LongMethod:MediaInfo.kt$InfoFetcher$internal fun parse(j: JSONObject, srcUrl: String): MediaInfo</ID>
+    <ID>LongMethod:RemoteFiles.kt$FileDownloader$private fun single(rf: RemoteFile, resume: Boolean): Long</ID>
+    <ID>LongMethod:SubscriptionsSheet.kt$SubscriptionsSheet$private fun buildControlsRow(sub: SubscriptionEntity, d: Float): LinearLayout</ID>
+    <ID>LoopWithTooManyJumpStatements:MediaInfo.kt$InfoFetcher$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PageImages.kt$PageImages$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RemoteFiles.kt$FileDownloader$while</ID>
+    <ID>LoopWithTooManyJumpStatements:RemoteFiles.kt$FileProbe$while</ID>
+    <ID>MatchingDeclarationName:Thumbs.kt$ThumbPlan</ID>
+    <ID>MaxLineLength:BrowserStore.kt$BrowserStore$fun</ID>
+    <ID>MaxLineLength:BrowserStore.kt$BrowserStore$fun tile(p: Page)</ID>
+    <ID>MaxLineLength:DirectDownloadTest.kt$DirectDownloadTest$assertEquals("Новый.zip", FileProbe.nameFrom("attachment; filename=\"new.zip\"; filename*=UTF-8''%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9.zip", "https://a.ru/", null))</ID>
+    <ID>MaxLineLength:DownloadRepo.kt$DownloadRepo$change(id) { if (it.allowMetered || it.isFinished) null else it.copy(allowMetered = true, message = str(R.string.dl_v_ocheredi), wait = Wait.QUEUE) } ?: return</ID>
+    <ID>MaxLineLength:DownloadsScreen.kt$b.miniTitle.text = if (running.size &gt; 1) str(if (running.any { it.isLocalJob }) R.string.downloads_running_count else R.string.dl_zagruzhaetsya, running.size) else t.title</ID>
+    <ID>MaxLineLength:DownloadsScreen.kt$running.isEmpty() -&gt; if (list.any { it.status == Status.QUEUED &amp;&amp; it.isLocalJob } || Engine.state.value is Engine.State.Ready) str(R.string.dl_zapusk) else str(R.string.dl_zhdu_zapuska_dvizhka)</ID>
+    <ID>MaxLineLength:Engine.kt$Engine$if (latest != null) AppLog.i("Engine", "Последняя версия yt-dlp: $latest (стоит ${current.ifEmpty { "?" }}, ответ за ${System.currentTimeMillis() - t} мс)")</ID>
+    <ID>MaxLineLength:EngineTest.kt$EngineTest$val bad = Engine.checkReport(false, "", "[debug] JS runtimes: none\nWARNING: [youtube] The provided YouTube account cookies are no longer valid\nERROR: [youtube] x: Sign in to confirm you’re not a bot", "tv", true, 900)</ID>
+    <ID>MaxLineLength:LinkParserTest.kt$LinkParserTest$val raw = org.json.JSONObject.quote("""[["https://cdn.x.ru/v/stream","video"],["https://rutube.ru/play/embed/abc","iframe"],["https://ads.x.ru/f","iframe"],["blob:https://x.ru/1","video"]]""")</ID>
+    <ID>MaxLineLength:PlaylistParsingTest.kt$PlaylistParsingTest$assertFalse(InfoFetcher.isNestedEntry(JSONObject("""{"_type":"url","ie_key":"Youtube","url":"https://www.youtube.com/watch?v=abcdefghijk&amp;list=PL1"}""")))</ID>
+    <ID>MaxLineLength:ScreenshotsTest.kt$ScreenshotsTest$entries = (1..12).map { Entry("https://youtu.be/x$it", "Episode $it: a very long episode title number $it", thumb, 1500L + it * 60, checked = it &lt;= 9) }</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$SettingsFragment$if</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$SettingsFragment.&lt;no name provided&gt;$android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(row, androidx.appcompat.R.attr.colorControlHighlight))</ID>
+    <ID>NestedBlockDepth:FFmpegTool.kt$FFmpegTool$fun run(ctx: Context, id: String, args: List&lt;String&gt;, durationHint: Long, onProgress: (Float) -&gt; Unit)</ID>
+    <ID>NestedBlockDepth:LocalScreen.kt$internal fun sharedStreams(intent: Intent): List&lt;Uri&gt;</ID>
+    <ID>NestedBlockDepth:RemoteFiles.kt$FileDownloader$private fun runSegment(rf: RemoteFile, s: Seg, errors: ConcurrentLinkedQueue&lt;Throwable&gt;)</ID>
+    <ID>NestedBlockDepth:RemoteFiles.kt$FileDownloader$private fun single(rf: RemoteFile, resume: Boolean): Long</ID>
+    <ID>NestedBlockDepth:RemoteFiles.kt$FileProbe$private fun probe(origin: String, headers: Map&lt;String, String&gt;, timeoutMs: Int, endpoint: NetProxy.Endpoint?): RemoteFile</ID>
+    <ID>NestedBlockDepth:Saver.kt$Saver$fun fetchImage(urls: List&lt;String&gt;): ByteArray</ID>
+    <ID>NestedBlockDepth:Subtitles.kt$Subtitles$fun tracks(j: JSONObject): List&lt;SubTrack&gt;</ID>
+    <ID>NestedBlockDepth:YtQuick.kt$YtQuick$private fun hedged(videoId: String): MediaInfo?</ID>
+    <ID>NestedBlockDepth:YtSearch.kt$YtSearch$fun parse(root: JSONObject, limit: Int = 30): List&lt;Entry&gt;</ID>
+    <ID>ReturnCount:CookieScopeTest.kt$CookieScopeTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:DirectDownloadTest.kt$DirectDownloadTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:ErrorMessagesTest.kt$ErrorMessagesTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:FfmpegArgsTest.kt$FfmpegArgsTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:LinkParserTest.kt$LinkParserTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:MediaInfo.kt$InfoFetcher$fun fileInfo(url: String): MediaInfo?</ID>
+    <ID>ReturnCount:MediaInfo.kt$InfoFetcher$internal fun fastProblem(info: MediaInfo, stderr: String, quick: MediaInfo?): String?</ID>
+    <ID>ReturnCount:MediaSniffer.kt$MediaSniffer.Companion$fun embedKind(url: String): String?</ID>
+    <ID>ReturnCount:NetProxy.kt$NetProxy$private fun parseEndpoint(value: String): Endpoint?</ID>
+    <ID>ReturnCount:NetworkPolicyTest.kt$NetworkPolicyTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:PageImagesTest.kt$PageImagesTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:QueueStateMachineTest.kt$QueueStateMachineTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:RemoteFiles.kt$FileDownloader$private fun validRange(c: HttpURLConnection, from: Long, to: Long, size: Long): Boolean</ID>
+    <ID>ReturnCount:SubtitlesTest.kt$SubtitlesTest.Server$private fun serve(c: Socket)</ID>
+    <ID>ReturnCount:ThumbCache.kt$ThumbCache$private fun save(t: DownloadTask): Boolean</ID>
+    <ID>ReturnCount:YtQuick.kt$YtQuick$fun parse(j: JSONObject, videoId: String): MediaInfo?</ID>
+    <ID>ReturnCount:YtSearch.kt$YtSearch$private fun fromLockup(l: JSONObject): Entry?</ID>
+    <ID>SwallowedException:CookieScopeTest.kt$CookieScopeTest.Server$e: IOException</ID>
+    <ID>SwallowedException:DirectDownloadTest.kt$DirectDownloadTest$e: IOException</ID>
+    <ID>SwallowedException:DirectDownloadTest.kt$DirectDownloadTest.Server$e: IOException</ID>
+    <ID>SwallowedException:Engine.kt$Engine$e: BusyException</ID>
+    <ID>SwallowedException:ErrorMessagesTest.kt$ErrorMessagesTest.Server$e: IOException</ID>
+    <ID>SwallowedException:FfmpegArgsTest.kt$FfmpegArgsTest.Server$e: IOException</ID>
+    <ID>SwallowedException:LinkParserTest.kt$LinkParserTest.Server$e: IOException</ID>
+    <ID>SwallowedException:MediaInfo.kt$InfoFetcher$e: Exception</ID>
+    <ID>SwallowedException:MediaInfo.kt$InfoFetcher$e: Throwable</ID>
+    <ID>SwallowedException:NetworkPolicyTest.kt$NetworkPolicyTest.Server$e: IOException</ID>
+    <ID>SwallowedException:PageImagesTest.kt$PageImagesTest.Server$e: IOException</ID>
+    <ID>SwallowedException:QueueStateMachineTest.kt$QueueStateMachineTest.Server$e: IOException</ID>
+    <ID>SwallowedException:RemoteFiles.kt$FileDownloader$e: RangeIgnored</ID>
+    <ID>SwallowedException:RemoteFiles.kt$FileProbe$e: Exception</ID>
+    <ID>SwallowedException:Scheduler.kt$Scheduler$e: SecurityException</ID>
+    <ID>SwallowedException:SubtitlesTest.kt$SubtitlesTest.Server$e: IOException</ID>
+    <ID>SwallowedException:ThumbCache.kt$ThumbCache$e: Exception</ID>
+    <ID>ThrowsCount:Engine.kt$Engine$fun update(ctx: Context, waitMs: Long = 20_000, background: Boolean = false): String</ID>
+    <ID>ThrowsCount:RemoteFiles.kt$FileDownloader$private fun runSegment(rf: RemoteFile, s: Seg, errors: ConcurrentLinkedQueue&lt;Throwable&gt;)</ID>
+    <ID>ThrowsCount:RemoteFiles.kt$FileDownloader$private fun segmented(rf: RemoteFile, segs: List&lt;Seg&gt;)</ID>
+    <ID>ThrowsCount:RemoteFiles.kt$FileDownloader$private fun single(rf: RemoteFile, resume: Boolean): Long</ID>
+    <ID>ThrowsCount:RemoteFiles.kt$FileProbe$private fun probe(origin: String, headers: Map&lt;String, String&gt;, timeoutMs: Int, endpoint: NetProxy.Endpoint?): RemoteFile</ID>
+    <ID>TooGenericExceptionCaught:App.kt$App$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:AppUpdater.kt$AppUpdater$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DownloadRepo.kt$DownloadRepo$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DownloadService.kt$DownloadService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Engine.kt$Engine$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:FFmpegTool.kt$FFmpegTool$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LocalFiles.kt$LocalFiles$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MainViewModel.kt$MainViewModel$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:MediaInfo.kt$InfoFetcher$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MediaInfo.kt$InfoFetcher$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:NetworkJob.kt$NetworkJob$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RemoteFiles.kt$FileProbe$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Saver.kt$Saver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Scheduler.kt$Scheduler$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SubscriptionPreviewCache.kt$SubscriptionPreviewCache$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SubscriptionsRepo.kt$SubscriptionsRepo$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SubscriptionsSheet.kt$SubscriptionsSheet$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TaskActions.kt$TaskActions$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ThumbCache.kt$ThumbCache$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:YtQuick.kt$YtQuick$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:YtQuick.kt$YtQuick$e: Throwable</ID>
+    <ID>TooManyFunctions:DownloadRepo.kt$DownloadRepo</ID>
+    <ID>UnusedPrivateMember:EngineTest.kt$EngineTest$private fun v(h: Int, codec: String, size: Long, ext: String = "mp4")</ID>
+    <ID>UnusedPrivateMember:SubscriptionsSheet.kt$SubscriptionsSheet$private fun subscriptionPreviewUrl(url: String): String</ID>
+    <ID>UnusedPrivateProperty:YtSearch.kt$YtSearch$private const val TAG = "Search"</ID>
+    <ID>VariableNaming:RemoteFiles.kt$FileDownloader$private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)", RegexOption.IGNORE_CASE)</ID>
+  </CurrentIssues>
+</SmellBaseline>
