@@ -1,25 +1,25 @@
 package com.ytloader.app.ui
 
+import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import android.widget.ImageView
 import coil.load
 import coil.transform.CircleCropTransformation
-import com.ytloader.app.SubscriptionPreviewCache
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.ytloader.app.R
+import com.ytloader.app.SubscriptionPreviewCache
 import com.ytloader.app.SubscriptionsRepo
 import com.ytloader.app.data.SubscriptionEntity
+import com.ytloader.app.databinding.ItemSubscriptionBinding
 import com.ytloader.app.databinding.SheetSubscriptionsBinding
 import com.ytloader.app.str
 import kotlinx.coroutines.CancellationException
@@ -27,21 +27,44 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Лист управления подписками на каналы и плейлисты с проверкой архива (Фаза 6 P2). */
+/** Лист управления подписками на каналы и плейлисты с настройкой базовой линии. */
 class SubscriptionsSheet : BottomSheetDialogFragment() {
 
     private var _b: SheetSubscriptionsBinding? = null
     private val b get() = _b!!
-    private val previewCache get() = SubscriptionPreviewCache(requireContext().applicationContext)
     private var reloadJob: kotlinx.coroutines.Job? = null
+    private var checkAllRunning = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _b = SheetSubscriptionsBinding.inflate(inflater, container, false)
         return b.root
     }
 
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.setDimAmount(0.58f)
+        (dialog as? BottomSheetDialog)?.behavior?.apply {
+            state = BottomSheetBehavior.STATE_EXPANDED
+            skipCollapsed = true
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true, includeIme = true)
+        b.subsCloseBtn.setOnClickListener { dismissAllowingStateLoss() }
         b.subAddBtn.setOnClickListener { addFromInput() }
+        b.subsCheckAllBtn.setOnClickListener { checkAllChannels() }
+        b.subUrlInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                addFromInput()
+                true
+            } else {
+                false
+            }
+        }
+        parentFragmentManager.setFragmentResultListener(SubscriptionSettingsSheet.RESULT_KEY, viewLifecycleOwner) { _, _ ->
+            reload()
+        }
         reload()
     }
 
@@ -50,50 +73,182 @@ class SubscriptionsSheet : BottomSheetDialogFragment() {
         super.onDestroyView()
     }
 
+    private fun isUiReady(): Boolean = _b != null && isAdded
+
+    private suspend fun <T> fetchWithFallback(fallback: T, block: suspend () -> T): T =
+        withContext(Dispatchers.IO) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.ytloader.app.AppLog.w("Subscriptions", "Avatar cache: ${e.message}")
+                fallback
+            }
+        }
+
     private fun reload() {
+        val app = context?.applicationContext ?: return
         reloadJob?.cancel()
         reloadJob = viewLifecycleOwner.lifecycleScope.launch {
             val list = storage { SubscriptionsRepo.list() } ?: return@launch
-            if (_b == null) return@launch
+            if (!isUiReady()) return@launch
+            updateHeaderStats(list)
             b.subsEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             b.subsList.removeAllViews()
-            val cards = list.map { s -> s to buildSubCard(s).also { b.subsList.addView(it.root) } }
-            val cache = previewCache
-            val cached = withContext(Dispatchers.IO) { cards.map { (sub, _) -> cache.read(sub.url) } }
-            cards.zip(cached).forEach { (entry, preview) ->
-                val (sub, card) = entry
-                bindPreview(sub, card, preview)
+
+            val rows = list.map { sub ->
+                val itemB = ItemSubscriptionBinding.inflate(layoutInflater, b.subsList, false)
+                bindSubscriptionRow(itemB, sub)
+                b.subsList.addView(itemB.root)
+                sub to itemB
             }
-            cards.zip(cached).forEach { (entry, preview) ->
+            val cache = SubscriptionPreviewCache(app)
+            val cached = withContext(Dispatchers.IO) { rows.map { (sub, _) -> cache.read(sub.url) } }
+            if (!isUiReady()) return@launch
+            rows.zip(cached).forEach { (pair, preview) -> bindPreview(pair.first, pair.second, preview) }
+            rows.zip(cached).forEach { (pair, preview) ->
                 if (preview.avatar != null) return@forEach
-                val (sub, card) = entry
-                val fetched = withContext(Dispatchers.IO) {
-                    try {
-                        cache.fill(sub.url)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        com.ytloader.app.AppLog.w("Subscriptions", "Avatar cache: ${e.message}")
-                        preview
-                    }
-                }
-                bindPreview(sub, card, fetched)
+                val fetched = fetchWithFallback(preview) { cache.fill(pair.first.url) }
+                if (!isUiReady()) return@forEach
+                bindPreview(pair.first, pair.second, fetched)
             }
         }
     }
 
-    private fun bindPreview(sub: SubscriptionEntity, card: Card, preview: com.ytloader.app.SubscriptionPreviewCache.Preview) {
-        card.title.text = preview.title ?: sub.title
-        card.avatar.load(preview.avatar ?: sub.url) {
+    private fun updateHeaderStats(list: List<SubscriptionEntity>) {
+        val activeCount = list.count { it.enabled }
+        b.subsSubtitle.text = resources.getQuantityString(R.plurals.subs_sheet_subtitle, list.size, list.size, activeCount)
+        b.subsSubtitle.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+        b.subsCheckAllBtn.visibility = if (list.size >= 2) View.VISIBLE else View.GONE
+    }
+
+    private fun bindPreview(
+        sub: SubscriptionEntity,
+        itemB: ItemSubscriptionBinding,
+        preview: SubscriptionPreviewCache.Preview,
+    ) {
+        val showPreview = SubscriptionsRepo.isPlaceholderTitle(sub.title, sub.url) && !preview.title.isNullOrBlank()
+        itemB.subTitle.text = if (showPreview) preview.title else sub.title
+        itemB.subAvatar.load(preview.avatar ?: sub.url) {
             fallback(R.drawable.thumb_subs)
             error(R.drawable.thumb_subs)
             transformations(CircleCropTransformation())
         }
     }
 
-    private fun subscriptionPreviewUrl(url: String): String = com.ytloader.app.SubscriptionsRepo.feedUrl(url)
+    private fun bindSubscriptionRow(itemB: ItemSubscriptionBinding, sub: SubscriptionEntity) {
+        itemB.subTitle.text = sub.title
+        itemB.subStatus.text = formatStatusLine(sub)
+        itemB.subError.text = sub.lastError.orEmpty()
+        itemB.subError.visibility = if (sub.lastError.isNullOrBlank()) View.GONE else View.VISIBLE
+
+        itemB.subEnabledSwitch.setOnCheckedChangeListener(null)
+        itemB.subEnabledSwitch.isChecked = sub.enabled
+        itemB.subEnabledSwitch.setOnCheckedChangeListener { _, value ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                storage { SubscriptionsRepo.toggleEnabled(sub.id, value) }
+                if (isUiReady()) reload()
+            }
+        }
+
+        itemB.subModePill.text = str(if (sub.autoDownload) R.string.subs_mode_auto else R.string.subs_mode_manual)
+        itemB.subQualityPill.text = qualityPillLabel(sub.qualityPreset)
+        val policyParts = buildList {
+            add(str(R.string.subs_max_fmt, sub.maxPerCheck))
+            add(str(R.string.subs_check_interval, sub.intervalHours))
+            if (sub.skipShorts) add(str(R.string.subs_no_shorts_pill))
+        }
+        itemB.subPolicyPill.text = policyParts.joinToString(" · ")
+
+        itemB.subCard.setOnClickListener { openSettingsSheet(sub.id) }
+        itemB.subSettingsBtn.setOnClickListener { openSettingsSheet(sub.id) }
+        bindCheckActionButton(itemB, sub)
+    }
+
+    private fun bindCheckActionButton(itemB: ItemSubscriptionBinding, sub: SubscriptionEntity) {
+        val ctx = itemB.root.context
+        val pending = SubscriptionsRepo.pendingInspection(sub.id)?.takeIf { it.newEntries.isNotEmpty() }
+        if (pending != null) {
+            val bg = ContextCompat.getColor(ctx, R.color.c_primary)
+            val fg = ContextCompat.getColor(ctx, R.color.c_on_primary)
+            itemB.subCheckBtn.text = str(R.string.subs_open_new_n, pending.newEntries.size)
+            itemB.subCheckBtn.setIconResource(R.drawable.ic_download)
+            itemB.subCheckBtn.backgroundTintList = ColorStateList.valueOf(bg)
+            itemB.subCheckBtn.setTextColor(fg)
+            itemB.subCheckBtn.iconTint = ColorStateList.valueOf(fg)
+            itemB.subCheckBtn.setOnClickListener { openFeedSheet(pending, firstSync = false) }
+        } else {
+            val bg = ContextCompat.getColor(ctx, R.color.c_primary_container)
+            val fg = ContextCompat.getColor(ctx, R.color.c_on_primary_container)
+            itemB.subCheckBtn.text = str(R.string.subs_check_now)
+            itemB.subCheckBtn.setIconResource(R.drawable.ic_retry)
+            itemB.subCheckBtn.backgroundTintList = ColorStateList.valueOf(bg)
+            itemB.subCheckBtn.setTextColor(fg)
+            itemB.subCheckBtn.iconTint = ColorStateList.valueOf(fg)
+            itemB.subCheckBtn.setOnClickListener { inspectSingleChannel(itemB, sub) }
+        }
+    }
+
+    private fun formatStatusLine(sub: SubscriptionEntity): String {
+        if (!SubscriptionsRepo.hasBaseline(sub)) return str(R.string.subs_status_pending)
+        val count = SubscriptionsRepo.seenCount(sub)
+        val base = if (sub.lastCheckedAt > 0L) {
+            val rel = DateUtils.getRelativeTimeSpanString(
+                sub.lastCheckedAt,
+                System.currentTimeMillis(),
+                DateUtils.MINUTE_IN_MILLIS,
+            ).toString()
+            resources.getQuantityString(R.plurals.subs_status_synced, count, count, rel)
+        } else {
+            resources.getQuantityString(R.plurals.subs_status_synced_never, count, count)
+        }
+        val extra = if (sub.lastAddedCount > 0) str(R.string.subs_last_added_fmt, sub.lastAddedCount) else ""
+        return base + extra
+    }
+
+    private fun qualityPillLabel(preset: String): String = when (preset) {
+        "default" -> str(R.string.subs_q_default)
+        "best" -> str(R.string.subs_q_best)
+        "audio" -> str(R.string.subs_q_audio)
+        else -> "${preset}p"
+    }
+
+    private fun inspectSingleChannel(itemB: ItemSubscriptionBinding, sub: SubscriptionEntity) {
+        itemB.subCheckBtn.isEnabled = false
+        itemB.subCheckBtn.text = str(R.string.subs_checking)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val res = try {
+                SubscriptionsRepo.inspectChannel(sub)
+            } finally {
+                if (isUiReady()) {
+                    itemB.subCheckBtn.isEnabled = true
+                    itemB.subCheckBtn.text = str(R.string.subs_check_now)
+                }
+            }
+            if (!isUiReady()) return@launch
+            handleInspectionResult(res)
+            reload()
+        }
+    }
+
+    private fun handleInspectionResult(res: SubscriptionsRepo.CheckInspection) {
+        val ctx = context ?: return
+        when {
+            res.error != null -> Toast.makeText(ctx, res.error, Toast.LENGTH_SHORT).show()
+            res.isFirstSync && res.recentEntries.isNotEmpty() -> openFeedSheet(res, firstSync = true)
+            res.isFirstSync -> Toast.makeText(
+                ctx,
+                resources.getQuantityString(R.plurals.subs_sync_baseline_done, res.totalSeen, res.totalSeen),
+                Toast.LENGTH_SHORT,
+            ).show()
+            res.newEntries.isNotEmpty() -> openFeedSheet(res, firstSync = false)
+            else -> Toast.makeText(ctx, str(R.string.subs_checked_none), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun addFromInput() {
+        val app = context?.applicationContext ?: return
         val raw = b.subUrlInput.text?.toString()?.trim().orEmpty()
         if (!SubscriptionsRepo.validUrl(raw)) {
             b.subUrlLayout.error = str(R.string.subs_add_hint)
@@ -101,155 +256,96 @@ class SubscriptionsSheet : BottomSheetDialogFragment() {
         }
         b.subUrlLayout.error = null
         b.subAddBtn.isEnabled = false
+        b.subAddBtn.text = str(R.string.subs_checking)
         viewLifecycleOwner.lifecycleScope.launch {
-            val saved = try {
-                storage { SubscriptionsRepo.addOrUpdate(raw, raw, "web", autoDownload = false) }
+            try {
+                val saved = storage { SubscriptionsRepo.addOrUpdate(raw, raw, "web", autoDownload = false) }
+                if (!isUiReady() || saved == null) return@launch
+                b.subUrlInput.setText("")
+                val inspection = SubscriptionsRepo.inspectChannel(saved)
+                if (!isUiReady()) return@launch
+                if (inspection.error == null && inspection.totalSeen > 0) {
+                    context?.let {
+                        Toast.makeText(
+                            it,
+                            resources.getQuantityString(R.plurals.subs_first_synced_toast, inspection.totalSeen, inspection.totalSeen),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } else {
+                    context?.let { Toast.makeText(it, str(R.string.subs_saved), Toast.LENGTH_SHORT).show() }
+                }
+                reload()
             } finally {
-                _b?.subAddBtn?.isEnabled = true
+                _b?.subAddBtn?.apply {
+                    isEnabled = true
+                    text = str(R.string.subs_add_btn)
+                }
             }
-            if (_b == null || saved == null) return@launch
-            b.subUrlInput.setText("")
-            Toast.makeText(requireContext(), str(R.string.subs_saved), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun checkAllChannels() {
+        val app = context?.applicationContext ?: return
+        if (checkAllRunning) {
+            Toast.makeText(app, str(R.string.subs_check_all_busy), Toast.LENGTH_SHORT).show()
+            return
+        }
+        checkAllRunning = true
+        b.subsCheckAllBtn.isEnabled = false
+        b.subsCheckAllBtn.text = str(R.string.subs_checking)
+        viewLifecycleOwner.lifecycleScope.launch {
+            var checked = 0
+            var foundNew = 0
+            val manualWithNew = mutableListOf<SubscriptionsRepo.CheckInspection>()
+            try {
+                val list = storage { SubscriptionsRepo.list() }.orEmpty().filter { it.enabled }
+                for (sub in list) {
+                    if (sub.autoDownload) {
+                        val r = SubscriptionsRepo.checkNow(app, sub, previewOnly = false)
+                        if (r.error == null) { checked++; foundNew += r.addedCount }
+                    } else {
+                        val r = SubscriptionsRepo.inspectChannel(sub)
+                        if (r.error == null) {
+                            checked++
+                            foundNew += r.newEntries.size
+                            if (r.newEntries.isNotEmpty()) manualWithNew.add(r)
+                        }
+                    }
+                }
+            } finally {
+                checkAllRunning = false
+                _b?.subsCheckAllBtn?.apply {
+                    isEnabled = true
+                    text = str(R.string.subs_check_all)
+                }
+            }
+            if (!isUiReady()) return@launch
             reload()
-        }
-    }
-
-    private data class Card(val root: View, val title: TextView, val avatar: ImageView)
-
-    private fun buildSubCard(sub: SubscriptionEntity): Card {
-        val ctx = requireContext()
-        val d = resources.displayMetrics.density
-        val card = MaterialCardView(ctx).apply {
-            radius = 18 * d
-            cardElevation = 0f
-            strokeWidth = (1 * d).toInt()
-            strokeColor = ContextCompat.getColor(ctx, R.color.glass_stroke)
-            setCardBackgroundColor(ContextCompat.getColor(ctx, R.color.pill_off_card))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = (8 * d).toInt() }
-        }
-        val body = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (14 * d).toInt()
-            setPadding(pad, pad, pad, pad)
-        }
-        val avatar = ImageView(ctx).apply {
-            setImageResource(R.drawable.thumb_subs)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-        }
-        val title = TextView(ctx).apply {
-            text = sub.title
-            textSize = 15f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        body.addView(LinearLayout(ctx).apply {
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            val size = (44 * d).toInt()
-            addView(avatar, LinearLayout.LayoutParams(size, size).apply { marginEnd = (12 * d).toInt() })
-            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        })
-        body.addView(TextView(ctx).apply {
-            text = sub.url.takeUnless { it == sub.title } ?: ""
-            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
-            textSize = 12f
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        sub.lastError?.takeIf { it.isNotBlank() }?.let { error ->
-            body.addView(TextView(ctx).apply {
-                text = error
-                setTextColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorError))
-            })
-        }
-        body.addView(buildControlsRow(sub, d))
-        card.addView(body)
-        return Card(card, title, avatar)
-    }
-
-    private fun buildControlsRow(sub: SubscriptionEntity, d: Float): LinearLayout {
-        val ctx = requireContext()
-        return LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = (8 * d).toInt() }
-            addView(settingSwitch(str(R.string.subs_enabled), sub.enabled) { SubscriptionsRepo.toggleEnabled(sub.id, it) })
-            addView(settingSwitch(str(R.string.subs_auto_dl), sub.autoDownload) { SubscriptionsRepo.toggleAutoDownload(sub.id, it) })
-            addView(MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                text = str(R.string.subs_check_interval, sub.intervalHours)
-                setOnClickListener {
-                    val options = intArrayOf(1, 3, 6, 12, 24)
-                    val labels = options.map { str(R.string.subs_check_interval, it) }.toTypedArray()
-                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-                        .setTitle(R.string.subs_interval_title)
-                        .setSingleChoiceItems(labels, options.indexOf(sub.intervalHours)) { dialog, which ->
-                            dialog.dismiss()
-                            viewLifecycleOwner.lifecycleScope.launch {
-                                storage { checkNotNull(com.ytloader.app.DownloadRepo.database()).subscriptions().setInterval(sub.id, options[which]) }
-                                reload()
-                            }
-                        }.setNegativeButton(R.string.dl_otmena, null).show()
-                }
-            })
-            addView(LinearLayout(ctx).apply {
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                addView(
-                    MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                        text = str(R.string.subs_check_now)
-                        setOnClickListener { btn ->
-                            btn.isEnabled = false
-                            viewLifecycleOwner.lifecycleScope.launch {
-                                val res = try {
-                                    SubscriptionsRepo.checkNow(ctx.applicationContext, sub)
-                                } finally {
-                                    btn.isEnabled = true
-                                }
-                                val msg = when {
-                                    res.error != null -> res.error
-                                    res.addedCount > 0 ->
-                                        resources.getQuantityString(R.plurals.subs_checked_added, res.addedCount, res.addedCount)
-                                    res.foundCount > 0 -> str(R.string.subs_checked_found, res.foundCount)
-                                    else -> str(R.string.subs_checked_none)
-                                }
-                                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-                                reload()
-                            }
-                        }
-                    },
-                )
-                addView(
-                    MaterialButton(ctx, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-                        setIconResource(R.drawable.ic_delete)
-                        contentDescription = str(R.string.dl_udalit)
-                        setOnClickListener {
-                            viewLifecycleOwner.lifecycleScope.launch {
-                                storage { SubscriptionsRepo.delete(sub.id) }
-                                reload()
-                            }
-                        }
-                    },
-                )
-            })
-        }
-    }
-
-    private fun settingSwitch(label: String, checked: Boolean, save: (Boolean) -> Unit) =
-        MaterialSwitch(requireContext()).apply {
-            text = label
-            isChecked = checked
-            setOnCheckedChangeListener { _, value ->
-                isEnabled = false
-                viewLifecycleOwner.lifecycleScope.launch {
-                    storage { save(value) }
-                    reload()
-                }
+            Toast.makeText(
+                requireContext(),
+                resources.getQuantityString(R.plurals.subs_check_all_done, checked, checked, foundNew),
+                Toast.LENGTH_SHORT,
+            ).show()
+            if (manualWithNew.size == 1) {
+                openFeedSheet(manualWithNew.first(), firstSync = false)
             }
         }
+    }
+
+    private fun openSettingsSheet(subId: String) {
+        if (!isAdded || parentFragmentManager.isStateSaved) return
+        if (parentFragmentManager.findFragmentByTag("sub_settings") == null) {
+            SubscriptionSettingsSheet.newInstance(subId).show(parentFragmentManager, "sub_settings")
+        }
+    }
+
+    private fun openFeedSheet(inspection: SubscriptionsRepo.CheckInspection, firstSync: Boolean) {
+        if (!isAdded || parentFragmentManager.isStateSaved) return
+        if (parentFragmentManager.findFragmentByTag("sub_feed") == null) {
+            SubscriptionFeedSheet.newInstance(inspection, firstSync).show(parentFragmentManager, "sub_feed")
+        }
+    }
 
     private suspend fun <T> storage(action: () -> T): T? = try {
         withContext(Dispatchers.IO) { action() }
@@ -257,7 +353,7 @@ class SubscriptionsSheet : BottomSheetDialogFragment() {
         throw e
     } catch (e: Exception) {
         com.ytloader.app.AppLog.w("Subscriptions", "Database operation failed: ${e.message}")
-        Toast.makeText(requireContext(), str(R.string.subs_error_save), Toast.LENGTH_SHORT).show()
+        context?.let { Toast.makeText(it, str(R.string.subs_error_save), Toast.LENGTH_SHORT).show() }
         null
     }
 }

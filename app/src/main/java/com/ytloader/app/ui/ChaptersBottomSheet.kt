@@ -30,6 +30,7 @@ class ChaptersBottomSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true)
         val taskId = arguments?.getString(ARG_TASK_ID)
         chapters = resolveChapters(taskId)
         if (chapters.isEmpty()) {
@@ -116,6 +117,7 @@ class ChaptersBottomSheet : BottomSheetDialogFragment() {
         val added = DownloadRepo.add(tasks).added
         if (added.isNotEmpty()) {
             DownloadService.start(act)
+            act.renderMiniBar(DownloadRepo.tasks.value)
             act.snackbar(str(R.string.home_v_ochered_dobavleno, added.size), Snackbar.LENGTH_LONG)
                 .setAction(str(R.string.home_smotret)) { act.openTab(R.id.nav_downloads) }
                 .show()

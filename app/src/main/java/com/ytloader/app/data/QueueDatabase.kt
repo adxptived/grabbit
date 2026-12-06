@@ -151,6 +151,12 @@ data class SubscriptionEntity(
     val lastAddedCount: Int,
     val lastError: String?,
     val feedCursor: String? = null,
+    val qualityPreset: String = "default",
+    val maxPerCheck: Int = 2,
+    val skipShorts: Boolean = true,
+    val useSubfolder: Boolean = true,
+    val baselineAt: Long = 0L,
+    val seenKeys: String = "",
 )
 
 @Entity(tableName = "download_archive")
@@ -172,11 +178,25 @@ interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions WHERE id = :id")
     fun find(id: String): SubscriptionEntity?
 
-    @Query("UPDATE subscriptions SET enabled = :enabled, feedCursor = NULL WHERE id = :id AND enabled != :enabled")
+    @Query("UPDATE subscriptions SET enabled = :enabled WHERE id = :id AND enabled != :enabled")
     fun setEnabled(id: String, enabled: Boolean)
 
-    @Query("UPDATE subscriptions SET autoDownload = :auto, feedCursor = NULL WHERE id = :id AND autoDownload != :auto")
+    @Query("UPDATE subscriptions SET autoDownload = :auto WHERE id = :id AND autoDownload != :auto")
     fun setAutoDownload(id: String, auto: Boolean)
+
+    @Query(
+        "UPDATE subscriptions SET feedCursor = :cursor, seenKeys = :seenKeys, baselineAt = :baselineAt, " +
+            "lastCheckedAt = :lastCheckedAt, title = :title, extractor = :extractor, lastError = NULL WHERE id = :id",
+    )
+    fun updateBaseline(
+        id: String,
+        cursor: String?,
+        seenKeys: String,
+        baselineAt: Long,
+        lastCheckedAt: Long,
+        title: String,
+        extractor: String,
+    )
 
     @Query("UPDATE subscriptions SET lastCheckedAt = :now, lastAddedCount = :count, lastError = :error WHERE id = :id")
     fun recordCheck(id: String, now: Long, count: Int, error: String?)
@@ -205,7 +225,7 @@ interface ArchiveDao {
 
 @Database(
     entities = [TaskEntity::class, AttemptEntity::class, SubscriptionEntity::class, ArchiveEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class QueueDatabase : RoomDatabase() {
@@ -215,6 +235,17 @@ abstract class QueueDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "queue.db"
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN qualityPreset TEXT NOT NULL DEFAULT 'default'")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN maxPerCheck INTEGER NOT NULL DEFAULT 2")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN skipShorts INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN useSubfolder INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN baselineAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN seenKeys TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {

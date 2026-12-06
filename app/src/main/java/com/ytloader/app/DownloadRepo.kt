@@ -194,7 +194,11 @@ object DownloadRepo {
             ctx.applicationContext,
             com.ytloader.app.data.QueueDatabase::class.java,
             com.ytloader.app.data.QueueDatabase.FILE_NAME,
-        ).addMigrations(com.ytloader.app.data.QueueDatabase.MIGRATION_1_2, com.ytloader.app.data.QueueDatabase.MIGRATION_2_3).build()
+        ).addMigrations(
+            com.ytloader.app.data.QueueDatabase.MIGRATION_1_2,
+            com.ytloader.app.data.QueueDatabase.MIGRATION_2_3,
+            com.ytloader.app.data.QueueDatabase.MIGRATION_3_4,
+        ).build()
         synchronized(this) {
             initJob?.cancel()
             _loaded.value = false

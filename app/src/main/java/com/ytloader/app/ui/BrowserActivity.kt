@@ -137,12 +137,14 @@ class BrowserActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        web.saveState(outState)
+        if (::web.isInitialized) web.saveState(outState)
     }
 
     override fun onDestroy() {
-        (web.parent as? ViewGroup)?.removeView(web)
-        web.destroy()
+        if (::web.isInitialized) {
+            (web.parent as? ViewGroup)?.removeView(web)
+            web.destroy()
+        }
         super.onDestroy()
     }
 
@@ -315,7 +317,7 @@ class BrowserActivity : AppCompatActivity() {
             val reqUrl = request.url.toString()
             val accept = request.requestHeaders?.get("Accept")
             if (isScanCurrent(gen, scanGen.get()) && sniffer.offer(reqUrl, accept)) {
-                runOnUiThread { if (isScanCurrent(gen, scanGen.get())) updateFound() }
+                runOnUiThread { if (!isDestroyed && !isFinishing && isScanCurrent(gen, scanGen.get())) updateFound() }
             }
             return null
         }
@@ -383,6 +385,7 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     private fun onLongPress(): Boolean {
+        if (isDestroyed || isFinishing) return false
         val hit = web.hitTestResult
         val url = hit.extra?.takeIf { it.startsWith("http") } ?: return false
         val isLink = hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
@@ -446,9 +449,9 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     private fun scanPage(expectedGen: Long = scanGen.get()) {
-        if (isDestroyed || isStart(pageUrl)) return
+        if (isDestroyed || isFinishing || isStart(pageUrl)) return
         web.evaluateJavascript(MediaSniffer.SCAN_JS) { result ->
-            if (!isScanCurrent(expectedGen, scanGen.get())) return@evaluateJavascript
+            if (isDestroyed || isFinishing || !isScanCurrent(expectedGen, scanGen.get())) return@evaluateJavascript
             var added = false
             MediaSniffer.parseScan(result).forEach { (u, hint) ->
                 if (sniffer.offerFromPage(u, hint)) added = true
@@ -533,6 +536,7 @@ class BrowserActivity : AppCompatActivity() {
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            EdgeToEdgeHelper.applyPaddingInsets(sb.foundList, bottom = true)
             val host = activity as? BrowserActivity ?: run { dismissAllowingStateLoss(); return }
             val adapter = FoundAdapter { item ->
                 dismissAllowingStateLoss()
@@ -648,6 +652,7 @@ class BrowserActivity : AppCompatActivity() {
         DownloadService.start(this)
         AppLog.i("Browser", "В очередь со страницы $pageUrl: $url")
         b.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        showBar(true)
         SnackbarHost.make(
             this,
             b.browserRoot,
@@ -667,6 +672,7 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     private fun confirmAndEnqueueFile(url: String, fileName: String, mime: String, length: Long) {
+        if (isDestroyed || isFinishing) return
         val ext = FileProbe.extOf(fileName).lowercase()
         val dangerous = ext in DANGEROUS_EXTS || mime.equals("application/vnd.android.package-archive", ignoreCase = true)
         if (!dangerous) {
@@ -702,6 +708,7 @@ class BrowserActivity : AppCompatActivity() {
         DownloadService.start(this)
         AppLog.i("Browser", "Файл со страницы $pageUrl: $name")
         b.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        showBar(true)
         val message = if (image) str(R.string.browser_image_started) else str(R.string.browser_file_started, name)
         SnackbarHost.make(
             this,

@@ -45,6 +45,7 @@ class AccountProfilesSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true, includeIme = true)
         b.accAddBtn.setOnClickListener { addProfile() }
         renderList()
     }
@@ -164,33 +165,37 @@ class AccountProfilesSheet : BottomSheetDialogFragment() {
     }
 
     private fun attachCookieFile(profileId: String, uri: Uri) {
-        val ctx = requireContext()
+        val app = context?.applicationContext ?: return
         lifecycleScope.launch {
             val normalized = withContext(Dispatchers.IO) {
                 runCatching {
-                    val raw = ctx.contentResolver.openInputStream(uri)?.use { CookiesExport.readLimited(it) } ?: return@withContext null
+                    val raw = app.contentResolver.openInputStream(uri)?.use { CookiesExport.readLimited(it) } ?: return@withContext null
                     CookiesExport.sanitizeNetscape(raw)
                 }.getOrNull()
             }
+            val activeCtx = context
+            if (!isAdded || _b == null || activeCtx == null) return@launch
             if (normalized == null) {
-                Toast.makeText(ctx, str(R.string.settings_eto_ne_pohozhe_na), Toast.LENGTH_SHORT).show()
+                Toast.makeText(activeCtx, str(R.string.settings_eto_ne_pohozhe_na), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             val fileName = "$profileId.txt"
             withContext(Dispatchers.IO) {
-                val f = AccountProfiles.siteCookieFile(ctx, fileName)
+                val f = AccountProfiles.siteCookieFile(app, fileName)
                 f.parentFile?.mkdirs()
                 f.writeText(normalized)
-                val existing = AccountProfiles.list(ctx).firstOrNull { it.id == profileId } ?: return@withContext
+                val existing = AccountProfiles.list(app).firstOrNull { it.id == profileId } ?: return@withContext
                 AccountProfiles.upsert(
-                    ctx,
+                    app,
                     existing.copy(
                         cookieFileName = fileName,
                         expiresAtMs = System.currentTimeMillis() + 30L * 24L * 3600_000L,
                     ),
                 )
             }
-            Toast.makeText(ctx, str(R.string.settings_cookies_zagruzheny), Toast.LENGTH_SHORT).show()
+            val ctxNow = context
+            if (!isAdded || _b == null || ctxNow == null) return@launch
+            Toast.makeText(ctxNow, str(R.string.settings_cookies_zagruzheny), Toast.LENGTH_SHORT).show()
             onChanged?.invoke()
             renderList()
         }

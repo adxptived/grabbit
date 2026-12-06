@@ -174,6 +174,7 @@ class BatchPasteDialogFragment : DialogFragment() {
         filteredUrls.forEach { com.ytloader.app.Recents.addLink(it, null) }
         DownloadService.start(act)
         act.b.urlInput.setText("")
+        act.renderMiniBar(DownloadRepo.tasks.value)
         val extra = if (result.skipped.isNotEmpty()) " · " + str(R.string.audit_already_queued, result.skipped.size) else ""
         act.snackbar(str(R.string.home_v_ochered_dobavleno, result.added.size) + extra, Snackbar.LENGTH_LONG)
             .setAction(str(R.string.home_smotret)) { act.openTab(R.id.nav_downloads) }

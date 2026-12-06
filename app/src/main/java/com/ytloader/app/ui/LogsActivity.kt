@@ -169,16 +169,21 @@ class LogsActivity : AppCompatActivity() {
     private fun exportAll() {
         lifecycleScope.launch {
             val f = withContext(Dispatchers.IO) { AppLog.export() }
+            if (isFinishing || isDestroyed) return@launch
             if (f == null || f.length() == 0L) {
                 Toast.makeText(this@LogsActivity, str(R.string.logs_log_pust), Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            val uri = FileProvider.getUriForFile(this@LogsActivity, "$packageName.files", f)
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, str(R.string.logs_grabbit_logi))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(send, str(R.string.logs_otpravit_logi)))
+            runCatching {
+                val uri = FileProvider.getUriForFile(this@LogsActivity, "$packageName.files", f)
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, str(R.string.logs_grabbit_logi))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(send, str(R.string.logs_otpravit_logi)))
+            }.onFailure {
+                Toast.makeText(this@LogsActivity, str(R.string.report_ne_udalos), Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

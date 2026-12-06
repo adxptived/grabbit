@@ -2,6 +2,15 @@
 
 User-visible changes, newest first. Versions match the app's `versionName`; releases are published from `main` and take their notes from this file. Older sections are kept as released.
 
+## 6.1 — Active downloads hero card, per-channel subscriptions, All formats & stability
+
+- **Crash & stability fixes**: fixed `IncludeErrorCardBinding` crash (`errBrowser` missing) caused by a duplicate `errorCard` ID when switching between wide master-detail and portrait layouts, scoped all `ViewStub` lookups, and hardened edge-to-edge and lifecycle handling across activities and bottom sheets.
+- **Redesigned active downloads card**: replaced the washed-out active row with a Purple Glass hero download card, cleaner step progress bar, decluttered queue tabs and filter chips, and fixed landscape `NavigationRailView` cutout padding and full labels.
+- **Revamped All formats & Home indicator**: grouped video and audio format sections with tier/codec/FPS/size/compatibility details, clear selection indicator, and an active custom format card on Home when a non-preset format is chosen.
+- **Per-channel subscriptions overhaul**: explicit baseline tracking so adding a channel never mass-downloads old videos, Shorts filtering (`<= 65s` / `/shorts/`), per-channel settings (quality, max per check, check interval, Shorts toggle, subfolder, manual vs auto mode), interactive upload picker, highlighted `New (N)` card actions after checking, real channel titles and avatars, and background checks that never swallow unseen manual uploads.
+- **UI overlap polish**: anchored Snackbars dynamically above the playlist CTA, mini download bar, or bottom nav bar, and respected bottom gesture insets on landscape Undo snackbars.
+- **Updated README screenshots**: replaced outdated synthetic screenshots with real-device captures.
+
 ## 6.0 — Redesigned home & details, Library gallery, subscriptions, and Android 16
 
 - **Streamlined home & video card**: decluttered idle home screen, unified Video/Audio + Local file strip, compact zero-scroll video card with horizontal action pills, and smooth clipboard banner transitions.

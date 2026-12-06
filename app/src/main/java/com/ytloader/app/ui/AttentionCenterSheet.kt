@@ -37,6 +37,7 @@ class AttentionCenterSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DownloadRepo.tasks.collect { list -> renderSummary(list) }

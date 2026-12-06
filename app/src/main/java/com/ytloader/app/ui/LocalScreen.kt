@@ -74,6 +74,7 @@ internal fun MainActivity.receiveShared(uris: List<Uri>) {
                     .onFailure { AppLog.e("Local", "Не удалось получить файл $u", it) }.getOrNull()
             }
         }
+        if (isFinishing || isDestroyed) return@launch
         if (items.isEmpty()) { snack(str(R.string.local_err_read)); return@launch }
         askLocalAction(items, copies = true)
     }
@@ -81,7 +82,9 @@ internal fun MainActivity.receiveShared(uris: List<Uri>) {
 
 internal fun MainActivity.askLocalAction(items: List<LocalFiles.Item>, copies: Boolean = false) {
     if (items.isEmpty() || supportFragmentManager.isStateSaved) return
-    LocalActionDialogFragment.newInstance(items, copies).show(supportFragmentManager, "local_action")
+    if (supportFragmentManager.findFragmentByTag("local_action") == null) {
+        LocalActionDialogFragment.newInstance(items, copies).show(supportFragmentManager, "local_action")
+    }
 }
 
 class LocalActionDialogFragment : DialogFragment() {
@@ -176,6 +179,7 @@ internal fun MainActivity.addLocalTasks(items: List<LocalFiles.Item>, job: Strin
     DownloadRepo.add(tasks)
     localPreviews(tasks)
     DownloadService.start(this)
+    renderMiniBar(DownloadRepo.tasks.value)
     snackbar(if (tasks.size == 1) str(R.string.conv_v_ocheredi) else str(R.string.home_v_ochered_dobavleno, tasks.size), Snackbar.LENGTH_LONG)
         .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
         .show()
@@ -218,6 +222,7 @@ internal fun MainActivity.addLocalTargetCompressTasks(items: List<LocalFiles.Ite
     DownloadRepo.add(tasks)
     localPreviews(tasks)
     DownloadService.start(this)
+    renderMiniBar(DownloadRepo.tasks.value)
     snackbar(if (tasks.size == 1) str(R.string.conv_v_ocheredi) else str(R.string.home_v_ochered_dobavleno, tasks.size), Snackbar.LENGTH_LONG)
         .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
         .show()

@@ -40,28 +40,45 @@ class TaskDetailFragment : Fragment() {
         b.logsBtn.setOnClickListener { startActivity(Intent(requireContext(), LogsActivity::class.java)) }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    DownloadRepo.tasks.map { l -> l.find { it.id == taskId } }.distinctUntilChanged().collect { binder.bind(b) }
-                }
-                launch {
-                    TaskOps.busyEngineUpdate.collect { if (_b != null) { binder.clearFixCache(); binder.bind(b) } }
-                }
-                launch {
-                    TaskOps.events.collect { ev ->
-                        if (_b != null && ev is TaskOps.Event.EngineUpdated && ev.taskId == taskId) {
-                            binder.clearFixCache()
-                            binder.bind(b)
-                        }
-                    }
-                }
-                launch {
-                    while (true) {
-                        delay(1000)
-                        val t = taskId?.let { DownloadRepo.get(it) } ?: continue
-                        if (t.status == Status.RUNNING || t.status == Status.QUEUED) binder.bind(b)
-                    }
-                }
+                launch { collectTaskUpdates() }
+                launch { collectBusyEngineUpdates() }
+                launch { collectEngineEvents() }
+                launch { runProgressTicker() }
             }
+        }
+    }
+
+    private fun bindIfReady(clearFixes: Boolean = false) {
+        if (_b == null || !isAdded) return
+        if (clearFixes) binder.clearFixCache()
+        binder.bind(b)
+    }
+
+    private suspend fun collectTaskUpdates() {
+        DownloadRepo.tasks.map { l -> l.find { it.id == taskId } }.distinctUntilChanged().collect {
+            bindIfReady()
+        }
+    }
+
+    private suspend fun collectBusyEngineUpdates() {
+        TaskOps.busyEngineUpdate.collect {
+            bindIfReady(clearFixes = true)
+        }
+    }
+
+    private suspend fun collectEngineEvents() {
+        TaskOps.events.collect { ev ->
+            if (ev is TaskOps.Event.EngineUpdated && ev.taskId == taskId) {
+                bindIfReady(clearFixes = true)
+            }
+        }
+    }
+
+    private suspend fun runProgressTicker() {
+        while (true) {
+            delay(1000)
+            val t = taskId?.let { DownloadRepo.get(it) } ?: continue
+            if (t.status == Status.RUNNING || t.status == Status.QUEUED) bindIfReady()
         }
     }
 

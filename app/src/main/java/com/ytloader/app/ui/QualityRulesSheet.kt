@@ -31,6 +31,7 @@ class QualityRulesSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true, includeIme = true)
         b.ruleAddBtn.setOnClickListener { addRule() }
         renderList()
     }

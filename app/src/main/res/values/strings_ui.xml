@@ -748,14 +748,7 @@
     <string name="subs_add_btn">Добавить подписку</string>
     <string name="subs_empty">Подписок пока нет. Добавьте канал или плейлист, чтобы следить за новыми видео.</string>
     <string name="subs_check_now">Проверить</string>
-    <string name="subs_auto_dl">Автозагрузка новых</string>
     <string name="subs_enabled">Подписка включена</string>
-    <plurals name="subs_checked_added">
-        <item quantity="one">Добавлено %1$d новое видео</item>
-        <item quantity="few">Добавлено %1$d новых видео</item>
-        <item quantity="many">Добавлено %1$d новых видео</item>
-        <item quantity="other">Добавлено %1$d новых видео</item>
-    </plurals>
     <string name="subs_checked_none">Новых видео нет</string>
     <string name="subs_saved">Подписка сохранена</string>
     <string name="subs_row_meta">%1$s · авто: %2$s · посл. доб.: %3$s</string>
@@ -890,7 +883,6 @@
     <string name="subs_error_generic">Не удалось проверить подписку.</string>
     <string name="subs_error_save">Не удалось сохранить подписку.</string>
     <string name="subs_not_playlist">По ссылке не найден канал или плейлист.</string>
-    <string name="subs_checked_found">Новых записей: %1$d. Автозагрузка выключена.</string>
     <string name="subs_check_busy">Подписка уже проверяется.</string>
     <string name="settings_group_behavior">Интерфейс и поведение</string>
     <string name="settings_group_system">Система и аккаунт</string>
@@ -918,4 +910,97 @@
     <string name="sheet_skopirovat_put">Скопировать путь</string>
     <string name="sheet_mp3_short">В MP3</string>
     <string name="sheet_compress_short">Сжать</string>
+    <string name="formats_section_video">Видео</string>
+    <string name="formats_section_audio">Только звук</string>
+    <string name="formats_selected_badge">Выбрано</string>
+    <string name="formats_tier_best">MAX</string>
+    <string name="formats_tier_sd">SD</string>
+    <string name="formats_free_space_sub">Контейнер %1$s · свободно %2$s</string>
+    <string name="formats_sheet_subtitle_container">Контейнер %1$s</string>
+    <string name="formats_fps_fmt">%1$s fps</string>
+    <plurals name="subs_sheet_subtitle">
+        <item quantity="one">%1$d канал · включено %2$d</item>
+        <item quantity="few">%1$d канала · включено %2$d</item>
+        <item quantity="many">%1$d каналов · включено %2$d</item>
+        <item quantity="other">%1$d каналов · включено %2$d</item>
+    </plurals>
+    <string name="subs_check_all">Проверить все</string>
+    <plurals name="subs_check_all_done">
+        <item quantity="one">Проверен %1$d канал · новых: %2$d</item>
+        <item quantity="few">Проверено %1$d канала · новых: %2$d</item>
+        <item quantity="many">Проверено %1$d каналов · новых: %2$d</item>
+        <item quantity="other">Проверено %1$d каналов · новых: %2$d</item>
+    </plurals>
+    <string name="subs_check_all_busy">Проверка уже идёт</string>
+    <string name="subs_checking">Проверяю…</string>
+    <string name="subs_settings_open">Настройки</string>
+    <string name="subs_settings_title">Настройки канала</string>
+    <string name="subs_name_hint">Название канала</string>
+    <string name="subs_mode_title">Режим проверки</string>
+    <string name="subs_mode_auto">Автозагрузка</string>
+    <string name="subs_mode_manual">Только проверка</string>
+    <string name="subs_quality_title">Качество загрузки</string>
+    <string name="subs_q_default">По умолч.</string>
+    <string name="subs_q_best">Лучшее</string>
+    <string name="subs_q_1080">1080p</string>
+    <string name="subs_q_720">720p</string>
+    <string name="subs_q_480">480p</string>
+    <string name="subs_q_audio">Звук</string>
+    <string name="subs_max_title">Максимум видео за раз</string>
+    <string name="subs_max_fmt">До %1$d</string>
+    <string name="subs_skip_shorts">Пропускать Shorts (короче 65 сек)</string>
+    <string name="subs_use_subfolder">Сохранять в папку канала</string>
+    <string name="subs_no_shorts_pill">Без Shorts</string>
+    <string name="subs_baseline_title">Что считается новым</string>
+    <plurals name="subs_baseline_synced">
+        <item quantity="one">База: %1$d видео отмечено просмотренным. Новыми будут только ролики после %2$s.</item>
+        <item quantity="few">База: %1$d видео отмечено просмотренными. Новыми будут только ролики после %2$s.</item>
+        <item quantity="many">База: %1$d видео отмечено просмотренными. Новыми будут только ролики после %2$s.</item>
+        <item quantity="other">База: %1$d видео отмечено просмотренными. Новыми будут только ролики после %2$s.</item>
+    </plurals>
+    <string name="subs_baseline_pending">База ещё не зафиксирована — первая проверка отметит текущие ролики и ничего не скачает.</string>
+    <string name="subs_sync_baseline_btn">Отметить все текущие просмотренными</string>
+    <plurals name="subs_sync_baseline_done">
+        <item quantity="one">Отмечено %1$d видео. Теперь качаются только будущие.</item>
+        <item quantity="few">Отмечено %1$d видео. Теперь качаются только будущие.</item>
+        <item quantity="many">Отмечено %1$d видео. Теперь качаются только будущие.</item>
+        <item quantity="other">Отмечено %1$d видео. Теперь качаются только будущие.</item>
+    </plurals>
+    <string name="subs_status_pending">База не синхр. · нажмите «Проверить»</string>
+    <plurals name="subs_status_synced">
+        <item quantity="one">База: %1$d видео · пров. %2$s</item>
+        <item quantity="few">База: %1$d видео · пров. %2$s</item>
+        <item quantity="many">База: %1$d видео · пров. %2$s</item>
+        <item quantity="other">База: %1$d видео · пров. %2$s</item>
+    </plurals>
+    <plurals name="subs_status_synced_never">
+        <item quantity="one">База: %1$d видео</item>
+        <item quantity="few">База: %1$d видео</item>
+        <item quantity="many">База: %1$d видео</item>
+        <item quantity="other">База: %1$d видео</item>
+    </plurals>
+    <string name="subs_last_added_fmt"> · скач. %1$d</string>
+    <string name="subs_feed_new_title">Новые видео (%1$d)</string>
+    <string name="subs_feed_new_sub">Вышли после последней проверки «%1$s». Выберите нужные или пропустите.</string>
+    <string name="subs_feed_first_title">База канала зафиксирована</string>
+    <plurals name="subs_feed_first_sub">
+        <item quantity="one">Отмечено %1$d текущее видео — оно не будет качаться само. Ниже последние ролики, если нужно скачать вручную.</item>
+        <item quantity="few">Отмечено %1$d текущих видео — они не будут качаться сами. Ниже последние ролики, если нужно скачать вручную.</item>
+        <item quantity="many">Отмечено %1$d текущих видео — они не будут качаться сами. Ниже последние ролики, если нужно скачать вручную.</item>
+        <item quantity="other">Отмечено %1$d текущих видео — они не будут качаться сами. Ниже последние ролики, если нужно скачать вручную.</item>
+    </plurals>
+    <string name="subs_feed_download_n">Скачать выбранные (%1$d)</string>
+    <string name="subs_feed_mark_seen">Отметить просмотренными</string>
+    <string name="subs_feed_queued_n">В очереди: %1$d</string>
+    <string name="subs_open_new_n">Новые (%1$d)</string>
+    <string name="subs_max_hint">Если вышло больше за раз — остальные из пачки пропускаются.</string>
+    <string name="subs_save">Сохранить</string>
+    <string name="subs_unsubscribe">Отписаться</string>
+    <string name="subs_unsubscribe_confirm">Удалить подписку «%1$s»? Уже скачанные файлы сохранятся.</string>
+    <plurals name="subs_first_synced_toast">
+        <item quantity="one">Подписка добавлена: %1$d видео отмечено как уже существующее.</item>
+        <item quantity="few">Подписка добавлена: %1$d видео отмечено как уже существующие.</item>
+        <item quantity="many">Подписка добавлена: %1$d видео отмечено как уже существующие.</item>
+        <item quantity="other">Подписка добавлена: %1$d видео отмечено как уже существующие.</item>
+    </plurals>
 </resources>

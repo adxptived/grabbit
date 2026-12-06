@@ -56,6 +56,7 @@ object YtErrors {
     private val NO_VIDEO = listOf(
         "unsupported url", "no video formats found", "no video could be found", "there's no video",
         "no video in", "does not contain any video", "no media found", "no formats found",
+        "this channel does not have a",
     )
 
     /** yt-dlp не смог решить JS-проверку YouTube (нет рантайма или он сломан). */
@@ -147,7 +148,8 @@ object YtErrors {
             isNetworkError(raw) -> if (!ipv4On) out += Fix.IPV4
             // от нас не зависит: DRM, геоблокировка, удалённое видео, не начавшийся стрим
             DRM.containsMatchIn(e) || has("not available in your country", "geo restrict", "geo-restrict", "video unavailable",
-                "http error 404", "private", "will begin", "premieres in", "is upcoming", "not currently live", "unsupported url") -> Unit
+                "http error 404", "private", "will begin", "premieres in", "is upcoming", "not currently live",
+                "unsupported url", "this channel does not have a") -> Unit
             else -> out += Fix.UPDATE_ENGINE
         }
         return out.distinct().take(2) + Fix.REPORT

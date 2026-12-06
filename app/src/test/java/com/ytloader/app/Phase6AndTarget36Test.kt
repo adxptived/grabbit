@@ -8,7 +8,9 @@ import androidx.room.Room
 import com.ytloader.app.data.QueueDatabase
 import com.ytloader.app.data.SubscriptionEntity
 import com.ytloader.app.ui.MainActivity
+import com.ytloader.app.ui.SubscriptionFeedSheet
 import com.ytloader.app.ui.openTab
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,7 +62,7 @@ class Phase6AndTarget36Test {
             createLegacyV1QueueDb(dbFile)
             val ctx = RuntimeEnvironment.getApplication()
             val room = Room.databaseBuilder(ctx, QueueDatabase::class.java, dbFile.absolutePath)
-                .addMigrations(QueueDatabase.MIGRATION_1_2, QueueDatabase.MIGRATION_2_3)
+                .addMigrations(QueueDatabase.MIGRATION_1_2, QueueDatabase.MIGRATION_2_3, QueueDatabase.MIGRATION_3_4)
                 .allowMainThreadQueries()
                 .build()
             try {
@@ -74,7 +76,13 @@ class Phase6AndTarget36Test {
                 room.subscriptions().upsert(
                     SubscriptionEntity("s1", "https://youtube.com/@sub", "MySub", "youtube", true, true, 6, 0L, 0, null),
                 )
-                assertEquals(1, room.subscriptions().all().size)
+                val loaded = room.subscriptions().find("s1")!!
+                assertEquals("default", loaded.qualityPreset)
+                assertEquals(2, loaded.maxPerCheck)
+                assertTrue(loaded.skipShorts)
+                assertTrue(loaded.useSubfolder)
+                assertEquals(0L, loaded.baselineAt)
+                assertEquals("", loaded.seenKeys)
             } finally {
                 room.close()
             }
@@ -269,7 +277,8 @@ class Phase6AndTarget36Test {
         val sDue = SubscriptionEntity("1", "https://u/1", "Due", "yt", true, enabled = true, intervalHours = 6, lastCheckedAt = 1_000L, 0, null)
         val sRecent = SubscriptionEntity("2", "https://u/2", "Rec", "yt", true, enabled = true, intervalHours = 6, lastCheckedAt = 25_000_000L, 0, null)
         val sOff = SubscriptionEntity("3", "https://u/3", "Off", "yt", true, enabled = false, intervalHours = 6, lastCheckedAt = 0L, 0, null)
-        val due = SubscriptionsRepo.dueSubscriptions(listOf(sDue, sRecent, sOff), nowMs = 30_000_000L)
+        val sManual = SubscriptionEntity("4", "https://u/4", "Man", "yt", autoDownload = false, enabled = true, intervalHours = 6, lastCheckedAt = 0L, 0, null)
+        val due = SubscriptionsRepo.dueSubscriptions(listOf(sDue, sRecent, sOff, sManual), nowMs = 30_000_000L)
         assertEquals(listOf("1"), due.map { it.id })
 
         val entries = listOf(
@@ -278,6 +287,35 @@ class Phase6AndTarget36Test {
         )
         val fresh = SubscriptionsRepo.filterUnarchived(entries, setOf("yt:abc12345678"))
         assertEquals(listOf("New"), fresh.map { it.title })
+    }
+
+    @Test
+    fun subscriptionBaselineAndShortFilteringPreventMassDownloads() {
+        val noBaseline = SubscriptionEntity("b1", "https://u/c", "Ch", "YouTube", false, true, 6, 0L, 0, null)
+        val oldVids = (1..20).map { Entry("https://youtu.be/vid$it", "Video $it", null, 300L) }
+        val firstPass = SubscriptionsRepo.detectNewEntries(noBaseline, oldVids, emptySet())
+        assertTrue(firstPass.needsBaseline)
+        assertTrue(firstPass.newEntries.isEmpty())
+
+        val seenKeys = SubscriptionsRepo.encodeSeenKeys(oldVids.map { BatchPrecheck.archiveKey(it.url) })
+        val synced = noBaseline.copy(baselineAt = 1000L, seenKeys = seenKeys, feedCursor = BatchPrecheck.archiveKey(oldVids.first().url))
+        val newVid = Entry("https://youtu.be/brandnew1", "Brand New Upload", null, 600L)
+        val shortVid = Entry("https://youtube.com/shorts/short999", "Quick Short", null, 45L)
+        val rawFeed = listOf(newVid, shortVid) + oldVids
+        val filtered = SubscriptionsRepo.filterCandidates(rawFeed, skipShorts = true)
+        assertFalse(filtered.any { it.url.contains("/shorts/") })
+
+        val nextPass = SubscriptionsRepo.detectNewEntries(synced, filtered, emptySet())
+        assertFalse(nextPass.needsBaseline)
+        assertEquals(listOf("Brand New Upload"), nextPass.newEntries.map { it.title })
+
+        // Deleting a known top video must not trigger mass redownload of older videos.
+        val deletedTop = oldVids.drop(1)
+        val afterDelete = SubscriptionsRepo.detectNewEntries(synced, deletedTop, emptySet())
+        assertTrue(afterDelete.newEntries.isEmpty())
+
+        assertTrue(SubscriptionsRepo.resolveQualityOption("audio").audioOnly)
+        assertEquals(1080, SubscriptionsRepo.resolveQualityOption("1080").height)
     }
 
     @Test
@@ -483,6 +521,55 @@ class Phase6AndTarget36Test {
             DownloadRepo.restoreTestEnvironment(snap)
             db.close()
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun pendingInspectionLifecycleAndFeedSheetBundleCap() {
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), QueueDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val subDao = db.subscriptions()
+        try {
+            val sub = SubscriptionEntity(
+                id = "sub-pending",
+                url = "https://www.youtube.com/@demo/videos",
+                title = "Demo",
+                extractor = "YouTube",
+                autoDownload = false,
+                enabled = true,
+                intervalHours = 6,
+                lastCheckedAt = 0L,
+                lastAddedCount = 0,
+                lastError = null,
+            )
+            subDao.upsert(sub)
+            val entries120 = (1..120).map { Entry("https://youtu.be/v$it", "Video $it", null, 300L) }
+            val inspection = SubscriptionsRepo.CheckInspection(
+                sub = sub,
+                platform = "YouTube",
+                isFirstSync = false,
+                newEntries = entries120,
+                recentEntries = entries120.take(6),
+                totalSeen = 10,
+            )
+            SubscriptionsRepo.setPendingInspection(inspection)
+            assertEquals(120, SubscriptionsRepo.pendingInspection(sub.id)?.newEntries?.size)
+
+            val sheet = SubscriptionFeedSheet.newInstance(inspection, firstSync = false)
+            val bundled = JSONArray(sheet.requireArguments().getString("entries_json").orEmpty())
+            assertTrue(bundled.length() <= 50)
+            assertEquals(50, bundled.length())
+
+            SubscriptionsRepo.markEntriesSeen(sub, entries120.take(3), nowMs = 50_000L, addedCount = 0, dao = subDao)
+            assertNull(SubscriptionsRepo.pendingInspection(sub.id))
+
+            SubscriptionsRepo.setPendingInspection(inspection)
+            assertNotNull(SubscriptionsRepo.pendingInspection(sub.id))
+            SubscriptionsRepo.clearPendingInspection(sub.id)
+            assertNull(SubscriptionsRepo.pendingInspection(sub.id))
+        } finally {
+            SubscriptionsRepo.clearPendingInspection("sub-pending")
+            db.close()
         }
     }
 

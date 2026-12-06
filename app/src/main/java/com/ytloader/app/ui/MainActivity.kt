@@ -82,7 +82,8 @@ class MainActivity : AppCompatActivity() {
     internal var imeVisible = false
     internal var useRail = false
     internal var currentTab = R.id.nav_home
-    private var navBottomInset = Insets.NONE
+    internal var railStartInsetPx = 0
+    internal var navBottomInset = Insets.NONE
     internal var pendingListState: Parcelable? = null
     internal var historyQuery = ""
     internal var lastOfferedClip: String? = null
@@ -116,6 +117,7 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingRelinkTaskId: String? = null
     private var announcedUpdateVersion: String? = null
+    private var activeSnackbar: Snackbar? = null
     private val relinkPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val tid = pendingRelinkTaskId
         pendingRelinkTaskId = null
@@ -171,6 +173,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun explainStorageAccess() {
+        if (isFinishing || isDestroyed) return
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.audit_storage_title)
             .setMessage(R.string.audit_storage_explanation)
@@ -226,14 +229,33 @@ class MainActivity : AppCompatActivity() {
             anchor = b.urlLayout,
             blockEnd = listOf(b.urlLayout, b.fetchRow, b.heroControlsRow, b.heroFooter),
             bottomReserve = {
-                if (!imeVisible && b.navCard.visibility == View.VISIBLE) b.navCard.height + (16 * resources.displayMetrics.density).toInt() else 0
+                val d = resources.displayMetrics.density
+                var reserve = 0
+                if (!imeVisible && b.navCard.visibility == View.VISIBLE) {
+                    reserve += (b.navCard.height.takeIf { it > 0 } ?: (64 * d).toInt()) + (16 * d).toInt()
+                }
+                if (!imeVisible && b.miniBar.visibility == View.VISIBLE) {
+                    reserve += (b.miniBar.height.takeIf { it > 0 } ?: (68 * d).toInt()) + (14 * d).toInt()
+                }
+                reserve
             },
         )
     }
 
     private fun setupInsets() {
         EdgeToEdgeHelper.applyPaddingInsets(b.appBar, top = true, horizontal = true)
-        EdgeToEdgeHelper.applyPaddingInsets(b.navRail, bottom = true, horizontal = true)
+        ViewCompat.setOnApplyWindowInsetsListener(b.navRail) { v, insets ->
+            val mask = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            val bars = insets.getInsets(mask)
+            val startInset = if (v.layoutDirection == View.LAYOUT_DIRECTION_RTL) bars.right else bars.left
+            v.setPaddingRelative(startInset, 0, 0, bars.bottom)
+            if (railStartInsetPx != startInset) {
+                railStartInsetPx = startInset
+                if (useRail) updateAdaptiveLayout()
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(b.navRail)
         EdgeToEdgeHelper.applyPaddingInsets(b.scroll, bottom = true, includeIme = true)
         EdgeToEdgeHelper.applyPaddingInsets(b.tasksList, bottom = true, includeIme = true)
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
@@ -260,12 +282,20 @@ class MainActivity : AppCompatActivity() {
             lp.bottomMargin = (14 * d).toInt() + navBottomInset.bottom
             b.navCard.layoutParams = lp
         }
+        (b.navFade.layoutParams)?.let { lp ->
+            val h = (112 * d).toInt() + navBottomInset.bottom
+            if (lp.height != h) {
+                lp.height = h
+                b.navFade.layoutParams = lp
+            }
+        }
         (b.playlistDownloadBtn.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
             lp.bottomMargin = (12 * d).toInt() + navBottomInset.bottom
             b.playlistDownloadBtn.layoutParams = lp
         }
         (b.miniBar.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-            val baseBottom = if (useRail) (16 * d).toInt() else (98 * d).toInt()
+            val navH = b.navCard.height.takeIf { it > 0 } ?: (64 * d).toInt()
+            val baseBottom = if (useRail) (16 * d).toInt() else navH + (26 * d).toInt()
             val hMargin = (20 * d).toInt() + (if (useRail) navBottomInset.left else 0)
             lp.bottomMargin = baseBottom + navBottomInset.bottom
             lp.marginStart = hMargin
@@ -281,26 +311,32 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Lazy ViewStub accessors (P-16) ----------
 
+    private fun inflateOrFind(
+        stub: android.view.ViewStub,
+        parent: ViewGroup,
+        @androidx.annotation.IdRes inflatedId: Int,
+    ): View = if (stub.parent != null) stub.inflate() else requireNotNull(parent.findViewById(inflatedId))
+
     internal fun engineBanner(): IncludeEngineBannerBinding = engineBannerB ?: IncludeEngineBannerBinding.bind(
-        findViewById<View>(R.id.engineBanner) ?: b.engineBannerStub.inflate(),
+        inflateOrFind(b.engineBannerStub, b.homeContent, R.id.engineBanner),
     ).also { eb ->
         engineBannerB = eb
         eb.engineUpdateBtn.setOnClickListener { updateEngine() }
     }
 
     internal fun updateBanner(): IncludeUpdateBannerBinding = updateBannerB ?: IncludeUpdateBannerBinding.bind(
-        findViewById<View>(R.id.updateBanner) ?: b.updateBannerStub.inflate(),
+        inflateOrFind(b.updateBannerStub, b.homeContent, R.id.updateBanner),
     ).also { ub -> updateBannerB = ub }
 
     internal fun clipCard(): IncludeClipCardBinding = clipCardB ?: IncludeClipCardBinding.bind(
-        findViewById<View>(R.id.clipCard) ?: b.clipCardStub.inflate(),
+        inflateOrFind(b.clipCardStub, b.homeInputCol, R.id.clipCard),
     ).also { cb ->
         clipCardB = cb
         cb.clipCardClose.setOnClickListener { cb.clipCard.visibility = View.GONE }
     }
 
     internal fun errorCard(): IncludeErrorCardBinding = errorCardB ?: IncludeErrorCardBinding.bind(
-        findViewById<View>(R.id.errorCard) ?: b.errorCardStub.inflate(),
+        inflateOrFind(b.errorCardStub, b.homeResultCol, R.id.errorCard),
     ).also { eb ->
         errorCardB = eb
         eb.errRetry.setOnClickListener { hideError(); fetch() }
@@ -308,7 +344,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun searchSection(): IncludeSearchSectionBinding = searchSectionB ?: IncludeSearchSectionBinding.bind(
-        findViewById<View>(R.id.searchSection) ?: b.searchSectionStub.inflate(),
+        inflateOrFind(b.searchSectionStub, b.homeResultCol, R.id.searchSection),
     ).also { sb ->
         searchSectionB = sb
         sb.searchList.layoutManager = LinearLayoutManager(this)
@@ -320,14 +356,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun clipSection(): IncludeClipSectionBinding = clipSectionB ?: IncludeClipSectionBinding.bind(
-        findViewById<View>(R.id.clipContainer) ?: b.clipSectionStub.inflate(),
+        inflateOrFind(b.clipSectionStub, b.infoCard, R.id.clipContainer),
     ).also { cs ->
         clipSectionB = cs
         setupClipSectionBindings(cs)
     }
 
     internal fun selectionBar(): IncludeSelectionBarBinding = selectionBarB ?: IncludeSelectionBarBinding.bind(
-        findViewById<View>(R.id.selectionBar) ?: b.selectionBarStub.inflate(),
+        inflateOrFind(b.selectionBarStub, b.downloadsPane, R.id.selectionBar),
     ).also { sb ->
         selectionBarB = sb
         setupSelectionBarActions(sb)
@@ -354,7 +390,8 @@ class MainActivity : AppCompatActivity() {
         val showPlaylistAction = nested && !imeVisible && b.downloadBtn.isEnabled
         b.playlistDownloadBtn.visibility = if (showPlaylistAction) View.VISIBLE else View.GONE
         // Reserve viewport space, not just trailing padding: no episode can sit behind the button.
-        val actionSpace = if (showPlaylistAction) (76 * resources.displayMetrics.density).toInt() else 0
+        val d = resources.displayMetrics.density
+        val actionSpace = if (showPlaylistAction) (76 * d).toInt() + navBottomInset.bottom else 0
         (b.scroll.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
             if (lp.bottomMargin != actionSpace) {
                 lp.bottomMargin = actionSpace
@@ -363,6 +400,7 @@ class MainActivity : AppCompatActivity() {
         }
         updateNavFade()
         renderUpdateBanner()
+        syncActiveSnackbarAnchor()
     }
 
     internal fun showStartupDialog() {
@@ -455,7 +493,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun offerCrashReport(): Boolean {
-        if (!com.ytloader.app.CrashReport.pending()) return false
+        if (isFinishing || isDestroyed || !com.ytloader.app.CrashReport.pending()) return false
         MaterialAlertDialogBuilder(this)
             .setTitle(str(R.string.main_grabbit_zakrylsya_s_oshibkoy))
             .setMessage(str(R.string.main_otpravte_otchet_razrabotchiku_tak))
@@ -472,6 +510,7 @@ class MainActivity : AppCompatActivity() {
     internal fun resumeInterruptedDownloads() {
         lifecycleScope.launch {
             DownloadRepo.loaded.first { it }
+            if (isFinishing || isDestroyed) return@launch
             val resumed = if (Prefs.autoResume) DownloadRepo.resumeInterrupted() else 0
             Prefs.missedSchedule.takeIf { it.isNotBlank() }?.let { reason ->
                 Prefs.missedSchedule = ""
@@ -549,7 +588,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun shouldShowUpdateSnackbar(rel: AppUpdater.Release): Boolean {
-        if (isFinishing || currentTab == R.id.nav_home) return false
+        if (isFinishing || isDestroyed || currentTab == R.id.nav_home) return false
         return rel.version != Prefs.skippedVersion && announcedUpdateVersion != rel.version
     }
 
@@ -624,19 +663,33 @@ class MainActivity : AppCompatActivity() {
         b.statusText.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
+    internal fun currentSnackbarAnchor(): View? = when {
+        b.playlistDownloadBtn.visibility == View.VISIBLE -> b.playlistDownloadBtn
+        b.miniBar.visibility == View.VISIBLE -> b.miniBar
+        b.navCard.visibility == View.VISIBLE -> b.navCard
+        else -> null
+    }
+
+    internal fun syncActiveSnackbarAnchor() {
+        val sb = activeSnackbar?.takeIf { it.isShownOrQueued } ?: return
+        val target = if (imeVisible) null else currentSnackbarAnchor()
+        if (target == null) {
+            sb.setAnchorView(null)
+        } else if (target.isAttachedToWindow && target.visibility == View.VISIBLE) {
+            sb.setAnchorView(target)
+        }
+    }
+
     internal fun snackbar(text: String, len: Int): Snackbar =
         SnackbarHost.make(
             ctx = this,
             container = b.root,
             text = text,
             length = len,
-            anchor = when {
-                b.playlistDownloadBtn.visibility == View.VISIBLE -> b.playlistDownloadBtn
-                b.navCard.visibility == View.VISIBLE -> b.navCard
-                else -> null
-            },
+            anchor = currentSnackbarAnchor(),
             imeVisible = imeVisible,
-        )
+            bottomInsetPx = navBottomInset.bottom,
+        ).also { activeSnackbar = it }
 
     internal fun snack(text: String) = snackbar(text, Snackbar.LENGTH_SHORT).show()
 

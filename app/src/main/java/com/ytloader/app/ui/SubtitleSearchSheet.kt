@@ -41,6 +41,7 @@ class SubtitleSearchSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true, includeIme = true)
         b.subsPickBtn.setOnClickListener { pickSubFile.launch(arrayOf("text/*", "application/x-subrip", "*/*")) }
         b.subsQueryInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) = Unit

@@ -98,7 +98,7 @@ internal class TaskDetailBinder(
     fun bind(b: SheetTaskBinding) {
         val id = currentTaskId() ?: return
         val t = DownloadRepo.get(id) ?: run { onTaskGone(); return }
-        val ctx = fragment.requireContext()
+        val ctx = fragment.context ?: return
         bindHeader(b, ctx, t)
         renderProgressHeader(b, t)
         renderStats(b, ctx, t)
@@ -211,13 +211,13 @@ internal class TaskDetailBinder(
 
     private fun renderErrorBox(b: SheetTaskBinding, ctx: Context, t: DownloadTask) {
         if (t.status != Status.ERROR) {
-            b.errorCard.visibility = View.GONE
+            b.taskErrorCard.visibility = View.GONE
             return
         }
-        b.errorCard.visibility = View.VISIBLE
-        b.errorTitle.text = t.message
-        b.errorText.text = t.error.orEmpty().lines().filter { it.isNotBlank() }.takeLast(5).joinToString("\n")
-        renderFixes(b, t)
+        b.taskErrorCard.visibility = View.VISIBLE
+        b.taskErrorTitle.text = t.message
+        b.taskErrorText.text = t.error.orEmpty().lines().filter { it.isNotBlank() }.takeLast(5).joinToString("\n")
+        renderFixes(b, ctx, t)
         b.copyErrorBtn.setOnClickListener {
             (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("error", "${t.url}\n${t.error}"))
@@ -244,7 +244,10 @@ internal class TaskDetailBinder(
         if (t.isScheduled || condBlocked) {
             b.mobileBtn.text = str(R.string.sched_reschedule)
             b.mobileBtn.setOnClickListener {
-                SchedulePickerDialogFragment.newInstance(t.id, t.startAt).show(fragment.parentFragmentManager, "reschedule")
+                val fm = fragment.parentFragmentManager
+                if (!fm.isStateSaved && fm.findFragmentByTag("reschedule") == null) {
+                    SchedulePickerDialogFragment.newInstance(t.id, t.startAt).show(fm, "reschedule")
+                }
             }
         } else if (waitsWifi) {
             b.mobileBtn.text = str(R.string.task_skachat_po_mobilnoy)
@@ -424,14 +427,15 @@ internal class TaskDetailBinder(
         b.secondaryBtn.set(str(R.string.adapter_otmenit), R.drawable.ic_close) { cancelWithUndo(b, t) }
     }
 
-    private fun cancelWithUndo(b: SheetTaskBinding, t: DownloadTask) =
-        TaskActions.cancelWithUndo(fragment.requireContext(), b.root, t)
+    private fun cancelWithUndo(b: SheetTaskBinding, t: DownloadTask) {
+        val ctx = fragment.context ?: return
+        TaskActions.cancelWithUndo(ctx, b.root, t)
+    }
 
-    private fun renderDestinationFixes(b: SheetTaskBinding, tid: String) {
-        b.errorActions.removeAllViews()
-        val ctx = fragment.requireContext()
+    private fun renderDestinationFixes(b: SheetTaskBinding, ctx: Context, tid: String) {
+        b.taskErrorActions.removeAllViews()
         for (label in listOf(R.string.audit_choose_folder, R.string.audit_save_internal)) {
-            b.errorActions.addView(
+            b.taskErrorActions.addView(
                 Chip(ctx).apply {
                     text = str(label)
                     isCheckable = false
@@ -448,21 +452,22 @@ internal class TaskDetailBinder(
                 },
             )
         }
-        b.errorActions.visibility = View.VISIBLE
+        b.taskErrorActions.visibility = View.VISIBLE
     }
 
     private fun askStoragePermission() {
-        MaterialAlertDialogBuilder(fragment.requireContext())
+        val ctx = fragment.context ?: return
+        MaterialAlertDialogBuilder(ctx)
             .setMessage(R.string.audit_storage_explanation)
             .setPositiveButton(R.string.audit_storage_allow) { _, _ ->
                 storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
-    private fun renderFixes(b: SheetTaskBinding, t: DownloadTask) {
+    private fun renderFixes(b: SheetTaskBinding, ctx: Context, t: DownloadTask) {
         if (t.destinationError) {
             shownFixes = null
-            renderDestinationFixes(b, t.id)
+            renderDestinationFixes(b, ctx, t.id)
             return
         }
         val fixes = YtErrors.fixes(
@@ -473,15 +478,15 @@ internal class TaskDetailBinder(
         ).filterNot { it == YtErrors.Fix.NO_SUBS && t.noSubs }
         val updating = TaskOps.busyEngineUpdate.value
         val clearing = TaskOps.busyCacheClear.value
-        val group = b.errorActions
+        val group = b.taskErrorActions
         if (fixes == shownFixes && !updating && !clearing) return
         shownFixes = fixes
         group.removeAllViews()
-        fixes.forEach { f -> group.addView(buildFixChip(f, t, updating, clearing)) }
+        fixes.forEach { f -> group.addView(buildFixChip(ctx, f, t, updating, clearing)) }
         group.visibility = if (fixes.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun buildFixChip(f: YtErrors.Fix, t: DownloadTask, updating: Boolean, clearing: Boolean) = Chip(fragment.requireContext()).apply {
+    private fun buildFixChip(ctx: Context, f: YtErrors.Fix, t: DownloadTask, updating: Boolean, clearing: Boolean) = Chip(ctx).apply {
         text = if (f == YtErrors.Fix.UPDATE_ENGINE && updating) str(R.string.settings_obnovlyayu) else str(fixLabel(f))
         val locked = (f == YtErrors.Fix.UPDATE_ENGINE && updating) || (f == YtErrors.Fix.CLEAR_CACHE && clearing)
         isEnabled = !locked
@@ -501,12 +506,13 @@ internal class TaskDetailBinder(
     }
 
     private fun retry(t: DownloadTask) {
+        val ctx = fragment.context ?: return
         DownloadRepo.resume(t.id)
-        DownloadService.start(fragment.requireContext())
+        DownloadService.start(ctx)
     }
 
     private fun applyFix(f: YtErrors.Fix, t: DownloadTask) {
-        val ctx = fragment.requireContext()
+        val ctx = fragment.context ?: return
         val app = ctx.applicationContext
         when (f) {
             YtErrors.Fix.UPDATE_ENGINE -> TaskOps.updateEngineAndRetry(app, t.id)

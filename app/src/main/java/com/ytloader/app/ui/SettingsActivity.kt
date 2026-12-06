@@ -330,8 +330,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
     private fun bindDownloadPreferences() {
         findPreference<Preference>("download_profiles")?.setOnPreferenceClickListener {
-            ProfilesSheet().apply { onProfileChanged = { refreshDownloadProfileSummary() } }
-                .show(parentFragmentManager, "profiles_sheet")
+            if (!parentFragmentManager.isStateSaved && parentFragmentManager.findFragmentByTag("profiles_sheet") == null) {
+                ProfilesSheet().apply { onProfileChanged = { refreshDownloadProfileSummary() } }
+                    .show(parentFragmentManager, "profiles_sheet")
+            }
             true
         }
         findPreference<MultiSelectListPreference>("sponsorblock_categories")?.setOnPreferenceChangeListener { _, newValue ->
@@ -416,12 +418,14 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
         }
         findPreference<Preference>("update_now")?.setOnPreferenceClickListener { p ->
+            val app = context?.applicationContext ?: return@setOnPreferenceClickListener true
             p.isEnabled = false
             p.summary = str(R.string.settings_obnovlyayu)
             lifecycleScope.launch {
                 val r = withContext(Dispatchers.IO) {
-                    runCatching { Engine.awaitReady(); Engine.update(requireContext().applicationContext) }
+                    runCatching { Engine.awaitReady(); Engine.update(app) }
                 }
+                if (!isAdded || context == null) return@launch
                 p.isEnabled = true
                 p.summary = r.getOrElse { str(R.string.settings_oshibka, it.message?.take(120)) }
             }
@@ -432,11 +436,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
         findPreference<Preference>("clear_cache")?.setOnPreferenceClickListener { p ->
+            val app = context?.applicationContext ?: return@setOnPreferenceClickListener true
             p.isEnabled = false
             p.summary = str(R.string.settings_ochischayu)
             lifecycleScope.launch {
-                val ctx = requireContext().applicationContext
-                val freed = withContext(Dispatchers.IO) { runCatching { CacheCleaner.clear(ctx) }.getOrDefault(0L) }
+                val freed = withContext(Dispatchers.IO) { runCatching { CacheCleaner.clear(app) }.getOrDefault(0L) }
+                if (!isAdded || context == null) return@launch
                 p.isEnabled = true
                 toast(if (freed > 0) str(R.string.settings_osvobozhdeno, Formats.bytes(freed)) else str(R.string.settings_kesh_uzhe_pust))
                 refreshCacheSize()
@@ -463,6 +468,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 p.summary = str(R.string.settings_proveryayu)
                 lifecycleScope.launch {
                     val r = withContext(Dispatchers.IO) { runCatching { AppUpdater.check() } }
+                    if (!isAdded || context == null) return@launch
                     r.onSuccess { rel ->
                         if (rel == null) p.summary = str(R.string.settings_u_vas_poslednyaya_versiya, BuildConfig.VERSION_NAME)
                         else {
@@ -624,6 +630,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         val ctx = context?.applicationContext ?: return
         lifecycleScope.launch {
             val size = withContext(Dispatchers.IO) { runCatching { CacheCleaner.size(ctx) }.getOrDefault(0L) }
+            if (!isAdded || context == null) return@launch
             findPreference<Preference>("clear_cache")?.summary =
                 if (size > 0) str(R.string.settings_zanyato_prevyu_kartinki_dannye, Formats.bytes(size))
                 else str(R.string.settings_kesh_pust)
@@ -692,14 +699,16 @@ class SettingsFragment : PreferenceFragmentCompat() {
     }
 
     private fun importCookies(uri: Uri) {
+        val app = context?.applicationContext ?: return
         lifecycleScope.launch {
             val normalized = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = requireContext().contentResolver.openInputStream(uri)?.use { CookiesExport.readLimited(it) }
+                    val text = app.contentResolver.openInputStream(uri)?.use { CookiesExport.readLimited(it) }
                         ?: error("no stream")
                     CookiesExport.sanitizeNetscape(text)
                 }.getOrNull()
             }
+            if (!isAdded || context == null) return@launch
             if (normalized == null) {
                 toast(str(R.string.settings_eto_ne_pohozhe_na))
                 return@launch
@@ -713,6 +722,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     true
                 }.getOrDefault(false)
             }
+            if (!isAdded || context == null) return@launch
             if (!ok) {
                 AppLog.e("Settings", "Ошибка импорта cookies")
                 toast(str(R.string.settings_ne_udalos_prochitat_fayl))

@@ -78,11 +78,24 @@ object TaskActions {
     }
 
     /** Единая отмена с Undo как для шторки подробностей, так и для кнопки в строке (U-25). */
-    fun cancelWithUndo(ctx: Context, anchorContainer: View?, task: DownloadTask, anchorView: View? = null) {
+    fun cancelWithUndo(
+        ctx: Context,
+        anchorContainer: View?,
+        task: DownloadTask,
+        anchorView: View? = null,
+        bottomInsetPx: Int = 0,
+    ) {
         val app = ctx.applicationContext
         DownloadRepo.cancel(task.id)
         if (anchorContainer == null) return
-        SnackbarHost.make(ctx, anchorContainer, str(R.string.sheet_otmeneno), Snackbar.LENGTH_LONG, anchor = anchorView)
+        SnackbarHost.make(
+            ctx,
+            anchorContainer,
+            str(R.string.sheet_otmeneno),
+            Snackbar.LENGTH_LONG,
+            anchor = anchorView,
+            bottomInsetPx = bottomInsetPx,
+        )
             .setAction(str(R.string.sheet_vernut)) {
                 if (task.isScheduled) {
                     DownloadRepo.update(task.id) {

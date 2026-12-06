@@ -50,11 +50,25 @@ internal fun MainActivity.openSubtitleSearchSheet() {
 internal fun MainActivity.subscribeToCurrentPlaylist(i: MediaInfo) {
     lifecycleScope.launch {
         val saved = withContext(Dispatchers.IO) {
-            runCatching { SubscriptionsRepo.addOrUpdate(i.url, i.title, i.platform, autoDownload = true) }
-                .onFailure { com.ytloader.app.AppLog.w("Subscriptions", "Save failed: ${it.message}") }
-                .isSuccess
+            runCatching {
+                SubscriptionsRepo.addOrUpdate(
+                    url = i.url,
+                    title = i.title,
+                    extractor = i.platform,
+                    autoDownload = false,
+                    initialEntries = i.entries,
+                )
+            }.onFailure { com.ytloader.app.AppLog.w("Subscriptions", "Save failed: ${it.message}") }
+                .getOrNull()
         }
-        if (!isFinishing) snack(str(if (saved) R.string.subs_saved else R.string.subs_error_save))
+        if (!isFinishing) {
+            val msg = when {
+                saved == null -> str(R.string.subs_error_save)
+                i.entries.isNotEmpty() -> resources.getQuantityString(R.plurals.subs_first_synced_toast, i.entries.size, i.entries.size)
+                else -> str(R.string.subs_saved)
+            }
+            snack(msg)
+        }
     }
 }
 
@@ -99,11 +113,19 @@ internal fun MainActivity.clearDownloadsDetail() {
     syncDownloadsMasterDetail()
 }
 
+internal fun MainActivity.isTabletMasterDetail(): Boolean =
+    WindowBounds.widthDp(this) >= 840 && WindowBounds.heightDp(this) >= 500
+
 internal fun MainActivity.syncDownloadsMasterDetail(visibleItems: List<DownloadTask> = emptyList()) {
-    val wide = WindowBounds.widthDp(this) >= 840
+    val wide = isTabletMasterDetail()
     val all = DownloadRepo.tasks.value
     if (!wide || all.isEmpty()) {
         b.downloadsDetailPane.visibility = View.GONE
+        if (!supportFragmentManager.isStateSaved) {
+            supportFragmentManager.findFragmentById(R.id.downloadsDetailPane)?.let { existing ->
+                supportFragmentManager.beginTransaction().remove(existing).commitAllowingStateLoss()
+            }
+        }
         return
     }
     b.downloadsDetailPane.visibility = View.VISIBLE

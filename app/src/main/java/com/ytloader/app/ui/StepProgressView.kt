@@ -13,8 +13,10 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
 import com.google.android.material.R as M
 import com.google.android.material.color.MaterialColors
 import com.ytloader.app.DownloadTask
@@ -38,20 +40,20 @@ class StepProgressView @JvmOverloads constructor(
     private var mode = Mode.IDLE
 
     private val dp = resources.displayMetrics.density
-    private val barH = 6 * dp
+    private val barH = 7 * dp
     private val gap = 4 * dp
-    private val radius = 3 * dp
+    private val radius = 3.5f * dp
 
     private val cActive = MaterialColors.getColor(this, M.attr.colorPrimary)
     private val cError = MaterialColors.getColor(this, M.attr.colorError)
     private val cPaused = MaterialColors.getColor(this, M.attr.colorOnSurfaceVariant)
-    private val cTrack = MaterialColors.getColor(this, M.attr.colorSurfaceVariant)
+    private val cTrack = ContextCompat.getColor(ctx, R.color.step_track)
     private val cText = MaterialColors.getColor(this, M.attr.colorOnSurfaceVariant)
     private val cTextNow = MaterialColors.getColor(this, M.attr.colorOnSurface)
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 10.5f * resources.displayMetrics.scaledDensity
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, resources.displayMetrics)
         textAlign = Paint.Align.CENTER
     }
     private val rect = RectF()

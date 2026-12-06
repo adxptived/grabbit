@@ -22,13 +22,17 @@ internal fun SettingsFragment.bindPhase6Preferences(
     importSettings: () -> Unit,
 ) {
     findPreference<Preference>("quality_rules")?.setOnPreferenceClickListener {
-        QualityRulesSheet().apply { onChanged = { refreshQualityRulesSummary() } }
-            .show(parentFragmentManager, "quality_rules_sheet")
+        if (!parentFragmentManager.isStateSaved && parentFragmentManager.findFragmentByTag("quality_rules_sheet") == null) {
+            QualityRulesSheet().apply { onChanged = { refreshQualityRulesSummary() } }
+                .show(parentFragmentManager, "quality_rules_sheet")
+        }
         true
     }
     findPreference<Preference>("account_profiles")?.setOnPreferenceClickListener {
-        AccountProfilesSheet().apply { onChanged = { refreshAccountProfilesSummary() } }
-            .show(parentFragmentManager, "account_profiles_sheet")
+        if (!parentFragmentManager.isStateSaved && parentFragmentManager.findFragmentByTag("account_profiles_sheet") == null) {
+            AccountProfilesSheet().apply { onChanged = { refreshAccountProfilesSummary() } }
+                .show(parentFragmentManager, "account_profiles_sheet")
+        }
         true
     }
     findPreference<Preference>("ytdlp_rollback")?.setOnPreferenceClickListener {
@@ -95,62 +99,66 @@ private fun SettingsFragment.confirmEngineRollback() {
 }
 
 private fun SettingsFragment.runEngineRollback() {
-    val ctx = requireContext()
+    val ctx = context ?: return
+    val app = ctx.applicationContext
     lifecycleScope.launch {
-        val res = withContext(Dispatchers.IO) { runCatching { Engine.rollback(ctx.applicationContext) } }
+        val res = withContext(Dispatchers.IO) { runCatching { Engine.rollback(app) } }
+        val activeCtx = context ?: return@launch
         if (!isAdded) return@launch
         res.onSuccess { ver ->
-            Toast.makeText(ctx, str(R.string.engine_rollback_done, ver), Toast.LENGTH_SHORT).show()
+            Toast.makeText(activeCtx, str(R.string.engine_rollback_done, ver), Toast.LENGTH_SHORT).show()
             findPreference<Preference>("update_now")?.summary =
                 str(R.string.settings_tekuschaya_versiya_yt_dlp, ver)
         }.onFailure { err ->
-            Toast.makeText(ctx, err.message ?: str(R.string.engine_rollback_corrupt), Toast.LENGTH_LONG).show()
+            Toast.makeText(activeCtx, err.message ?: str(R.string.engine_rollback_corrupt), Toast.LENGTH_LONG).show()
         }
         refreshRollbackSummary()
     }
 }
 
 internal fun SettingsFragment.performSettingsExport(uri: Uri) {
-    val ctx = requireContext()
+    val app = context?.applicationContext ?: return
     lifecycleScope.launch {
         val count = withContext(Dispatchers.IO) {
             val json = SettingsBackup.exportJson(Prefs.sharedPrefs())
-            ctx.contentResolver.openOutputStream(uri)?.use { out ->
+            app.contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(json.toByteArray(Charsets.UTF_8))
             }
             SettingsBackup.parsePayload(json)?.length() ?: 0
         }
+        val activeCtx = context ?: return@launch
         if (!isAdded) return@launch
         val cnt = resources.getQuantityString(R.plurals.backup_keys_count, count, count)
-        Toast.makeText(ctx, str(R.string.backup_exported, cnt), Toast.LENGTH_SHORT).show()
+        Toast.makeText(activeCtx, str(R.string.backup_exported, cnt), Toast.LENGTH_SHORT).show()
     }
 }
 
 internal fun SettingsFragment.performSettingsImportPreview(uri: Uri) {
-    val ctx = requireContext()
+    val app = context?.applicationContext ?: return
     lifecycleScope.launch {
         val raw = withContext(Dispatchers.IO) {
             runCatching {
-                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             }.getOrNull()
         } ?: return@launch
+        val activeCtx = context ?: return@launch
         if (!isAdded) return@launch
         val diffs = SettingsBackup.parseAndDiff(raw, Prefs.sharedPrefs())
         if (diffs.isEmpty()) {
-            Toast.makeText(ctx, str(R.string.backup_no_changes), Toast.LENGTH_SHORT).show()
+            Toast.makeText(activeCtx, str(R.string.backup_no_changes), Toast.LENGTH_SHORT).show()
             return@launch
         }
         val preview = diffs.take(15).joinToString("\n") { d ->
             "• ${d.key}: ${d.oldValue.take(24)} → ${d.newValue.take(24)}"
         }
         val cnt = resources.getQuantityString(R.plurals.backup_keys_count, diffs.size, diffs.size)
-        MaterialAlertDialogBuilder(ctx)
+        MaterialAlertDialogBuilder(activeCtx)
             .setTitle(str(R.string.backup_diff_title, cnt))
             .setMessage(preview)
             .setPositiveButton(str(R.string.backup_apply_btn)) { _, _ ->
                 val applied = SettingsBackup.applyImport(raw, Prefs.sharedPrefs())
                 val appliedText = resources.getQuantityString(R.plurals.backup_keys_count, applied, applied)
-                Toast.makeText(ctx, str(R.string.backup_applied, appliedText), Toast.LENGTH_SHORT).show()
+                Toast.makeText(activeCtx, str(R.string.backup_applied, appliedText), Toast.LENGTH_SHORT).show()
                 refreshPhase6Summaries()
             }
             .setNegativeButton(str(R.string.dl_otmena), null)

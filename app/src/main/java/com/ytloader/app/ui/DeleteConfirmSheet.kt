@@ -34,6 +34,7 @@ class DeleteConfirmSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true)
         val taskId = arguments?.getString(ARG_ID) ?: run { dismissAllowingStateLoss(); return }
         restoreOnDismiss = arguments?.getBoolean(ARG_RESTORE_ON_DISMISS) == true
         val t = DownloadRepo.get(taskId) ?: run { dismissAllowingStateLoss(); return }

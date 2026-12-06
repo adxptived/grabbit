@@ -15,7 +15,9 @@ import com.ytloader.app.ui.MainActivity
 import com.ytloader.app.ui.MainViewModel
 import com.ytloader.app.ui.SettingsActivity
 import com.ytloader.app.ui.StepProgressView
+import com.ytloader.app.ui.TaskDetailFragment
 import com.ytloader.app.ui.TimeParser
+import com.ytloader.app.ui.applyFormatFromSheet
 import com.ytloader.app.ui.askSchedule
 import com.ytloader.app.ui.computeReadableFloorSp
 import com.ytloader.app.ui.render
@@ -341,6 +343,75 @@ class UiUxAuditTest {
             assertEquals("cat_engine", c.get().currentCategoryKey)
         }
         Robolectric.buildActivity(LogsActivity::class.java).setup().close()
+    }
+
+    @Test
+    fun errorCardInflatesCleanlyEvenWithTaskDetailAttached() {
+        val postUrl = "https://www.youtube.com/post/Ugkxy65-0e2nqj6PkOtcmT8bz3OTFgDoCD3q"
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { c ->
+            val a = c.get()
+            a.b.urlInput.setText(postUrl)
+            a.b.downloadsDetailPane.visibility = View.VISIBLE
+            a.supportFragmentManager.beginTransaction()
+                .replace(R.id.downloadsDetailPane, TaskDetailFragment.newInstance("missing-task"))
+                .commitNow()
+
+            a.render(MainViewModel.Screen.Failed("ERROR: [youtube:tab] post: This channel does not have a X tab"))
+            assertEquals(View.VISIBLE, a.errorCard().errorCard.visibility)
+            assertEquals(View.VISIBLE, a.errorCard().errBrowser.visibility)
+        }
+    }
+
+    @Test
+    fun customQualityCardShowsForNonPresetFormatAndHidesForPresets() {
+        val url = "https://www.youtube.com/watch?v=CustomCardTest"
+        val info = sampleMediaInfo(url, formats = listOf(2160, 1080, 720, 480))
+        val prevPref = Prefs.presetsWhileLoading
+        Prefs.presetsWhileLoading = false
+        try {
+            Robolectric.buildActivity(MainActivity::class.java).setup().use { c ->
+                val a = c.get()
+                a.render(MainViewModel.Screen.Loaded(info))
+                val opt1080 = Formats.forVideo(info).first { it.height == 1080 }
+                a.applyFormatFromSheet(url, opt1080)
+
+                assertEquals(View.VISIBLE, a.b.customQualityCard.visibility)
+                assertTrue(a.b.customQualityTitle.text.toString().contains("1080p"))
+                assertFalse(a.b.quickBest.isSelected)
+                assertFalse(a.b.quickEco.isSelected)
+                assertFalse(a.b.quickAudio.isSelected)
+
+                a.b.quickBest.performClick()
+                assertTrue(a.b.quickBest.isSelected)
+                assertEquals(View.GONE, a.b.customQualityCard.visibility)
+            }
+        } finally {
+            Prefs.presetsWhileLoading = prevPref
+        }
+    }
+
+    @Test
+    fun snackbarAnchorsAboveMiniBarWhenVisible() {
+        val running = DownloadTask(
+            url = "https://youtu.be/SnackAnchor",
+            title = "Running",
+            thumbnail = null,
+            platform = "YouTube",
+            quality = "1080p",
+            selector = "b",
+            audioOnly = false,
+            status = Status.RUNNING,
+            stage = Stage.VIDEO,
+        )
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { c ->
+            val a = c.get()
+            a.imeVisible = false
+            a.renderMiniBar(listOf(running))
+            assertTrue(a.currentSnackbarAnchor() === a.b.miniBar)
+
+            a.renderMiniBar(emptyList())
+            assertTrue(a.currentSnackbarAnchor() === a.b.navCard)
+        }
     }
 
     private fun sampleTask(id: String, status: Status) = DownloadTask(

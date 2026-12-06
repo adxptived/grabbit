@@ -732,11 +732,6 @@
     <string name="subs_add_btn">Add subscription</string>
     <string name="subs_empty">No subscriptions yet. Add a channel or playlist to track new uploads.</string>
     <string name="subs_check_now">Check</string>
-    <string name="subs_auto_dl">Auto-download new</string>
-    <plurals name="subs_checked_added">
-        <item quantity="one">Added %1$d new video</item>
-        <item quantity="other">Added %1$d new videos</item>
-    </plurals>
     <string name="subs_checked_none">No new videos found</string>
     <string name="subs_saved">Subscription saved</string>
     <string name="subs_row_meta">%1$s · auto: %2$s · last added: %3$s</string>
@@ -858,7 +853,6 @@
     <string name="subs_error_generic">Could not check the subscription.</string>
     <string name="subs_error_save">Could not save the subscription.</string>
     <string name="subs_not_playlist">No channel or playlist was found at this link.</string>
-    <string name="subs_checked_found">New entries: %1$d. Auto-download is off.</string>
     <string name="subs_check_busy">This subscription is already being checked.</string>
     <string name="settings_group_behavior">Interface and behavior</string>
     <string name="settings_group_system">System and account</string>
@@ -886,4 +880,81 @@
     <string name="sheet_skopirovat_put">Copy path</string>
     <string name="sheet_mp3_short">To MP3</string>
     <string name="sheet_compress_short">Compress</string>
+    <string name="formats_section_video">Video</string>
+    <string name="formats_section_audio">Audio only</string>
+    <string name="formats_selected_badge">Selected</string>
+    <string name="formats_tier_best">MAX</string>
+    <string name="formats_tier_sd">SD</string>
+    <string name="formats_free_space_sub">%1$s container · %2$s free</string>
+    <string name="formats_sheet_subtitle_container">%1$s container</string>
+    <string name="formats_fps_fmt">%1$s fps</string>
+    <plurals name="subs_sheet_subtitle">
+        <item quantity="one">%1$d channel · %2$d active</item>
+        <item quantity="other">%1$d channels · %2$d active</item>
+    </plurals>
+    <string name="subs_check_all">Check all</string>
+    <plurals name="subs_check_all_done">
+        <item quantity="one">Checked %1$d channel · new: %2$d</item>
+        <item quantity="other">Checked %1$d channels · new: %2$d</item>
+    </plurals>
+    <string name="subs_check_all_busy">Check already in progress</string>
+    <string name="subs_checking">Checking…</string>
+    <string name="subs_settings_open">Settings</string>
+    <string name="subs_settings_title">Channel settings</string>
+    <string name="subs_name_hint">Channel name</string>
+    <string name="subs_mode_title">Check mode</string>
+    <string name="subs_mode_auto">Auto-download</string>
+    <string name="subs_mode_manual">Manual check</string>
+    <string name="subs_quality_title">Download quality</string>
+    <string name="subs_q_default">App default</string>
+    <string name="subs_q_best">Best</string>
+    <string name="subs_q_1080">1080p</string>
+    <string name="subs_q_720">720p</string>
+    <string name="subs_q_480">480p</string>
+    <string name="subs_q_audio">Audio</string>
+    <string name="subs_max_title">Max videos per check</string>
+    <string name="subs_max_fmt">Max %1$d</string>
+    <string name="subs_skip_shorts">Skip Shorts (&lt; 65s)</string>
+    <string name="subs_use_subfolder">Save to channel subfolder</string>
+    <string name="subs_no_shorts_pill">No Shorts</string>
+    <string name="subs_baseline_title">What counts as new</string>
+    <plurals name="subs_baseline_synced">
+        <item quantity="one">Synced: %1$d video marked seen. Only uploads after %2$s count as new.</item>
+        <item quantity="other">Synced: %1$d videos marked seen. Only uploads after %2$s count as new.</item>
+    </plurals>
+    <string name="subs_baseline_pending">Baseline not set yet — first check will mark current uploads seen without downloading.</string>
+    <string name="subs_sync_baseline_btn">Mark all current videos seen</string>
+    <plurals name="subs_sync_baseline_done">
+        <item quantity="one">Marked %1$d video seen. Only future uploads will be new.</item>
+        <item quantity="other">Marked %1$d videos seen. Only future uploads will be new.</item>
+    </plurals>
+    <string name="subs_status_pending">Not synced yet · tap Check</string>
+    <plurals name="subs_status_synced">
+        <item quantity="one">Synced: %1$d video · checked %2$s</item>
+        <item quantity="other">Synced: %1$d videos · checked %2$s</item>
+    </plurals>
+    <plurals name="subs_status_synced_never">
+        <item quantity="one">Synced: %1$d video</item>
+        <item quantity="other">Synced: %1$d videos</item>
+    </plurals>
+    <string name="subs_last_added_fmt"> · added %1$d</string>
+    <string name="subs_feed_new_title">New uploads (%1$d)</string>
+    <string name="subs_feed_new_sub">Uploaded since the last check of \"%1$s\". Select videos to download or skip.</string>
+    <string name="subs_feed_first_title">Channel baseline synced</string>
+    <plurals name="subs_feed_first_sub">
+        <item quantity="one">Marked %1$d existing video as seen so nothing auto-downloads by surprise. Pick any recent upload below if needed.</item>
+        <item quantity="other">Marked %1$d existing videos as seen so nothing auto-downloads by surprise. Pick any recent upload below if needed.</item>
+    </plurals>
+    <string name="subs_feed_download_n">Download selected (%1$d)</string>
+    <string name="subs_feed_mark_seen">Mark all seen</string>
+    <string name="subs_feed_queued_n">Queued: %1$d</string>
+    <string name="subs_open_new_n">New (%1$d)</string>
+    <string name="subs_max_hint">If more upload at once, older ones in the same batch are skipped.</string>
+    <string name="subs_save">Save</string>
+    <string name="subs_unsubscribe">Unsubscribe</string>
+    <string name="subs_unsubscribe_confirm">Remove subscription \"%1$s\"? Already downloaded files stay on device.</string>
+    <plurals name="subs_first_synced_toast">
+        <item quantity="one">Subscribed: %1$d existing video marked seen.</item>
+        <item quantity="other">Subscribed: %1$d existing videos marked seen.</item>
+    </plurals>
 </resources>

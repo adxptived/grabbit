@@ -138,7 +138,10 @@
             android:background="?android:attr/colorBackground"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="24dp"
+            android:paddingStart="24dp"
+            android:paddingTop="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="96dp"
             android:visibility="gone">
 
                 <TextView
@@ -232,6 +235,7 @@
                 android:layout_height="48dp"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"
@@ -247,6 +251,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:layout_marginStart="6dp"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"

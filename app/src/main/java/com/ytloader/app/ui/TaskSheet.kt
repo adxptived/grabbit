@@ -26,7 +26,7 @@ class TaskSheet : BottomSheetDialogFragment() {
 
     private var _b: SheetTaskBinding? = null
     private val b get() = _b!!
-    private val taskId get() = requireArguments().getString(ARG_ID)!!
+    private val taskId get() = arguments?.getString(ARG_ID)
     private val binder = TaskDetailBinder(this, { taskId }) { dismissAllowingStateLoss() }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -35,32 +35,50 @@ class TaskSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val id = taskId ?: run { dismissAllowingStateLoss(); return }
         EdgeToEdgeHelper.applyPaddingInsets(b.root, bottom = true)
         b.logsBtn.setOnClickListener { startActivity(Intent(requireContext(), LogsActivity::class.java)) }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    DownloadRepo.tasks.map { l -> l.find { it.id == taskId } }.distinctUntilChanged().collect { binder.bind(b) }
-                }
-                launch {
-                    TaskOps.busyEngineUpdate.collect { if (_b != null) { binder.clearFixCache(); binder.bind(b) } }
-                }
-                launch {
-                    TaskOps.events.collect { ev ->
-                        if (_b != null && ev is TaskOps.Event.EngineUpdated && ev.taskId == taskId) {
-                            binder.clearFixCache()
-                            binder.bind(b)
-                        }
-                    }
-                }
-                launch {
-                    while (true) {
-                        delay(1000)
-                        val t = DownloadRepo.get(taskId) ?: continue
-                        if (t.status == Status.RUNNING || t.status == Status.QUEUED) binder.bind(b)
-                    }
-                }
+                launch { collectTaskUpdates(id) }
+                launch { collectBusyEngineUpdates() }
+                launch { collectEngineEvents(id) }
+                launch { runProgressTicker(id) }
             }
+        }
+    }
+
+    private fun bindIfReady(clearFixes: Boolean = false) {
+        if (_b == null || !isAdded) return
+        if (clearFixes) binder.clearFixCache()
+        binder.bind(b)
+    }
+
+    private suspend fun collectTaskUpdates(id: String) {
+        DownloadRepo.tasks.map { l -> l.find { it.id == id } }.distinctUntilChanged().collect {
+            bindIfReady()
+        }
+    }
+
+    private suspend fun collectBusyEngineUpdates() {
+        TaskOps.busyEngineUpdate.collect {
+            bindIfReady(clearFixes = true)
+        }
+    }
+
+    private suspend fun collectEngineEvents(id: String) {
+        TaskOps.events.collect { ev ->
+            if (ev is TaskOps.Event.EngineUpdated && ev.taskId == id) {
+                bindIfReady(clearFixes = true)
+            }
+        }
+    }
+
+    private suspend fun runProgressTicker(id: String) {
+        while (true) {
+            delay(1000)
+            val t = DownloadRepo.get(id) ?: continue
+            if (t.status == Status.RUNNING || t.status == Status.QUEUED) bindIfReady()
         }
     }
 

@@ -383,7 +383,8 @@ internal fun MainActivity.fitInfoCard() {
         b.downloadBtn.getDrawingRect(r)
         b.homeContent.offsetDescendantRectToMyCoords(b.downloadBtn, r)
         val cardTop = b.infoCard.top
-        val navReserve = if (b.navCard.visibility == View.VISIBLE) b.navCard.height + (24 * d).toInt() else (16 * d).toInt()
+        var navReserve = if (b.navCard.visibility == View.VISIBLE) b.navCard.height + (24 * d).toInt() else (16 * d).toInt()
+        if (b.miniBar.visibility == View.VISIBLE) navReserve += b.miniBar.height + (14 * d).toInt()
         val visibleH = b.scroll.height - navReserve
         val needed = r.bottom - visibleH
         val target = needed.coerceAtMost(cardTop - (8 * d).toInt()).coerceAtLeast(0)
@@ -419,6 +420,7 @@ internal fun MainActivity.showInfo(i: MediaInfo) {
     } else {
         vm.appliedQualityRuleText = null
         b.qualityGroup.removeAllViews()
+        b.customQualityCard.visibility = View.GONE
         updateQualityHint()
     }
     updateDownloadButton()
@@ -434,6 +436,7 @@ internal fun MainActivity.refreshLoadedMetadata(i: MediaInfo) {
     b.qualityHeader.visibility = nonPlainVis
     b.allFormatsBtn.visibility = nonPlainVis
     b.quickGroup.visibility = nonPlainVis
+    if (plain) b.customQualityCard.visibility = View.GONE
     syncQualityAndTrimVisibility(i, plain, activeLive)
     updateSubsTile()
     updateChaptersTile()
@@ -597,8 +600,8 @@ private fun MainActivity.bindQualityOptions(selectedIndex: Int) {
         (info?.url ?: previewUrl)?.let { vm.saveQuality(it, options[safeIndex]) }
     }
     renderQuickPresetLabels()
-    updateQualityHint()
     syncQuickGroup()
+    updateQualityHint()
 }
 
 private fun MainActivity.restoreSavedQualityIndex(saved: MainViewModel.QualityChoice?): Int? {
@@ -613,8 +616,8 @@ private fun MainActivity.selectOptionAt(idx: Int, save: Boolean) {
     selectedOptionIdx = idx
     (b.qualityGroup.getChildAt(idx) as? Chip)?.isChecked = true
     if (save) (info?.url ?: previewUrl)?.let { vm.saveQuality(it, options[idx]) }
-    updateQualityHint()
     syncQuickGroup()
+    updateQualityHint()
 }
 
 internal fun MainActivity.applyFormatFromSheet(url: String, picked: QualityOption) {
@@ -717,6 +720,7 @@ internal fun MainActivity.addSubsTasks(i: MediaInfo, tracks: List<SubTrack>, job
     if (tasks.isEmpty()) { snack(str(R.string.subs_already)); return }
     DownloadRepo.add(tasks)
     DownloadService.start(this)
+    renderMiniBar(DownloadRepo.tasks.value)
     b.subsChip.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     snackbar(str(R.string.subs_added), Snackbar.LENGTH_LONG)
         .setAction(str(R.string.home_smotret)) { openTab(R.id.nav_downloads) }
@@ -892,7 +896,8 @@ internal fun MainActivity.updateQualityHint() {
     }
     info?.takeIf { it.file != null || it.images }?.let { fileHint(it); return }
     val o = selectedOption()
-    val base = o?.sub.orEmpty()
+    val customShown = b.customQualityCard.visibility == View.VISIBLE
+    val base = if (customShown) "" else o?.sub.orEmpty()
     if (o == null || o.size <= 0) {
         b.qualityHint.text = withRuleHint(base)
         return
@@ -905,13 +910,19 @@ internal fun MainActivity.updateQualityHint() {
         !o.audioOnly && o.height >= 1440 && o.codec != null && o.codec != "H.264" -> str(R.string.home_4k_kodek, o.codec)
         else -> null
     }
-    val line = if (free >= 0) "$base · " + str(R.string.home_svobodno, Formats.bytes(free)) else base
+    val freeText = if (free >= 0) str(R.string.home_svobodno, Formats.bytes(free)) else ""
+    val line = when {
+        customShown -> freeText
+        free >= 0 -> "$base · $freeText"
+        else -> base
+    }
     if (warn == null) { b.qualityHint.text = withRuleHint(line); return }
-    val text = SpannableString("$line\n$warn")
+    val text = SpannableString(if (line.isNotEmpty()) "$line\n$warn" else warn)
     if (lowSpace) {
+        val warnStart = if (line.isNotEmpty()) line.length + 1 else 0
         text.setSpan(
             ForegroundColorSpan(MaterialColors.getColor(b.qualityHint, M.attr.colorError)),
-            line.length + 1,
+            warnStart,
             text.length,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
@@ -1145,6 +1156,7 @@ internal fun MainActivity.submitTasks(
         } else {
             DownloadService.start(this)
         }
+        renderMiniBar(DownloadRepo.tasks.value)
         b.downloadBtn.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         snackbar(
             (if (delayed) str(R.string.sched_zaplanirovano, added.size, whenText)
@@ -1227,6 +1239,7 @@ internal fun MainActivity.saveCover() {
         val r = withContext(Dispatchers.IO) {
             runCatching { Saver.saveImage(this@saveCover, Saver.fetchImage(urls), title ?: str(R.string.ui_main_oblozhka)) }
         }
+        if (isFinishing || isDestroyed) return@launch
         r.onSuccess { snack(str(R.string.home_oblozhka_sohranena, it)) }
             .onFailure { AppLog.e("UI", "Обложка", it); snack(str(R.string.xc_cover_save_failed)) }
     }
@@ -1254,18 +1267,49 @@ internal fun MainActivity.markQuick(id: Int) {
 }
 
 internal fun MainActivity.syncQuickGroup() {
-    val o = selectedOption() ?: return
+    val o = selectedOption() ?: run {
+        b.customQualityCard.visibility = View.GONE
+        return
+    }
     val best = options.firstOrNull { !it.audioOnly }
     val ecoIdx = ecoOptionIndex()
     val eco = if (ecoIdx >= 0) options[ecoIdx] else null
-    markQuick(
-        when {
-            o.audioOnly -> R.id.quickAudio
-            o == best -> R.id.quickBest
-            o == eco -> R.id.quickEco
-            else -> 0
-        },
-    )
+    val matchedPresetId = when {
+        o.audioOnly -> R.id.quickAudio
+        o == best -> R.id.quickBest
+        o == eco -> R.id.quickEco
+        else -> 0
+    }
+    markQuick(matchedPresetId)
+    val showCustom = matchedPresetId == 0 &&
+        b.qualityGroup.visibility != View.VISIBLE &&
+        info?.file == null &&
+        info?.images != true
+    renderCustomQualityCard(o, showCustom)
+}
+
+private fun MainActivity.renderCustomQualityCard(o: QualityOption, show: Boolean) {
+    if (!show) {
+        b.customQualityCard.visibility = View.GONE
+        return
+    }
+    b.customQualityCard.visibility = View.VISIBLE
+    b.customQualityTitle.text = listOfNotNull(o.label, qualityTierTag(o.height)).joinToString(" · ")
+    val meta = listOfNotNull(Prefs.container.uppercase(), o.codec).joinToString(" · ")
+    b.customQualityMeta.text = meta
+    b.customQualityMeta.visibility = if (meta.isBlank()) View.GONE else View.VISIBLE
+    val sizeText = Formats.sizeText(o.size).orEmpty()
+    b.customQualitySize.text = sizeText
+    b.customQualitySize.visibility = if (sizeText.isBlank()) View.GONE else View.VISIBLE
+    androidx.core.view.ViewCompat.setStateDescription(b.customQualityCard, str(R.string.formats_selected_badge))
+}
+
+private fun qualityTierTag(height: Int): String? = when {
+    height >= 2160 -> "4K"
+    height >= 1440 -> "2K"
+    height >= 1080 -> "Full HD"
+    height >= 720 -> "HD"
+    else -> null
 }
 
 internal fun MainActivity.setStartMode(mode: String, v: View) {
@@ -1488,14 +1532,10 @@ internal fun MainActivity.setupHomeInputs() {
     b.downloadBtn.setOnLongClickListener { askSchedule(); true }
     b.laterBtn.setOnClickListener { pressBounce(it); askSchedule() }
     b.liveScheduleBtn.setOnClickListener { pressBounce(it); enqueueLiveWhenReady() }
-    b.allFormatsBtn.setOnClickListener {
-        val url = info?.url ?: previewUrl ?: return@setOnClickListener
-        if (!supportFragmentManager.isStateSaved) {
-            FormatsBottomSheet.newInstance(url).show(supportFragmentManager, "formats_sheet")
-        }
-    }
+    b.allFormatsBtn.setOnClickListener { openFormatsSheet() }
+    b.customQualityCard.setOnClickListener { pressBounce(it); openFormatsSheet() }
     b.openPickerBtn.setOnClickListener {
-        if (!supportFragmentManager.isStateSaved) {
+        if (!supportFragmentManager.isStateSaved && supportFragmentManager.findFragmentByTag("playlist_picker") == null) {
             PlaylistPickerDialogFragment().show(supportFragmentManager, "playlist_picker")
         }
     }
@@ -1528,6 +1568,13 @@ private fun MainActivity.setupHomeChipRow() {
     }
 }
 
+private fun MainActivity.openFormatsSheet() {
+    val url = info?.url ?: previewUrl ?: return
+    if (!supportFragmentManager.isStateSaved && supportFragmentManager.findFragmentByTag("formats_sheet") == null) {
+        FormatsBottomSheet.newInstance(url).show(supportFragmentManager, "formats_sheet")
+    }
+}
+
 private fun MainActivity.setupQualityGroupListener() {
     b.qualityGroup.setOnCheckedStateChangeListener { g, ids ->
         ids.firstOrNull()?.let { id ->
@@ -1539,8 +1586,8 @@ private fun MainActivity.setupQualityGroupListener() {
             }
             chip?.let(::pressBounce)
         }
-        updateQualityHint()
         syncQuickGroup()
+        updateQualityHint()
     }
 }
 
@@ -1549,22 +1596,33 @@ internal fun MainActivity.hasHomeResultVisible(): Boolean =
         searchSectionB?.searchSection?.visibility == View.VISIBLE ||
         errorCardB?.errorCard?.visibility == View.VISIBLE
 
+internal fun MainActivity.updateHomeBottomPadding() {
+    val nested = isPlaylistScreen()
+    val dp = resources.displayMetrics.density
+    val bottomDp = when {
+        nested -> 16
+        b.miniBar.visibility == View.VISIBLE -> 196
+        else -> 112
+    }
+    val bottomPad = (bottomDp * dp).toInt()
+    val content = b.homeContent
+    if (content.paddingBottom != bottomPad) {
+        content.setPaddingRelative(content.paddingStart, content.paddingTop, content.paddingEnd, bottomPad)
+    }
+}
+
 internal fun MainActivity.updateAdaptiveLayout() {
     val w = WindowBounds.widthDp(this)
     val h = WindowBounds.heightDp(this)
     useRail = w >= 600
     val nested = isPlaylistScreen()
     b.homeInputCol.visibility = if (nested) View.GONE else View.VISIBLE
-    val bottomPad = ((if (nested) 16 else 190) * resources.displayMetrics.density).toInt()
-    val content = b.homeContent
-    if (content.paddingBottom != bottomPad) {
-        content.setPaddingRelative(content.paddingStart, content.paddingTop, content.paddingEnd, bottomPad)
-    }
+    updateHomeBottomPadding()
     val wideTwoPane = !nested && w >= 840 && hasHomeResultVisible()
     val compactLandscape = h < 500 && w > h
 
     if (b.navRail.selectedItemId != currentTab) b.navRail.selectedItemId = currentTab
-    val railMargin = if (useRail && !nested) (80 * resources.displayMetrics.density).toInt() else 0
+    val railMargin = if (useRail && !nested) (84 * resources.displayMetrics.density).toInt() + railStartInsetPx else 0
     updatePaneRailMargin(b.scroll, railMargin)
     updatePaneRailMargin(b.downloadsPane, railMargin)
     updateNavVisibility()
@@ -1800,6 +1858,7 @@ internal fun MainActivity.updateEngine() {
     eb.engineBannerText.text = str(R.string.main_obnovlyayu_yt_dlp_do)
     lifecycleScope.launch {
         val r = withContext(Dispatchers.IO) { runCatching { Engine.update(applicationContext) } }
+        if (isFinishing || isDestroyed) return@launch
         eb.engineUpdateBtn.isEnabled = true
         r.onSuccess { snack(it); renderEngineBanner(Engine.state.value) }
             .onFailure {

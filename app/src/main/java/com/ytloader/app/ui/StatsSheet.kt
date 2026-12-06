@@ -31,6 +31,7 @@ class StatsSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true)
         val summary = StatsCalculator.compute(DownloadRepo.tasks.value)
         if (summary.completedCount == 0 && summary.errorCount == 0) {
             b.statsEmpty.visibility = View.VISIBLE

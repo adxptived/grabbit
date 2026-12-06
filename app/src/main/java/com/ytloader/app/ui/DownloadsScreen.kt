@@ -45,7 +45,7 @@ import java.util.UUID
 internal fun MainActivity.onTaskSecondary(t: DownloadTask, anchor: View) {
     if (t.isActive || t.status == Status.PAUSED) {
         val navAnchor = if (b.navCard.visibility == View.VISIBLE) b.navCard else null
-        TaskActions.cancelWithUndo(this, b.root, t, navAnchor)
+        TaskActions.cancelWithUndo(this, b.root, t, navAnchor, navBottomInset.bottom)
         return
     }
     val pm = PopupMenu(this, anchor)
@@ -121,7 +121,7 @@ private fun MainActivity.handleTaskPostAction(id: Int, t: DownloadTask) {
 }
 
 internal fun MainActivity.openTaskDetails(taskId: String) {
-    if (WindowBounds.widthDp(this) >= 840) {
+    if (isTabletMasterDetail()) {
         showDownloadsDetailPane(taskId)
         return
     }
@@ -321,15 +321,25 @@ private fun MainActivity.bindSectionTabs(model: DownloadsFilter.Model, empty: Bo
     else str(R.string.downloads_tab_library)
 }
 
+private fun com.google.android.material.chip.Chip.showIfCountOrChecked(count: Int, checkedId: Int) {
+    visibility = if (count > 0 || id == checkedId) View.VISIBLE else View.GONE
+}
+
 private fun MainActivity.bindQueueFilterChips(model: DownloadsFilter.Model, empty: Boolean) {
     val inQueue = model.section == DownloadsFilter.Section.QUEUE
+    val checkedId = b.filterGroup.checkedChipId
     b.fActive.text = countChipLabel(model.activeCount, R.string.dl_aktivnye, R.string.dl_aktivnye_2)
     b.fScheduled.text = countChipLabel(model.scheduledCount, R.string.downloads_filter_scheduled, R.string.downloads_filter_scheduled_2)
     b.fDone.text = countChipLabel(model.doneCount, R.string.dl_gotovye, R.string.dl_gotovye_2)
     b.fFailed.text = countChipLabel(model.failedCount, R.string.downloads_stopped_count, R.string.downloads_stopped)
     b.fDone.visibility = View.GONE
-    b.fScheduled.visibility = if (model.scheduledCount > 0 || b.filterGroup.checkedChipId == R.id.fScheduled) View.VISIBLE else View.GONE
-    b.filterGroup.visibility = if (empty || !inQueue) View.GONE else View.VISIBLE
+    b.fActive.showIfCountOrChecked(model.activeCount, checkedId)
+    b.fScheduled.showIfCountOrChecked(model.scheduledCount, checkedId)
+    b.fFailed.showIfCountOrChecked(model.failedCount, checkedId)
+    val categories = listOf(model.activeCount, model.scheduledCount, model.failedCount).count { it > 0 }
+    val showChips = !empty && inQueue && (categories >= 2 || checkedId != R.id.fAll)
+    b.filterScroll.visibility = if (showChips) View.VISIBLE else View.GONE
+    b.filterGroup.visibility = if (showChips) View.VISIBLE else View.GONE
 }
 
 private fun MainActivity.bindLibraryKindChips(model: DownloadsFilter.Model) {
@@ -375,7 +385,9 @@ private fun MainActivity.submitDownloadsAdapter(model: DownloadsFilter.Model) {
 
 private fun MainActivity.bindDownloadsEmptyState(model: DownloadsFilter.Model, all: List<DownloadTask>) {
     val q = historyQuery
-    b.emptyBox.visibility = if (model.items.isEmpty()) View.VISIBLE else View.GONE
+    val isEmpty = model.items.isEmpty()
+    b.emptyBox.visibility = if (isEmpty) View.VISIBLE else View.GONE
+    b.downloadsBody.visibility = if (isEmpty) View.GONE else View.VISIBLE
     b.emptyFindBtn.visibility = if (all.isEmpty() || model.canReset) View.VISIBLE else View.GONE
     b.emptyFindBtn.text = str(if (model.canReset) R.string.dl_reset_filters else R.string.ui_main_nayti_video)
     b.emptyFindBtn.setIconResource(if (model.canReset) R.drawable.ic_close else R.drawable.ic_search)
@@ -528,7 +540,7 @@ internal fun MainActivity.renderPanel(list: List<DownloadTask>) {
     val queued = list.count { it.status == Status.QUEUED }
     val paused = list.count { it.status == Status.PAUSED }
     val active = running.size + queued
-    if (active == 0 && paused == 0) {
+    if (active + paused <= 1) {
         b.statusPanel.visibility = View.GONE
         return
     }
@@ -601,10 +613,12 @@ internal fun MainActivity.renderMiniBar(list: List<DownloadTask>) {
     val show = onHome && !imeVisible && (running.isNotEmpty() || queued > 0)
     if (!show) {
         b.miniBar.visibility = View.GONE
+        updateHomeBottomPadding()
+        syncActiveSnackbarAnchor()
         return
     }
     animateMiniBarIn()
-    val t = running.firstOrNull() ?: list.first { it.status == Status.QUEUED }
+    val t = running.firstOrNull() ?: list.firstOrNull { it.status == Status.QUEUED } ?: return
     b.miniThumb.showThumb(ThumbCache.model(t), t.id)
     b.miniTitle.text = if (running.size > 1) str(if (running.any { it.isLocalJob }) R.string.downloads_running_count else R.string.dl_zagruzhaetsya, running.size) else t.title
     val extraCount = running.size - 1 + queued
@@ -615,20 +629,26 @@ internal fun MainActivity.renderMiniBar(list: List<DownloadTask>) {
     b.miniPercent.text = avg?.let { "%.0f%%".format(it) }.orEmpty()
     b.miniProgress.setMode(avg == null)
     if (avg != null) b.miniProgress.setProgressCompat(avg.toInt(), true)
+    updateHomeBottomPadding()
+    syncActiveSnackbarAnchor()
 }
 
 private fun MainActivity.animateMiniBarIn() {
     if (b.miniBar.visibility == View.VISIBLE) return
-    val dur = Motion.duration(this, 260L)
+    val dur = Motion.duration(this, 240L)
     b.miniBar.visibility = View.VISIBLE
     if (dur <= 0L) {
         b.miniBar.translationY = 0f
+        b.miniBar.scaleX = 1f
+        b.miniBar.scaleY = 1f
         b.miniBar.alpha = 1f
         return
     }
-    b.miniBar.translationY = 40 * resources.displayMetrics.density
+    b.miniBar.translationY = 0f
+    b.miniBar.scaleX = 0.96f
+    b.miniBar.scaleY = 0.96f
     b.miniBar.alpha = 0f
-    b.miniBar.animate().translationY(0f).alpha(1f).setDuration(dur)
+    b.miniBar.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(dur)
         .setInterpolator(DecelerateInterpolator(1.8f)).start()
 }
 

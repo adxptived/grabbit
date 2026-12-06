@@ -52,6 +52,12 @@
     <color name="nav_bar_solid">#1D1628</color>
 
     <color name="dialog_bg">#241D32</color>
+    <color name="toast_bg">#F5261E36</color>
+    <color name="dl_card_bg">#211A2D</color>
+    <color name="dl_card_stroke">#3E344D</color>
+    <color name="dl_active_stroke">#66C7B6FF</color>
+    <color name="dl_stat_pill_bg">#302647</color>
+    <color name="step_track">#3D3158</color>
     <color name="widget_bg">#F5211A2D</color>
     <color name="widget_fg">#F5EFFA</color>
     <color name="widget_fg_dim">#C0B6CF</color>

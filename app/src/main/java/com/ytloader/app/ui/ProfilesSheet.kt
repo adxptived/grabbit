@@ -32,6 +32,7 @@ class ProfilesSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true, includeIme = true)
         renderProfiles()
         b.saveProfileBtn.setOnClickListener { saveCurrentProfile() }
     }

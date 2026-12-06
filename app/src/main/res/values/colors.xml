@@ -55,7 +55,7 @@
     <color name="dialog_bg">#FFFBFF</color>
 
     <!-- плашки-уведомления -->
-    <color name="toast_bg">#EB463F56</color>
+    <color name="toast_bg">#F2332B45</color>
     <color name="toast_stroke">#40FFFFFF</color>
     <color name="toast_text">#FFFFFF</color>
     <color name="toast_action">#D6C8FF</color>
@@ -63,6 +63,12 @@
     <color name="pill_bg">#E64D4560</color>
     <color name="pill_text">#FFFFFF</color>
     <color name="pill_ripple">#33FFFFFF</color>
+    <!-- Загрузки и пошаговый прогресс -->
+    <color name="dl_card_bg">#FFFBFF</color>
+    <color name="dl_card_stroke">#DFD7EA</color>
+    <color name="dl_active_stroke">#666741C6</color>
+    <color name="dl_stat_pill_bg">#EFE8F7</color>
+    <color name="step_track">#E2D8F6</color>
     <!-- виджет на рабочем столе -->
     <color name="widget_bg">#F5FFFBFF</color>
     <color name="widget_fg">#21192D</color>

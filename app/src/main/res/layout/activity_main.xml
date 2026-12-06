@@ -158,11 +158,13 @@
     <!-- Адаптивная рабочая область: rail на >=600dp слева (§8.6) + вкладки -->
     <com.google.android.material.navigationrail.NavigationRailView
         android:id="@+id/navRail"
-        android:layout_width="80dp"
+        android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:background="@android:color/transparent"
+        android:minWidth="84dp"
         android:visibility="gone"
+        app:labelVisibilityMode="labeled"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"
         app:menu="@menu/bottom_nav" />
 
@@ -616,8 +618,10 @@
                                             android:layout_height="wrap_content"
                                             android:layout_marginTop="8dp"
                                             android:clipToPadding="false"
+                                            android:fadingEdgeLength="16dp"
                                             android:paddingStart="14dp"
                                             android:paddingEnd="14dp"
+                                            android:requiresFadingEdge="horizontal"
                                             android:scrollbars="none"
                                             tools:ignore="TooDeepLayout">
 
@@ -724,7 +728,11 @@
                                                 android:insetBottom="6dp"
                                                 android:minHeight="48dp"
                                                 android:text="@string/home_all_formats"
-                                                android:textSize="13sp" />
+                                                android:textSize="13sp"
+                                                app:icon="@drawable/ic_chevron_end"
+                                                app:iconGravity="textEnd"
+                                                app:iconPadding="2dp"
+                                                app:iconSize="16dp" />
                                         </LinearLayout>
 
                                         <!-- Пресеты: 48dp touch targets (U-15) + информативные подписи (X-03) -->
@@ -746,11 +754,13 @@
                                                 android:layout_height="wrap_content"
                                                 android:layout_weight="1"
                                                 android:background="@drawable/bg_segment_item"
+                                                android:breakStrategy="simple"
                                                 android:clickable="true"
                                                 android:ellipsize="end"
                                                 android:focusable="true"
                                                 android:gravity="center"
-                                                android:maxLines="2"
+                                                android:hyphenationFrequency="none"
+                                                android:maxLines="3"
                                                 android:minHeight="46dp"
                                                 android:paddingHorizontal="6dp"
                                                 android:paddingVertical="4dp"
@@ -767,11 +777,13 @@
                                                 android:layout_marginEnd="4dp"
                                                 android:layout_weight="1"
                                                 android:background="@drawable/bg_segment_item"
+                                                android:breakStrategy="simple"
                                                 android:clickable="true"
                                                 android:ellipsize="end"
                                                 android:focusable="true"
                                                 android:gravity="center"
-                                                android:maxLines="2"
+                                                android:hyphenationFrequency="none"
+                                                android:maxLines="3"
                                                 android:minHeight="46dp"
                                                 android:paddingHorizontal="6dp"
                                                 android:paddingVertical="4dp"
@@ -786,11 +798,13 @@
                                                 android:layout_height="wrap_content"
                                                 android:layout_weight="1"
                                                 android:background="@drawable/bg_segment_item"
+                                                android:breakStrategy="simple"
                                                 android:clickable="true"
                                                 android:ellipsize="end"
                                                 android:focusable="true"
                                                 android:gravity="center"
-                                                android:maxLines="2"
+                                                android:hyphenationFrequency="none"
+                                                android:maxLines="3"
                                                 android:minHeight="46dp"
                                                 android:paddingHorizontal="6dp"
                                                 android:paddingVertical="4dp"
@@ -799,6 +813,88 @@
                                                 android:textSize="12sp"
                                                 android:textStyle="bold" />
                                         </LinearLayout>
+
+                                        <!-- Выбранный нестандартный формат из «Все форматы» -->
+                                        <com.google.android.material.card.MaterialCardView
+                                            android:id="@+id/customQualityCard"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginStart="14dp"
+                                            android:layout_marginTop="8dp"
+                                            android:layout_marginEnd="14dp"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:visibility="gone"
+                                            app:cardBackgroundColor="@color/c_primary_container"
+                                            app:cardCornerRadius="16dp"
+                                            app:cardElevation="0dp"
+                                            app:strokeColor="@color/c_primary"
+                                            app:strokeWidth="1.5dp">
+
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:gravity="center_vertical"
+                                                android:minHeight="48dp"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="12dp"
+                                                android:paddingVertical="8dp">
+
+                                                <ImageView
+                                                    android:layout_width="20dp"
+                                                    android:layout_height="20dp"
+                                                    android:importantForAccessibility="no"
+                                                    android:src="@drawable/ic_check"
+                                                    app:tint="@color/c_primary" />
+
+                                                <LinearLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_marginStart="10dp"
+                                                    android:layout_weight="1"
+                                                    android:orientation="vertical">
+
+                                                    <TextView
+                                                        android:id="@+id/customQualityTitle"
+                                                        android:layout_width="match_parent"
+                                                        android:layout_height="wrap_content"
+                                                        android:ellipsize="end"
+                                                        android:maxLines="1"
+                                                        android:textColor="@color/c_on_primary_container"
+                                                        android:textSize="14sp"
+                                                        android:textStyle="bold" />
+
+                                                    <TextView
+                                                        android:id="@+id/customQualityMeta"
+                                                        android:layout_width="match_parent"
+                                                        android:layout_height="wrap_content"
+                                                        android:alpha="0.82"
+                                                        android:ellipsize="end"
+                                                        android:maxLines="1"
+                                                        android:textColor="@color/c_on_primary_container"
+                                                        android:textSize="12sp" />
+                                                </LinearLayout>
+
+                                                <TextView
+                                                    android:id="@+id/customQualitySize"
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_marginStart="8dp"
+                                                    android:maxLines="1"
+                                                    android:textColor="@color/c_on_primary_container"
+                                                    android:textSize="13sp"
+                                                    android:textStyle="bold" />
+
+                                                <ImageView
+                                                    android:layout_width="18dp"
+                                                    android:layout_height="18dp"
+                                                    android:layout_marginStart="4dp"
+                                                    android:alpha="0.75"
+                                                    android:importantForAccessibility="no"
+                                                    android:src="@drawable/ic_chevron_end"
+                                                    app:tint="@color/c_on_primary_container" />
+                                            </LinearLayout>
+                                        </com.google.android.material.card.MaterialCardView>
 
                                         <com.google.android.material.progressindicator.LinearProgressIndicator
                                             android:id="@+id/formatsProgress"
@@ -834,79 +930,86 @@
                                             android:textColor="?android:attr/textColorSecondary" />
 
                                         <!-- Серии / плейлист + кнопка полноэкранного выбора (X-10) + догрузка (N-19) -->
-                                        <RelativeLayout
+                                        <LinearLayout
                                             android:id="@+id/entriesSection"
                                             android:layout_width="match_parent"
                                             android:layout_height="wrap_content"
                                             android:layout_marginStart="16dp"
                                             android:layout_marginTop="12dp"
                                             android:layout_marginEnd="16dp"
+                                            android:orientation="vertical"
                                             android:visibility="gone">
 
-                                            <com.google.android.material.button.MaterialButton
-                                                android:id="@+id/selectAllBtn"
-                                                style="@style/App.Button.Pill.Small"
-                                                android:layout_width="wrap_content"
-                                                android:layout_height="wrap_content"
-                                                android:layout_alignParentTop="true"
-                                                android:layout_alignParentEnd="true"
-                                                android:text="@string/home_snyat_vse" />
-
-                                            <TextView
-                                                android:id="@+id/entriesTitle"
-                                                style="@style/SectionTitle"
+                                            <LinearLayout
                                                 android:layout_width="match_parent"
                                                 android:layout_height="wrap_content"
-                                                android:layout_alignTop="@id/selectAllBtn"
-                                                android:layout_alignBottom="@id/selectAllBtn"
-                                                android:layout_alignParentStart="true"
-                                                android:layout_toStartOf="@id/selectAllBtn"
-                                                android:gravity="center_vertical" />
+                                                android:gravity="center_vertical"
+                                                android:orientation="horizontal">
+
+                                                <TextView
+                                                    android:id="@+id/entriesTitle"
+                                                    style="@style/SectionTitle"
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_marginEnd="8dp"
+                                                    android:layout_weight="1"
+                                                    android:ellipsize="end"
+                                                    android:maxLines="2" />
+
+                                                <com.google.android.material.button.MaterialButton
+                                                    android:id="@+id/selectAllBtn"
+                                                    style="@style/App.Button.Pill.Small"
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:text="@string/home_snyat_vse" />
+                                            </LinearLayout>
 
                                             <com.google.android.material.button.MaterialButton
                                                 android:id="@+id/openPickerBtn"
                                                 style="@style/App.Button.Outlined"
                                                 android:layout_width="match_parent"
                                                 android:layout_height="wrap_content"
-                                                android:layout_below="@id/selectAllBtn"
                                                 android:layout_marginTop="6dp"
                                                 android:minHeight="48dp"
                                                 android:text="@string/playlist_picker_title"
                                                 app:icon="@drawable/ic_search" />
 
-                                            <com.google.android.material.button.MaterialButton
-                                                android:id="@+id/playlistLoadMoreBtn"
-                                                style="@style/App.Button.Pill.Small"
-                                                android:layout_width="wrap_content"
-                                                android:layout_height="wrap_content"
-                                                android:layout_below="@id/openPickerBtn"
-                                                android:layout_alignParentEnd="true"
-                                                android:layout_marginTop="6dp"
-                                                android:text="@string/playlist_load_more"
-                                                android:visibility="gone" />
-
-                                            <TextView
-                                                android:id="@+id/playlistTruncatedText"
+                                            <LinearLayout
                                                 android:layout_width="match_parent"
                                                 android:layout_height="wrap_content"
-                                                android:layout_below="@id/openPickerBtn"
-                                                android:layout_alignWithParentIfMissing="true"
-                                                android:layout_alignParentStart="true"
-                                                android:layout_marginTop="6dp"
-                                                android:layout_toStartOf="@id/playlistLoadMoreBtn"
                                                 android:gravity="center_vertical"
-                                                android:minHeight="40dp"
-                                                android:textAppearance="?attr/textAppearanceBodySmall"
-                                                android:textColor="@color/c_warning"
-                                                android:visibility="gone" />
+                                                android:orientation="horizontal">
+
+                                                <TextView
+                                                    android:id="@+id/playlistTruncatedText"
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_marginTop="6dp"
+                                                    android:layout_marginEnd="8dp"
+                                                    android:layout_weight="1"
+                                                    android:gravity="center_vertical"
+                                                    android:minHeight="40dp"
+                                                    android:textAppearance="?attr/textAppearanceBodySmall"
+                                                    android:textColor="@color/c_warning"
+                                                    android:visibility="gone" />
+
+                                                <com.google.android.material.button.MaterialButton
+                                                    android:id="@+id/playlistLoadMoreBtn"
+                                                    style="@style/App.Button.Pill.Small"
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_marginTop="6dp"
+                                                    android:text="@string/playlist_load_more"
+                                                    android:visibility="gone" />
+                                            </LinearLayout>
 
                                             <androidx.recyclerview.widget.RecyclerView
                                                 android:id="@+id/entriesList"
                                                 android:layout_width="match_parent"
                                                 android:layout_height="wrap_content"
-                                                android:layout_below="@id/playlistTruncatedText"
+                                                android:layout_marginTop="4dp"
                                                 android:nestedScrollingEnabled="false" />
-                                        </RelativeLayout>
+                                        </LinearLayout>
 
                                         <!-- Split CTA (X-04): Скачать сейчас + Позже с датой/временем -->
                                         <LinearLayout
@@ -978,6 +1081,74 @@
                     android:inflatedId="@+id/selectionBar"
                     android:layout="@layout/include_selection_bar" />
 
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <!-- Переключатель «Очередь / Библиотека» (X-08) -->
+                    <LinearLayout
+                        android:id="@+id/dlSectionBar"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_segment"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal"
+                        android:padding="4dp">
+
+                        <TextView
+                            android:id="@+id/dlTabQueue"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_segment_item"
+                            android:clickable="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:minHeight="48dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/downloads_tab_queue"
+                            android:textColor="@color/seg_fg"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/dlTabLibrary"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_segment_item"
+                            android:clickable="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:minHeight="48dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/downloads_tab_library"
+                            android:textColor="@color/seg_fg"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/downloadsTools"
+                        style="@style/Widget.Material3.Button.IconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="@string/ui_main_deystviya"
+                        app:icon="@drawable/ic_more" />
+                </LinearLayout>
+
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/statusPanel"
                     style="@style/App.Card"
@@ -987,7 +1158,10 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:visibility="gone"
-                    app:cardCornerRadius="28dp">
+                    app:cardBackgroundColor="@color/dl_card_bg"
+                    app:cardCornerRadius="24dp"
+                    app:strokeColor="@color/dl_active_stroke"
+                    app:strokeWidth="1.25dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -1002,6 +1176,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:baselineAligned="false"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -1037,6 +1212,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
+                                android:fontFeatureSettings="tnum"
                                 android:textAppearance="?attr/textAppearanceDisplaySmall"
                                 android:textColor="?attr/colorPrimary"
                                 android:textStyle="bold" />
@@ -1048,32 +1224,53 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:max="100"
-                            app:trackCornerRadius="3dp"
-                            app:trackThickness="6dp" />
+                            app:indicatorColor="?attr/colorPrimary"
+                            app:trackColor="@color/step_track"
+                            app:trackCornerRadius="4dp"
+                            app:trackStopIndicatorSize="0dp"
+                            app:trackThickness="7dp" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:gravity="end"
+                            android:baselineAligned="false"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/panelPauseBtn"
-                                style="@style/App.Button.Pill.Small"
-                                android:layout_width="wrap_content"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
                                 android:text="@string/adapter_pauza"
-                                app:icon="@drawable/ic_pause" />
+                                android:textColor="@color/c_on_primary_container"
+                                android:textSize="14sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="@color/c_primary_container"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_pause"
+                                app:iconGravity="textStart"
+                                app:iconTint="@color/c_on_primary_container" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/panelCancelBtn"
-                                style="@style/App.Button.Pill.Small"
-                                android:layout_width="wrap_content"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
+                                android:layout_marginStart="10dp"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
                                 android:text="@string/dl_otmenit_vse"
-                                app:icon="@drawable/ic_close" />
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="14sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="@color/c_surface_variant"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_close"
+                                app:iconGravity="textStart"
+                                app:iconTint="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -1093,6 +1290,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:baselineAligned="false"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="14dp"
@@ -1162,68 +1360,6 @@
                         style="@style/Widget.Material3.Button.IconButton"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:contentDescription="@string/ui_main_deystviya"
-                        app:icon="@drawable/ic_more" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-                <!-- Переключатель «Очередь / Библиотека» (X-08) -->
-                <LinearLayout
-                    android:id="@+id/dlSectionBar"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="4dp"
-                    android:background="@drawable/bg_segment"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal"
-                    android:padding="4dp">
-
-                    <TextView
-                        android:id="@+id/dlTabQueue"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_segment_item"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:maxLines="1"
-                        android:minHeight="48dp"
-                        android:text="@string/downloads_tab_queue"
-                        android:textColor="@color/seg_fg"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dlTabLibrary"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_segment_item"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:maxLines="1"
-                        android:minHeight="48dp"
-                        android:text="@string/downloads_tab_library"
-                        android:textColor="@color/seg_fg"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/downloadsTools"
-                        style="@style/Widget.Material3.Button.IconButton"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_marginStart="4dp"
                         android:contentDescription="@string/ui_main_deystviya"
                         app:icon="@drawable/ic_more" />
                 </LinearLayout>
@@ -1341,66 +1477,76 @@
                         android:text="@string/dl_fayly_2" />
                 </com.google.android.material.chip.ChipGroup>
 
-                <LinearLayout
+                <androidx.core.widget.NestedScrollView
                     android:id="@+id/emptyBox"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="36dp"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:clipToPadding="false"
+                    android:overScrollMode="ifContentScrolls"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="112dp"
+                    android:visibility="gone">
 
-                    <com.google.android.material.card.MaterialCardView
-                        android:layout_width="88dp"
-                        android:layout_height="88dp"
-                        app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                        app:cardCornerRadius="28dp">
-
-                        <ImageView
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@string/dl_zagruzki"
-                            android:src="@drawable/ic_download"
-                            app:tint="?attr/colorOnPrimaryContainer" />
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <TextView
-                        android:id="@+id/emptyTitle"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:ellipsize="end"
-                        android:gravity="center"
-                        android:maxLines="3"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:text="@string/ui_main_poka_pusto"
-                        android:textAppearance="?attr/textAppearanceTitleLarge"
-                        android:textStyle="bold" />
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/emptyText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center"
-                        android:paddingStart="24dp"
-                        android:paddingEnd="24dp"
-                        android:text="@string/ui_main_zdes_poyavyatsya_vashi_zagruzki"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?android:attr/textColorSecondary" />
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="88dp"
+                            android:layout_height="88dp"
+                            app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                            app:cardCornerRadius="28dp">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/emptyFindBtn"
-                        style="@style/App.Button.Pill"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:paddingStart="28dp"
-                        android:paddingEnd="28dp"
-                        android:text="@string/ui_main_nayti_video"
-                        app:icon="@drawable/ic_search" />
-                </LinearLayout>
+                            <ImageView
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/dl_zagruzki"
+                                android:src="@drawable/ic_download"
+                                app:tint="?attr/colorOnPrimaryContainer" />
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <TextView
+                            android:id="@+id/emptyTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:ellipsize="end"
+                            android:gravity="center"
+                            android:maxLines="3"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="@string/ui_main_poka_pusto"
+                            android:textAppearance="?attr/textAppearanceTitleLarge"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/emptyText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:paddingStart="24dp"
+                            android:paddingEnd="24dp"
+                            android:text="@string/ui_main_zdes_poyavyatsya_vashi_zagruzki"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?android:attr/textColorSecondary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/emptyFindBtn"
+                            style="@style/App.Button.Pill"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:paddingStart="28dp"
+                            android:paddingEnd="28dp"
+                            android:text="@string/ui_main_nayti_video"
+                            app:icon="@drawable/ic_search" />
+                    </LinearLayout>
+                </androidx.core.widget.NestedScrollView>
 
                 <RelativeLayout
                     android:id="@+id/downloadsBody"
@@ -1448,9 +1594,11 @@
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
-        app:cardBackgroundColor="@color/glass_fill_strong"
+        app:cardBackgroundColor="@color/nav_bar"
         app:cardCornerRadius="20dp"
-        app:cardElevation="4dp">
+        app:cardElevation="4dp"
+        app:strokeColor="@color/glass_stroke"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -1496,7 +1644,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textColor="?attr/colorOnSurface"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -1505,18 +1653,31 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="18sp"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="4dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_end"
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/miniProgress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="14dp"
+                android:layout_marginBottom="6dp"
                 android:max="100"
                 app:indicatorColor="?attr/colorPrimary"
-                app:trackColor="@android:color/transparent"
+                app:trackColor="@color/glass_stroke"
+                app:trackCornerRadius="2dp"
+                app:trackStopIndicatorSize="0dp"
                 app:trackThickness="3dp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>

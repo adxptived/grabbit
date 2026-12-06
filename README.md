@@ -7,7 +7,7 @@
 <p><strong>Download videos, music, and files on Android.</strong></p>
 
 <p>
-  <a href="https://github.com/adxptived/grabbit/releases/latest"><img src="https://img.shields.io/badge/Version-v6.0-7C5DFA?style=for-the-badge&logo=github&logoColor=white" alt="Version v6.0"></a>
+  <a href="https://github.com/adxptived/grabbit/releases/latest"><img src="https://img.shields.io/badge/Version-v6.1-7C5DFA?style=for-the-badge&logo=github&logoColor=white" alt="Version v6.1"></a>
   <a href="https://developer.android.com/about/versions/nougat"><img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+"></a>
   <img src="https://img.shields.io/badge/Sites-1000%2B-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="1000+ Sites">
   <img src="https://img.shields.io/badge/Audio-MP3_%C2%B7_M4A_%C2%B7_OPUS-E91E63?style=for-the-badge&logo=youtubemusic&logoColor=white" alt="MP3, M4A, OPUS">
@@ -29,7 +29,7 @@
   <tr>
     <td align="center"><img src="docs/screenshots/home.png" width="185" alt="Home"><br><sub>Home</sub></td>
     <td align="center"><img src="docs/screenshots/video-card.png" width="185" alt="Video card"><br><sub>Video card</sub></td>
-    <td align="center"><img src="docs/screenshots/task-sheet.png" width="185" alt="Download details"><br><sub>Download details</sub></td>
+    <td align="center"><img src="docs/screenshots/formats.png" width="185" alt="All formats"><br><sub>All formats</sub></td>
     <td align="center"><img src="docs/screenshots/downloads.png" width="185" alt="Downloads"><br><sub>Downloads</sub></td>
   </tr>
 </table>
@@ -66,8 +66,8 @@ Requires Android 7.0 or newer. The interface is available in English and Russian
 
 <table>
   <tr>
+    <td align="center"><img src="docs/screenshots/subscriptions.png" width="185" alt="Subscriptions"><br><sub>Subscriptions</sub></td>
     <td align="center"><img src="docs/screenshots/playlist.png" width="185" alt="Playlists"><br><sub>Playlists</sub></td>
-    <td align="center"><img src="docs/screenshots/files.png" width="185" alt="Direct files"><br><sub>Direct files</sub></td>
     <td align="center"><img src="docs/screenshots/settings.png" width="185" alt="Settings"><br><sub>Settings</sub></td>
     <td align="center"><img src="docs/screenshots/light.png" width="185" alt="Light theme"><br><sub>Light theme</sub></td>
   </tr>

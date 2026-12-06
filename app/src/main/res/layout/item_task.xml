@@ -6,7 +6,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="10dp"
-    app:cardCornerRadius="24dp">
+    app:cardBackgroundColor="@color/dl_card_bg"
+    app:cardCornerRadius="24dp"
+    app:strokeColor="@color/dl_card_stroke">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -20,6 +22,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -77,7 +80,9 @@
                 android:id="@+id/actionBtn"
                 style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
                 android:layout_width="48dp"
-                android:layout_height="48dp" />
+                android:layout_height="48dp"
+                app:backgroundTint="@color/c_primary_container"
+                app:iconTint="@color/c_on_primary_container" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/secondBtn"
@@ -86,17 +91,12 @@
                 android:layout_height="48dp" />
         </LinearLayout>
 
-        <com.ytloader.app.ui.StepProgressView
-            android:id="@+id/steps"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" />
-
         <LinearLayout
             android:id="@+id/statusRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="8dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <TextView

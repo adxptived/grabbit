@@ -154,6 +154,7 @@
                     android:layout_marginTop="6dp"
                     android:max="100"
                     app:trackCornerRadius="3dp"
+                    app:trackStopIndicatorSize="0dp"
                     app:trackThickness="6dp" />
 
                 <com.ytloader.app.ui.StepProgressView
@@ -174,7 +175,7 @@
 
         <!-- Ошибка -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/errorCard"
+            android:id="@+id/taskErrorCard"
             style="@style/App.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -189,14 +190,14 @@
                 android:padding="12dp">
 
                 <TextView
-                    android:id="@+id/errorTitle"
+                    android:id="@+id/taskErrorTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:textAppearance="?attr/textAppearanceTitleSmall"
                     android:textColor="?attr/colorOnErrorContainer" />
 
                 <TextView
-                    android:id="@+id/errorText"
+                    android:id="@+id/taskErrorText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -207,7 +208,7 @@
                     android:textSize="11sp" />
 
                 <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/errorActions"
+                    android:id="@+id/taskErrorActions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"

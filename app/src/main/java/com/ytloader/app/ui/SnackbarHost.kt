@@ -25,6 +25,7 @@ internal object SnackbarHost {
         length: Int = Snackbar.LENGTH_SHORT,
         anchor: View? = null,
         imeVisible: Boolean = false,
+        bottomInsetPx: Int = 0,
     ): Snackbar {
         val sb = Snackbar.make(container, text, length)
             .setAnimationMode(Snackbar.ANIMATION_MODE_FADE)
@@ -34,6 +35,8 @@ internal object SnackbarHost {
         if (!imeVisible && anchorReady) {
             sb.setAnchorView(anchor)
         }
+        val d = ctx.resources.displayMetrics.density
+        val side = (16 * d).toInt()
         val v = sb.view
         v.background = ContextCompat.getDrawable(ctx, R.drawable.bg_toast_pill)
         v.backgroundTintList = null
@@ -41,6 +44,13 @@ internal object SnackbarHost {
         (v.layoutParams as? CoordinatorLayout.LayoutParams)?.let { lp ->
             lp.width = ViewGroup.LayoutParams.WRAP_CONTENT
             lp.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            lp.marginStart = side
+            lp.marginEnd = side
+            lp.bottomMargin = when {
+                !imeVisible && anchorReady -> (10 * d).toInt()
+                !imeVisible -> (12 * d).toInt() + bottomInsetPx
+                else -> (8 * d).toInt()
+            }
             v.layoutParams = lp
         }
         v.findViewById<TextView>(M.id.snackbar_text)?.apply {

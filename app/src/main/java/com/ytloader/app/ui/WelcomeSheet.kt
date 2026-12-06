@@ -24,6 +24,7 @@ class WelcomeSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true)
         b.welcomePasteBtn.setOnClickListener {
             Prefs.onboarded = true
             dismissAllowingStateLoss()

@@ -45,6 +45,7 @@ class SchedulePickerDialogFragment : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        EdgeToEdgeHelper.applyPaddingInsets(view, bottom = true)
         val taskId = arguments?.getString(ARG_TASK_ID)
         restoreSelection(taskId, savedInstanceState)
         setupConditionViews()
@@ -150,6 +151,8 @@ class SchedulePickerDialogFragment : BottomSheetDialogFragment() {
     }
 
     private fun pickDateThenTime() {
+        val fm = parentFragmentManager
+        if (fm.isStateSaved || fm.findFragmentByTag("sched_date") != null) return
         val constraints = CalendarConstraints.Builder()
             .setValidator(DateValidatorPointForward.now())
             .build()
@@ -159,7 +162,9 @@ class SchedulePickerDialogFragment : BottomSheetDialogFragment() {
             .setCalendarConstraints(constraints)
             .build()
         datePicker.addOnPositiveButtonClickListener { utcMillis ->
-            if (!isAdded) return@addOnPositiveButtonClickListener
+            if (!isAdded || parentFragmentManager.isStateSaved || parentFragmentManager.findFragmentByTag("sched_time") != null) {
+                return@addOnPositiveButtonClickListener
+            }
             val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
             val current = Calendar.getInstance().apply { timeInMillis = selectedAt }
             val timePicker = MaterialTimePicker.Builder()
@@ -181,7 +186,7 @@ class SchedulePickerDialogFragment : BottomSheetDialogFragment() {
             }
             timePicker.show(parentFragmentManager, "sched_time")
         }
-        datePicker.show(parentFragmentManager, "sched_date")
+        datePicker.show(fm, "sched_date")
     }
 
     private fun nextClockTime(hour: Int, minute: Int): Long = Calendar.getInstance().apply {
@@ -201,7 +206,7 @@ class SchedulePickerDialogFragment : BottomSheetDialogFragment() {
     }.timeInMillis
 
     private fun updatePreview() {
-        b.schedPreview.text = str(R.string.sched_preview, Scheduler.timeText(selectedAt))
+        _b?.schedPreview?.text = str(R.string.sched_preview, Scheduler.timeText(selectedAt))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -1,5 +1,6 @@
 package com.ytloader.app.ui
 
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,6 +10,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.google.android.material.R as M
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.ytloader.app.DownloadService
@@ -20,6 +22,7 @@ import com.ytloader.app.Stage
 import com.ytloader.app.Status
 import com.ytloader.app.databinding.ItemEntryBinding
 import com.ytloader.app.databinding.ItemGridBinding
+import com.ytloader.app.databinding.ItemTaskActiveBinding
 import com.ytloader.app.databinding.ItemTaskBinding
 import com.ytloader.app.str
 
@@ -133,10 +136,13 @@ class TasksAdapter(
     private val onMoveQueued: (DownloadTask, Int) -> Unit = { _, _ -> },
 ) : ListAdapter<DownloadTask, TasksAdapter.VH>(DIFF) {
 
-    class VH(val b: ItemTaskBinding) : RecyclerView.ViewHolder(b.root) {
+    sealed class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
         var upActionId = View.NO_ID
         var downActionId = View.NO_ID
     }
+
+    class CompactVH(val b: ItemTaskBinding) : VH(b.root)
+    class ActiveVH(val b: ItemTaskActiveBinding) : VH(b.root)
 
     var selectionMode: Boolean = false
         private set
@@ -169,15 +175,42 @@ class TasksAdapter(
         return (queuePositions[t.id] ?: -1) to queueSize
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        VH(ItemTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    override fun getItemViewType(position: Int): Int = if (isHeroCard(getItem(position))) TYPE_ACTIVE else TYPE_COMPACT
 
-    override fun onBindViewHolder(h: VH, position: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it === PROGRESS }) bindProgress(h.b, getItem(position))
-        else onBindViewHolder(h, position)
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_ACTIVE) {
+            ActiveVH(ItemTaskActiveBinding.inflate(inflater, parent, false))
+        } else {
+            CompactVH(ItemTaskBinding.inflate(inflater, parent, false))
+        }
     }
 
-    private fun bindProgress(b: ItemTaskBinding, t: DownloadTask) {
+    override fun onBindViewHolder(h: VH, position: Int, payloads: MutableList<Any>) {
+        val t = getItem(position)
+        if (payloads.isNotEmpty() && payloads.all { it === PROGRESS }) {
+            when (h) {
+                is ActiveVH -> bindActiveProgress(h.b, t)
+                is CompactVH -> bindCompactProgress(h.b, t)
+            }
+        } else {
+            onBindViewHolder(h, position)
+        }
+    }
+
+    private fun bindActiveProgress(b: ItemTaskActiveBinding, t: DownloadTask) {
+        b.stateBadge.text = activeStageBadge(t)
+        val pct = if (t.progress > 0f) "%.0f%%".format(t.progress) else ""
+        b.activePercent.text = pct
+        b.activePercent.visibility = if (pct.isEmpty()) View.GONE else View.VISIBLE
+        TaskSteps.apply(b.steps, t)
+        val (status, details) = statusPair(t)
+        b.status.text = status
+        b.details.text = details
+        b.details.visibility = if (details.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun bindCompactProgress(b: ItemTaskBinding, t: DownloadTask) {
         b.stateBadge.visibility = if (t.status == Status.CANCELED) View.GONE else View.VISIBLE
         b.stateBadge.text = stateBadgeLabel(t)
         val (status, details) = statusPair(t)
@@ -194,15 +227,16 @@ class TasksAdapter(
                 },
             ),
         )
+    }
 
-        val started = t.status == Status.RUNNING ||
-            (t.status == Status.PAUSED && (t.progress > 0f || t.stage != Stage.WAITING))
-        b.steps.visibility = if (started) View.VISIBLE else View.GONE
-        if (started) TaskSteps.apply(b.steps, t)
-        (b.statusRow.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-            val top = ((if (started) 4 else 8) * b.root.resources.displayMetrics.density).toInt()
-            if (lp.topMargin != top) { lp.topMargin = top; b.statusRow.layoutParams = lp }
+    private fun activeStageBadge(t: DownloadTask): String {
+        val shortQ = t.quality.replace(" ✂", str(R.string.xc_quality_fragment)).substringBefore('·').trim().takeIf { it.isNotBlank() }
+        val stagePart = when {
+            t.status == Status.PAUSED -> str(R.string.adapter_pauza)
+            t.stage == Stage.VIDEO && t.parts <= 1 -> t.stageTitle
+            else -> runningBadgeLabel(t)
         }
+        return listOfNotNull(shortQ, stagePart).joinToString(" · ")
     }
 
     private fun stateBadgeLabel(t: DownloadTask): String = when (t.status) {
@@ -273,26 +307,63 @@ class TasksAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val t = getItem(position)
+        when (h) {
+            is ActiveVH -> bindActiveFull(h, t)
+            is CompactVH -> bindCompactFull(h, t)
+        }
+        bindCardInteractions(h, t)
+    }
+
+    private fun bindActiveFull(h: ActiveVH, t: DownloadTask) {
+        val b = h.b
+        val ctx = b.root.context
+        b.title.text = t.title
+        b.quality.text = str(R.string.adapter_meta_line, t.platform, t.quality.replace(" ✂", str(R.string.xc_quality_fragment)))
+        b.thumb.showThumb(com.ytloader.app.ThumbCache.model(t), t.id)
+        b.platformBadge.text = t.platform
+        val badgeColor = when (t.platform) {
+            "Twitch" -> R.color.twitch
+            "YouTube" -> R.color.youtube
+            else -> R.color.badge_bg
+        }
+        b.platformBadge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, badgeColor))
+        bindActiveProgress(b, t)
+        bindSelectionHighlight(b.cardRoot, t.id in selectedIds, R.color.dl_active_stroke, 1.25f)
+
+        val (icon, label) = primaryIconAndLabel(t)
+        b.actionBtn.setIconResource(icon)
+        b.actionBtn.text = label
+        b.actionBtn.contentDescription = "$label: ${t.title}"
+        b.actionBtn.setOnClickListener { onPrimary(current(h, t)) }
+
+        val cancelLabel = str(R.string.adapter_otmenit)
+        b.secondBtn.setIconResource(R.drawable.ic_close)
+        b.secondBtn.text = cancelLabel
+        b.secondBtn.contentDescription = "$cancelLabel: ${t.title}"
+        b.secondBtn.setOnClickListener { v -> onSecondary(current(h, t), v) }
+        b.activeActionsRow.visibility = if (selectionMode) View.GONE else View.VISIBLE
+    }
+
+    private fun bindCompactFull(h: CompactVH, t: DownloadTask) {
         val b = h.b
         b.title.text = t.title
         b.quality.text = str(R.string.adapter_meta_line, t.platform, t.quality.replace(" ✂", str(R.string.xc_quality_fragment)))
         b.thumb.showThumb(com.ytloader.app.ThumbCache.model(t), t.id)
-        bindProgress(b, t)
-        bindSelectionHighlight(b, t.id in selectedIds)
+        bindCompactProgress(b, t)
+        bindSelectionHighlight(b.cardRoot, t.id in selectedIds, R.color.dl_card_stroke, 1f)
         bindRowButtons(h, b, t)
-        bindMoveAccessibilityActions(h, b, t)
     }
 
-    private fun bindSelectionHighlight(b: ItemTaskBinding, selected: Boolean) {
-        val dp = b.root.resources.displayMetrics.density
-        b.cardRoot.strokeWidth = ((if (selected) 2f else 1f) * dp).toInt()
-        b.cardRoot.strokeColor = ContextCompat.getColor(
-            b.root.context,
-            if (selected) R.color.c_primary else R.color.glass_stroke,
-        )
-        b.cardRoot.setCardBackgroundColor(
-            ContextCompat.getColor(b.root.context, if (selected) R.color.nav_pill else R.color.glass_fill),
-        )
+    private fun bindSelectionHighlight(
+        card: MaterialCardView,
+        selected: Boolean,
+        defaultStroke: Int,
+        defaultWidthDp: Float,
+    ) {
+        val dp = card.resources.displayMetrics.density
+        card.strokeWidth = ((if (selected) 2f else defaultWidthDp) * dp).toInt()
+        card.strokeColor = ContextCompat.getColor(card.context, if (selected) R.color.c_primary else defaultStroke)
+        card.setCardBackgroundColor(ContextCompat.getColor(card.context, if (selected) R.color.nav_pill else R.color.dl_card_bg))
     }
 
     private fun bindRowButtons(h: VH, b: ItemTaskBinding, t: DownloadTask) {
@@ -317,14 +388,18 @@ class TasksAdapter(
             val cur = current(h, t)
             if (deletable) TaskActions.confirmDelete(v.context, cur) else onSecondary(cur, v)
         }
-        b.root.setOnClickListener {
+    }
+
+    private fun bindCardInteractions(h: VH, t: DownloadTask) {
+        h.itemView.setOnClickListener {
             val cur = current(h, t)
             if (selectionMode) onToggleSelect(cur) else onClick(cur)
         }
-        b.root.setOnLongClickListener {
+        h.itemView.setOnLongClickListener {
             onToggleSelect(current(h, t))
             true
         }
+        bindMoveAccessibilityActions(h, h.itemView, t)
     }
 
     private fun primaryIconAndLabel(t: DownloadTask): Pair<Int, String> = when {
@@ -335,25 +410,25 @@ class TasksAdapter(
         else -> R.drawable.ic_retry to str(R.string.adapter_povtorit)
     }
 
-    private fun bindMoveAccessibilityActions(h: VH, b: ItemTaskBinding, t: DownloadTask) {
+    private fun bindMoveAccessibilityActions(h: VH, root: View, t: DownloadTask) {
         if (h.upActionId != View.NO_ID) {
-            androidx.core.view.ViewCompat.removeAccessibilityAction(b.root, h.upActionId)
+            androidx.core.view.ViewCompat.removeAccessibilityAction(root, h.upActionId)
             h.upActionId = View.NO_ID
         }
         if (h.downActionId != View.NO_ID) {
-            androidx.core.view.ViewCompat.removeAccessibilityAction(b.root, h.downActionId)
+            androidx.core.view.ViewCompat.removeAccessibilityAction(root, h.downActionId)
             h.downActionId = View.NO_ID
         }
         if (!selectionMode && t.status == Status.QUEUED && !t.isScheduled) {
             val (qIdx, qSize) = queuePosition(t)
             if (qIdx > 0) {
-                h.upActionId = androidx.core.view.ViewCompat.addAccessibilityAction(b.root, str(R.string.downloads_move_up)) { _, _ ->
+                h.upActionId = androidx.core.view.ViewCompat.addAccessibilityAction(root, str(R.string.downloads_move_up)) { _, _ ->
                     onMoveQueued(current(h, t), -1)
                     true
                 }
             }
             if (qIdx in 0 until qSize - 1) {
-                h.downActionId = androidx.core.view.ViewCompat.addAccessibilityAction(b.root, str(R.string.downloads_move_down)) { _, _ ->
+                h.downActionId = androidx.core.view.ViewCompat.addAccessibilityAction(root, str(R.string.downloads_move_down)) { _, _ ->
                     onMoveQueued(current(h, t), 1)
                     true
                 }
@@ -366,7 +441,12 @@ class TasksAdapter(
             ?.takeIf { it.id == fallback.id } ?: fallback
 
     companion object {
+        private const val TYPE_COMPACT = 0
+        private const val TYPE_ACTIVE = 1
         private val PROGRESS = Any()
+
+        internal fun isHeroCard(t: DownloadTask): Boolean =
+            t.status == Status.RUNNING || (t.status == Status.PAUSED && (t.progress > 0f || t.stage != Stage.WAITING))
 
         private fun DownloadTask.withoutProgress() = copy(
             progress = 0f, partProgress = 0f, downloaded = 0, total = 0, speed = "", speedBps = 0, eta = 0,
@@ -377,7 +457,11 @@ class TasksAdapter(
             override fun areItemsTheSame(a: DownloadTask, b: DownloadTask) = a.id == b.id
             override fun areContentsTheSame(a: DownloadTask, b: DownloadTask) = a == b
             override fun getChangePayload(a: DownloadTask, b: DownloadTask): Any? =
-                if (a.status == b.status && a.withoutProgress() == b.withoutProgress()) PROGRESS else null
+                if (isHeroCard(a) == isHeroCard(b) && a.status == b.status && a.withoutProgress() == b.withoutProgress()) {
+                    PROGRESS
+                } else {
+                    null
+                }
         }
     }
 }
